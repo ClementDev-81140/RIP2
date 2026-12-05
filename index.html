@@ -14,9 +14,7 @@
     <header id="haut">
       <div class="haut-gauche">
         <div class="logo" aria-label="RIP2">RIP2</div>
-        <button id="btn-niveaux" type="button" class="seul-prep" title="Choisir le niveau de campagne ou une bataille d'essai">Niveaux</button>
-        <button id="btn-armee" type="button" class="seul-prep" title="Recruter des unités, sauvegarde">Armée</button>
-        <button id="btn-ameliorations" type="button" class="seul-prep" title="Arbre des améliorations">Améliorations</button>
+        <div id="etiquette" class="etiquette seul-prep" aria-live="polite"></div>
         <div id="or" class="or seul-prep" aria-label="Or disponible"><span id="or-montant">0</span> or</div>
       </div>
 
@@ -25,7 +23,6 @@
         <div class="cpt-ligne">
           <span id="cpt-joueur" class="cyan"></span>
           <span id="cpt-valeur-joueur" class="cpt-valeur"></span>
-          <span id="cpt-roi" class="cpt-roi seul-prep"></span>
           <span class="cpt-contre">contre</span>
           <span id="cpt-ennemi" class="magenta"></span>
         </div>
@@ -35,14 +32,10 @@
       </div>
 
       <div class="haut-droite">
-        <div class="groupe" role="group" aria-label="Caméra">
-          <button id="btn-2d" type="button" title="Vue de dessus (C)">2D</button>
-          <button id="btn-3d" type="button" title="Vue en perspective (C)">3D</button>
-          <button id="btn-survol" type="button" title="Survol cinématique, libre dès qu'on touche la vue (C)">Survol</button>
-        </div>
         <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
         <button id="btn-infos" type="button" title="Images/s, unités, coût de la simulation (I)">Infos</button>
         <button id="btn-duel" type="button" title="Duel de test (T)">Duel</button>
+        <button id="btn-menu" type="button" class="seul-prep" title="Sauvegarde de la campagne : exporter, importer, recommencer">Menu</button>
       </div>
     </header>
     <div id="astuce" class="astuce"></div>
@@ -62,33 +55,61 @@
       <div class="ligne petit"><span id="hud-gpu"></span></div>
     </div>
 
-    <!-- Préparation -->
-    <nav id="outils" class="panel seul-prep" aria-label="Outils de préparation">
-      <div class="outils-titre">Outils</div>
-      <button type="button" data-outil="vue" title="Déplacer la vue (H)">Vue</button>
-      <button type="button" data-outil="petit" title="Pinceau petit (P)"><span class="pastille petit"></span>Pinceau petit</button>
-      <button type="button" data-outil="grand" title="Pinceau grand (G)"><span class="pastille grand"></span>Pinceau grand</button>
-      <button type="button" data-outil="gomme" title="Effacer une unité à la fois (X)">Gomme</button>
-      <button type="button" data-outil="selection" title="Encadrer, déplacer, copier (V)">Sélection</button>
-      <hr />
-      <button id="btn-annuler" type="button" title="Annuler le dernier coup (Ctrl+Z)">ANNULER</button>
-      <button id="btn-effacer" type="button" title="Retirer toutes les unités du champ">EFFACER</button>
-      <hr />
-      <button id="btn-copier" type="button" title="Copier la sélection (Ctrl+C)">Copier</button>
-      <button id="btn-coller" type="button" title="Coller la copie (Ctrl+V)">Coller</button>
-      <button id="btn-supprimer" type="button" title="Retirer les unités sélectionnées (Suppr)">Supprimer</button>
-      <hr />
-      <button id="btn-formations" type="button" title="Enregistrer ou charger une formation">Formations</button>
-    </nav>
-
-    <div id="palette" class="panel seul-prep" role="radiogroup" aria-label="Formes"></div>
-
-    <div id="lancement" class="panel seul-prep">
-      <div class="groupe ordre" role="group" aria-label="Ordre">
-        <button id="btn-marche" type="button" class="actif" aria-pressed="true" title="L'armée avance et pousse au contact (M)">MARCHE</button>
-        <button id="btn-tenir" type="button" aria-pressed="false" title="Chaque unité garde sa place peinte (M)">TENIR</button>
+    <!-- Bas de l'écran : caméras et jauge au-dessus du bandeau de préparation -->
+    <div id="bas">
+      <div class="bas-dessus">
+        <span class="bas-cote"></span>
+        <div id="cameras" class="groupe" role="group" aria-label="Caméra">
+          <button id="btn-2d" type="button" title="Vue de dessus (C)">2D</button>
+          <button id="btn-3d" type="button" title="Vue en perspective (C)">3D</button>
+          <button id="btn-survol" type="button" title="Survol cinématique, libre dès qu'on touche la vue (C)">Survol</button>
+        </div>
+        <div class="bas-cote droite">
+          <div id="jauge" class="jauge seul-prep" title="Valeur de votre armée peinte. La note HÉROÏQUE demande une armée valant moins de 80 % de l'armée ennemie.">
+            <span id="cpt-roi" class="cpt-roi"></span>
+            <span class="jauge-piste" aria-hidden="true"><span id="jauge-remplie" class="jauge-remplie"></span><span id="jauge-seuil" class="jauge-seuil"></span></span>
+            <span id="jauge-texte" class="jauge-texte"></span>
+          </div>
+        </div>
       </div>
-      <button id="btn-combattre" type="button" class="combattre" title="Lancer le combat (Entrée)">COMBATTRE</button>
+
+      <div id="dock" class="panel seul-prep">
+        <nav id="outils" class="dock-groupe dock-outils" aria-label="Outils de préparation">
+          <div class="dock-rang">
+            <button type="button" class="carre" data-outil="vue" title="Déplacer la vue (H)"><span class="glyphe vue" aria-hidden="true"></span>Vue</button>
+            <button type="button" class="carre" data-outil="petit" title="Pinceau petit, 7×7 cases (P)"><span class="pastille petit" aria-hidden="true"></span>Petit</button>
+            <button type="button" class="carre" data-outil="grand" title="Pinceau grand, 8×8 cases (G)"><span class="pastille grand" aria-hidden="true"></span>Grand</button>
+            <button type="button" class="carre" data-outil="gomme" title="Gomme : une unité à la fois (X)"><span class="glyphe gomme" aria-hidden="true"></span>Gomme</button>
+            <button type="button" class="carre" data-outil="selection" title="Sélection : encadrer, déplacer, copier (V)"><span class="glyphe cadre" aria-hidden="true"></span>Sélection</button>
+          </div>
+          <div class="dock-rang">
+            <button id="btn-copier" type="button" title="Copier la sélection (Ctrl+C)">Copier</button>
+            <button id="btn-coller" type="button" title="Coller la copie (Ctrl+V)">Coller</button>
+            <button id="btn-supprimer" type="button" title="Retirer les unités sélectionnées (Suppr)">Supprimer</button>
+          </div>
+        </nav>
+        <span class="dock-sep" aria-hidden="true"></span>
+        <div id="palette" class="dock-groupe" role="radiogroup" aria-label="Formes"></div>
+        <span class="dock-sep" aria-hidden="true"></span>
+        <div class="dock-groupe dock-actions">
+          <div class="dock-rang">
+            <button id="btn-annuler" type="button" title="Annuler le dernier coup (Ctrl+Z)">ANNULER</button>
+            <button id="btn-effacer" type="button" title="Retirer toutes les unités du champ">EFFACER</button>
+          </div>
+          <div class="dock-rang">
+            <button id="btn-ameliorations" type="button" title="Arbre des améliorations et recrutement">AMÉLIORATIONS</button>
+            <button id="btn-niveaux" type="button" title="Choisir le niveau de campagne ou une bataille d'essai">NIVEAUX</button>
+            <button id="btn-formations" type="button" title="Enregistrer ou charger une formation">FORMATIONS</button>
+          </div>
+        </div>
+        <div id="lancement" class="dock-groupe dock-lancement">
+          <div class="groupe ordre" role="group" aria-label="Ordre">
+            <button id="btn-marche" type="button" class="actif" aria-pressed="true" title="L'armée avance et pousse au contact (M)">MARCHE</button>
+            <button id="btn-tenir" type="button" aria-pressed="false" title="Chaque unité garde sa place peinte (M)">TENIR</button>
+          </div>
+          <button id="btn-combattre" type="button" class="combattre" title="Lancer le combat (Entrée)">COMBATTRE</button>
+        </div>
+      </div>
     </div>
 
     <!-- Combat -->
@@ -128,14 +149,11 @@
       <div id="niveaux-liste" class="liste"></div>
     </div>
 
-    <div id="armee" class="panel fenetre" hidden>
+    <div id="menu" class="panel fenetre" hidden>
       <div class="titre-ligne">
-        <div class="titre">Armée</div>
-        <span id="armee-or" class="or-texte"></span>
-        <button type="button" class="fermer" data-fermer="armee" aria-label="Fermer">×</button>
+        <div class="titre">Menu</div>
+        <button type="button" class="fermer" data-fermer="menu" aria-label="Fermer">×</button>
       </div>
-      <p class="petit">Les unités recrutées sont à vous pour toute la campagne : les soldats tombés reviennent après chaque bataille.</p>
-      <div id="armee-liste" class="liste"></div>
       <div class="titre sous-titre">Sauvegarde</div>
       <p id="save-resume" class="petit"></p>
       <div class="actions gauche">
@@ -148,19 +166,32 @@
 
     <div id="ameliorations" class="panel arbre-ecran" hidden>
       <div class="titre-ligne">
+        <div class="arbre-or"><span id="arbre-or" class="or-texte"></span></div>
         <div class="titre">Améliorations</div>
-        <span class="arbre-infos"><span id="arbre-or" class="or-texte"></span> · <span id="arbre-compte"></span></span>
+        <span id="arbre-compte" class="arbre-infos"></span>
         <button type="button" class="fermer" data-fermer="ameliorations" aria-label="Fermer">×</button>
       </div>
-      <div id="arbre-racine" class="arbre-racine"></div>
-      <div id="arbre-branches" class="arbre-branches"></div>
-      <div class="arbre-detail">
-        <div class="arbre-detail-texte">
-          <div id="arbre-nom" class="arbre-nom"></div>
-          <div id="arbre-effet"></div>
-          <div id="arbre-etat" class="petit"></div>
+      <div class="arbre-corps">
+        <div class="arbre-gauche">
+          <div id="arbre-racine" class="arbre-racine"></div>
+          <div id="arbre-branches" class="arbre-branches"></div>
+          <div class="arbre-detail">
+            <div class="arbre-detail-texte">
+              <div id="arbre-nom" class="arbre-nom"></div>
+              <div id="arbre-effet"></div>
+              <div id="arbre-etat" class="petit"></div>
+            </div>
+            <button id="arbre-acheter" type="button" class="principal">Acheter</button>
+          </div>
         </div>
-        <button id="arbre-acheter" type="button" class="principal">Acheter</button>
+        <aside id="armee" class="recrutement" aria-label="Recrutement">
+          <div class="recrutement-tete">
+            <div class="titre">Recruter</div>
+            <span id="armee-or" class="or-texte"></span>
+          </div>
+          <div id="armee-liste" class="liste"></div>
+          <p class="petit">Les unités recrutées restent à vous : les soldats tombés reviennent après chaque bataille.</p>
+        </aside>
       </div>
     </div>
 

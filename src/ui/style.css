@@ -283,43 +283,178 @@ button.principal {
   pointer-events: none;
 }
 
-/* ------------------------------------------------------------------ outils (gauche) */
+/* ------------------------------------------------------------------ bas de l'écran */
 
-#outils {
-  top: 4.2rem;
-  left: 0.6rem;
-  width: 11rem;
+/*
+ * Préparation : un seul bandeau centré en bas (outils | formes | actions + COMBATTRE),
+ * caméras centrées juste au-dessus, jauge armée / plafond HÉROÏQUE à droite au-dessus.
+ * Proportions relevées sur les captures de référence (docs/OBSERVATIONS.md) : ~75 % de large, ~17 % de haut.
+ */
+#bas {
+  position: fixed;
+  left: 50%;
+  bottom: 0.6rem;
+  transform: translateX(-50%);
+  width: min(78vw, 100vw - 1.2rem);
   display: flex;
   flex-direction: column;
-  gap: 0.28rem;
-  padding: 0.5rem;
-  max-height: calc(100% - 5rem);
-  overflow-y: auto;
+  gap: 0.4rem;
+  pointer-events: none;
 }
 
-.outils-titre {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--texte-faible);
-  padding: 0 0.2rem 0.1rem;
+#bas > *,
+.bas-dessus > * > * {
+  pointer-events: auto;
 }
 
-#outils button {
-  text-align: left;
-  min-height: 2.15rem;
-  padding: 0 0.6rem;
+.bas-dessus {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 0.6rem;
+}
+
+.bas-cote {
+  pointer-events: none;
+  display: flex;
+  min-width: 0;
+}
+
+.bas-cote.droite {
+  justify-content: flex-end;
+}
+
+#cameras {
+  pointer-events: auto;
+}
+
+body:not([data-mode='preparation']) #bas {
+  width: auto;
+}
+
+.jauge {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.3rem;
+  background: var(--panneau);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--texte-faible);
+  min-width: 0;
 }
 
-#outils hr {
-  width: 100%;
-  border: 0;
-  border-top: 1px solid var(--bord);
-  margin: 0.2rem 0;
+.jauge-piste {
+  position: relative;
+  flex: none;
+  width: 9rem;
+  height: 0.35rem;
+  border-radius: 0.2rem;
+  background: #1a222c;
+}
+
+.jauge-remplie {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  max-width: 100%;
+  border-radius: 0.2rem;
+  background: var(--texte-faible);
+}
+
+.jauge.heroique .jauge-remplie {
+  background: var(--cyan);
+}
+
+.jauge-seuil {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 2px;
+  background: var(--or);
+}
+
+.jauge .cpt-roi {
+  white-space: nowrap;
+}
+
+.jauge-texte {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jauge.heroique .jauge-texte {
+  color: var(--texte-fort);
+}
+
+#dock {
+  position: static;
+  display: flex;
+  align-items: stretch;
+  gap: 0.55rem;
+  padding: 0.5rem;
+  min-height: 17vh;
+}
+
+.dock-groupe {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.dock-rang {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.dock-sep {
+  flex: none;
+  width: 1px;
+  background: var(--bord);
+}
+
+.dock-outils .dock-rang button {
+  font-size: 0.78rem;
+  padding: 0 0.45rem;
+}
+
+button.carre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  width: 3.6rem;
+  height: 3.6rem;
+  padding: 0.2rem;
+  font-size: 0.72rem;
+  line-height: 1.1;
+}
+
+.glyphe {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px solid currentColor;
+}
+
+.glyphe.vue {
+  border-radius: 50%;
+}
+
+.glyphe.gomme {
+  border-radius: 0.15rem;
+  transform: rotate(-30deg) scaleY(0.6);
+}
+
+.glyphe.cadre {
+  border-style: dashed;
 }
 
 .pastille {
@@ -335,59 +470,49 @@ button.principal {
 }
 
 .pastille.grand {
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 1rem;
+  height: 1rem;
 }
 
-/* ------------------------------------------------------------------ palette (bas) */
-
+/* Formes : tuiles carrées (~50 px à 1280x720), icône + nombre encore à poser ; nom et prix en infobulle. */
 #palette {
-  bottom: 0.6rem;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 0.35rem;
-  padding: 0.4rem;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 3.9rem);
+  grid-auto-rows: 3.9rem;
+  gap: 0.3rem;
+  justify-content: center;
+  align-content: center;
 }
 
 .tuile {
-  display: grid;
-  grid-template-rows: 2.6rem auto auto auto;
-  justify-items: center;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  width: 5.5rem;
-  padding: 0.35rem 0.2rem 0.3rem;
+  justify-content: center;
+  gap: 0;
+  width: 3.9rem;
+  height: 3.9rem;
   min-height: 0;
-  line-height: 1.2;
-  white-space: normal;
+  padding: 0.15rem;
+  line-height: 1;
 }
 
 .tuile .icone-forme {
-  width: 2.3rem;
-  height: 2.3rem;
+  width: 2.1rem;
+  height: 2.1rem;
   fill: rgba(0, 229, 255, 0.22);
   stroke: var(--cyan);
   stroke-width: 0.13;
   stroke-linejoin: round;
 }
 
-.tuile-nom {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--texte-fort);
-}
-
 .tuile-compte {
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-size: 1.2rem;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--cyan);
-}
-
-.tuile-cout {
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--texte-faible);
+  color: var(--texte-fort);
 }
 
 .tuile.actif {
@@ -406,16 +531,21 @@ button.principal {
   stroke: var(--texte-faible);
 }
 
-/* ------------------------------------------------------------------ lancement (bas droite) */
+.dock-actions .dock-rang button {
+  flex: 1;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0 0.55rem;
+}
 
-#lancement {
-  right: 0.6rem;
-  bottom: 0.6rem;
+.dock-lancement {
+  width: 11.5rem;
+  flex: none;
+}
+
+#lancement .ordre {
   display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  width: 13rem;
-  padding: 0.5rem;
 }
 
 #lancement .ordre button {
@@ -425,6 +555,7 @@ button.principal {
 }
 
 button.combattre {
+  flex: 1;
   min-height: 3.4rem;
   font-size: 1.3rem;
   font-weight: 900;
@@ -444,6 +575,16 @@ button.combattre:disabled {
   border-color: var(--bord);
   color: var(--texte-faible);
   box-shadow: none;
+}
+
+.etiquette {
+  font-weight: 700;
+  color: var(--texte-fort);
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 24rem;
 }
 
 /* ------------------------------------------------------------------ combat */
@@ -816,6 +957,8 @@ body:not([data-mode='duel']) .seul-duel {
   display: none !important;
 }
 
+body[data-mode='preparation'] #compteur,
+body[data-mode='preparation'] .astuce,
 body[data-mode='banc'] #compteur,
 body[data-mode='banc'] .astuce,
 body[data-mode='banc'] #btn-duel,
@@ -830,16 +973,17 @@ body[data-mode='combat'] .astuce {
   :root {
     --cible: 2.9rem;
   }
-  #outils button {
-    min-height: 2.6rem;
+  button.carre {
+    width: 4rem;
+    height: 4rem;
   }
 }
 
 @media (max-aspect-ratio: 4/3) {
-  .tuile {
-    width: 4.6rem;
+  #bas {
+    width: calc(100vw - 1.2rem);
   }
-  .tuile-cout {
+  .jauge-texte {
     display: none;
   }
   #compteur {
@@ -1141,4 +1285,152 @@ body[data-mode='combat'] .astuce {
 
 button.renforts {
   color: var(--cyan);
+}
+
+/* ------------------------------------------------------------------ améliorations + recrutement (même écran) */
+
+.arbre-ecran {
+  top: 0.6rem;
+}
+
+.arbre-ecran .titre-ligne {
+  gap: 1rem;
+}
+
+.arbre-or {
+  font-size: 1.15rem;
+}
+
+.arbre-corps {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: 0.7rem;
+}
+
+.arbre-gauche {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Prix en pastille arrondie. */
+.noeud-cout {
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.75rem;
+}
+
+.noeud.achetable .noeud-cout {
+  border-color: var(--or);
+}
+
+.noeud.acquis .noeud-cout {
+  border-color: var(--cyan);
+}
+
+/* Chemin parcouru : trait vers chaque nœud acquis en cyan. */
+.arbre li.acquis::after {
+  border-top-color: var(--cyan);
+}
+
+.arbre li.acquis:first-child::before {
+  border-left-color: var(--cyan);
+}
+
+.recrutement {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-left: 0.7rem;
+  border-left: 1px solid var(--bord);
+  overflow-y: auto;
+}
+
+.recrutement-tete {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.recrutement .liste {
+  gap: 0.3rem;
+}
+
+.recrue-section,
+.recrue-pied {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.3rem 0.2rem 0.1rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-faible);
+}
+
+.recrue-pied {
+  border-top: 1px solid var(--bord);
+  margin-top: 0.2rem;
+  color: var(--texte-fort);
+}
+
+.recrue-total {
+  font-variant-numeric: tabular-nums;
+  color: var(--texte-fort);
+}
+
+.recrutement .recrue {
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+}
+
+.recrue-ligne {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.recrue-compte {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+}
+
+.recrue-barre {
+  display: block;
+  height: 0.3rem;
+  margin-top: 0.2rem;
+  border-radius: 0.2rem;
+  background: #1a222c;
+  overflow: hidden;
+}
+
+.recrue-barre > span {
+  display: block;
+  height: 100%;
+  background: var(--cyan);
+}
+
+.recrue-prix {
+  flex: none;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--bord);
+  border-radius: 1rem;
+  font-size: 0.75rem;
+  color: var(--or);
+  font-variant-numeric: tabular-nums;
+}
+
+.recrutement .recrue-actions {
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.recrutement .recrue-actions button {
+  min-height: 1.8rem;
+  font-size: 0.8rem;
 }

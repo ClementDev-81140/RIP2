@@ -30,6 +30,12 @@ export const CAMERA = {
   /** SURVOL : recul par rapport à l'étendue des armées, et pause (s) après une action du joueur. */
   survolRecul: 0.75,
   survolReprise: 4,
+  /**
+   * Orientation de la vue (radians) : cap de la caméra 3D au cadrage et sens « haut » de la vue 2D.
+   * -π/2 : l'armée cyan (x < 0) en bas de l'écran, l'armée magenta en haut, fronts étalés en largeur
+   * (disposition des captures de référence, docs/OBSERVATIONS.md). 0 : cyan à gauche.
+   */
+  capVue: -Math.PI / 2,
 } as const;
 
 export const HUD = {

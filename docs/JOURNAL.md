@@ -1,5 +1,52 @@
 # Journal de construction de RIP2
 
+## Ajustements d'après les captures de référence (étapes 3 et 4, 2026-12-05)
+
+Sources : les trois images `war-march-one-*` de `docs/refs/` du dépôt `ClementDev-81140/RIP`
+(branche `m0-socle`), avec l'accord de l'utilisateur. Elles ont été lues sans être copiées dans RIP2,
+et le dépôt RIP n'a pas été modifié. Les constats sont dans `docs/OBSERVATIONS.md`, en nos mots.
+Aucun graphisme ni texte n'a été repris.
+
+### Fait
+- **Vue tournée** (`CAMERA.capVue`, `src/render/camera.ts`) : cyan en bas, magenta en haut, en 2D
+  et en 3D. Le repère du monde et la simulation sont inchangés. `frame` et `frameInside` comptent la
+  rotation. Le déplacement de vue suit l'écran.
+- **Préparation** (`index.html`, `src/ui/style.css`, `src/ui/prep.ts`) :
+  - un seul bandeau en bas : outils | formes | actions | MARCHE/TENIR + COMBATTRE ;
+  - caméras et jauge HÉROÏQUE juste au-dessus ;
+  - niveau et or en haut à gauche, Menu en haut à droite ;
+  - plus de compteur en haut pendant la préparation ;
+  - tuiles de forme carrées : icône et nombre restant, le reste en infobulle.
+- **Champ** : extérieur gris moyen, sol sombre, liseré plus clair (`SCENE_COLORS`).
+- **Améliorations** (`src/ui/campaign.ts`) :
+  - recrutement en colonne à droite du même écran : sections, barres de capacité, prix en pastille, total ;
+  - liens et nœuds acquis en cyan ;
+  - la sauvegarde passe dans un panneau Menu ; l'ancien panneau Armée disparaît.
+- **Niveau 10** : deux enceintes murées avec porte et bâtiments, une grand-rue entre elles.
+  - Valeur ennemie : 1 738 or au lieu de 1 734 (+4 Cercles).
+  - Prime inchangée.
+  - Aucune statistique d'unité n'a changé.
+- **Tests** :
+  - le test caméra vérifie l'orientation en 2D et en 3D, et le cadrage avec bandeau ;
+  - un test vérifie qu'aucune unité ennemie du niveau 10 n'est posée dans un mur ;
+  - `parcours-etape4` contrôle la disposition : bandeau centré, tuiles carrées, caméras et jauge
+    au-dessus, Menu, vue tournée ;
+  - il passe aussi par le recrutement dans l'écran des améliorations et par l'export/import via le Menu.
+
+### Vérifié
+- `npm run typecheck` : 0 erreur. `npm test` : 185 / 185. `npm run build` : OK.
+- `npm run progression` : code 0. Aucun niveau impossible ni gratuit. Niveau 10 gagné en 2 essais (113,3 s).
+- `npm run parcours` (étape 3) : 41 / 41, avec `RIP2_ECHELLE_4K=0.5` pour la 4K.
+- `npm run parcours:etape4` : 49 / 49, console propre.
+- Les captures `docs/captures/etape3-*` et `etape4-*` ont été refaites.
+
+### Limites
+- Tournée, la carte (100 × 76) est plus haute que large à l'écran : sur un écran 16:9, le cadrage
+  la montre plus petite qu'avant. On peut zoomer à la molette ou au pincement ; `capVue: 0` rend
+  l'ancienne vue.
+- La jauge ne montre que la valeur d'armée face au plafond HÉROÏQUE. Le rôle du deuxième compteur
+  (drapeau) de la capture n'est pas connu, donc il n'est pas reproduit.
+
 ## Étape 4 : progression, améliorations, niveaux 1 à 10 (2026-12-05)
 
 Captures de référence : `captures-originales/` n'est toujours sur aucune branche du dépôt

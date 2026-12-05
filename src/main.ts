@@ -572,16 +572,11 @@ function start(): void {
       const r = el.getBoundingClientRect(); // offsetParent vaut null pour un élément fixe : on teste la taille
       return r.width > 0 && r.height > 0 ? r : null;
     };
-    const top = rect('compteur');
-    const left = rect('outils');
-    const bottom = rect('palette') ?? rect('controle');
+    // Haut : compteur (combat) ou barre du haut ; bas : bandeau de préparation + caméras, ou contrôles de combat.
+    const top = rect('compteur') ?? rect('haut');
+    const bottom = rect('bas');
     const pad = 8;
-    return [
-      ((left?.right ?? 0) + pad) * s,
-      ((top?.bottom ?? 0) + pad * 2) * s,
-      pad * s,
-      ((bottom ? H - bottom.top : 0) + pad) * s,
-    ];
+    return [pad * s, ((top?.bottom ?? 0) + pad) * s, pad * s, ((bottom ? H - bottom.top : 0) + pad) * s];
   };
   let framedAt = -Infinity;
   const frameField = (): void => {

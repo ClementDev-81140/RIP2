@@ -141,8 +141,35 @@ try {
   ok(s.mode === 'preparation' && s.level === 'n01', 'la campagne s’ouvre sur le niveau 1', s.battle);
   ok(s.gold === 0 && s.army.join() === '5,0,0,0,0,0,0,0', 'départ : 0 or et 5 Cercles', `armée ${s.army.join(' ')}`);
   ok((await page.locator('#or-montant').textContent())?.includes('0') === true, 'l’or est affiché en haut');
-  ok(!(await page.locator('#btn-ameliorations').isDisabled()) && !(await page.locator('#btn-armee').isDisabled()), 'ARMÉE et AMÉLIORATIONS actifs');
+  ok(!(await page.locator('#btn-ameliorations').isDisabled()) && (await page.locator('#btn-menu').isVisible()), 'AMÉLIORATIONS actif, Menu en haut à droite');
   ok((await page.locator('#palette .tuile:disabled').count()) === 7, 'seuls les Cercles sont disponibles dans la palette');
+
+  // ---------------------------------------------------------------- disposition (captures de référence, docs/OBSERVATIONS.md)
+  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
+  const dock = await box('#dock');
+  const cams = await box('#cameras');
+  const jauge = await box('#jauge');
+  const menu = await box('#btn-menu');
+  const etiquette = await box('#etiquette');
+  const tuile = await box('#palette .tuile >> nth=0');
+  const [, yCyan] = await css(page, -28, 0);
+  const [, yMagenta] = await css(page, 28, 0);
+  const [xA] = await css(page, 0, -30);
+  const [xB] = await css(page, 0, 30);
+  ok(yCyan > yMagenta + 100 && Math.abs(xA - xB) > 200, 'vue tournée : cyan en bas, magenta en haut, fronts en largeur', `y cyan ${yCyan.toFixed(0)} / magenta ${yMagenta.toFixed(0)}`);
+  ok(
+    Math.abs(dock.x + dock.width / 2 - 640) < 4 && dock.y + dock.height > 700 && dock.width > 0.6 * 1280 && dock.width < 0.9 * 1280,
+    'un seul bandeau centré en bas (outils | formes | actions)',
+    `${dock.width.toFixed(0)}×${dock.height.toFixed(0)} px`,
+  );
+  ok(Math.abs(tuile.width - tuile.height) < 1 && tuile.width >= 44 && tuile.width <= 60, 'tuiles de forme carrées (~50 px)', `${tuile.width.toFixed(0)} px`);
+  ok((await page.locator('#palette .tuile-nom').count()) === 0 && ((await page.locator('#palette .tuile').first().getAttribute('title')) ?? '').includes('or'), 'nom et prix en infobulle');
+  ok(
+    cams.y + cams.height <= dock.y && Math.abs(cams.x + cams.width / 2 - 640) < 4 && jauge.y + jauge.height <= dock.y && jauge.x > 640,
+    'caméras centrées au-dessus du bandeau, jauge HÉROÏQUE à droite au-dessus',
+  );
+  ok(etiquette.x < 300 && etiquette.y < 60 && menu.x > 1100 && menu.y < 60, 'niveau en haut à gauche, Menu en haut à droite');
+  ok(await page.locator('#compteur').isHidden(), 'pas de compteur en haut pendant la préparation');
 
   await click(page, -16, 0);
   s = await st(page);
@@ -193,11 +220,10 @@ try {
   s = await st(page);
   ok(s.skills === 2 && s.gold === goldAfter1 - 40, 'achat de « Effectifs I » (40 or)', `${s.gold} or restants`);
   ok(await page.locator('.noeud[data-competence="ccap1"]').evaluate((e) => e.classList.contains('acquis')), 'le nœud passe à « acquis »');
-  await shot(page, 'ameliorations-1280x720');
-  await page.locator('[data-fermer="ameliorations"]').click();
 
-  // ---------------------------------------------------------------- recrutement
-  await page.locator('#btn-armee').click();
+  // ---------------------------------------------------------------- recrutement (colonne de droite du même écran)
+  ok(await page.locator('#ameliorations #armee').isVisible(), 'le recrutement est dans l’écran des améliorations');
+  ok((await page.locator('#armee-liste .recrue-section').count()) === 2 && (await page.locator('#armee-liste .recrue-barre').count()) >= 1, 'sections Base / Lourdes et barres de capacité');
   const cercles = page.locator('#armee-liste .recrue[data-forme="cercle"]');
   ok(await cercles.getByRole('button', { name: '+10' }).isDisabled(), '+10 désactivé quand l’or manque', `${s.gold} or`);
   for (let i = 0; i < 5; i++) await cercles.getByRole('button', { name: '+1', exact: true }).click();
@@ -205,9 +231,12 @@ try {
   s = await st(page);
   ok(s.army[0] === 10 && s.gold === goldAfter1 - 45, 'recruter 5 Cercles coûte 5 or', `${s.army[0]} Cercles, ${s.gold} or`);
   ok((await page.locator('#armee-liste .recrue.verrouille').count()) === 7, 'les formes non débloquées indiquent l’amélioration requise');
-  await shot(page, 'armee-1280x720');
+  await shot(page, 'ameliorations-1280x720');
+  await page.locator('[data-fermer="ameliorations"]').click();
 
-  // ---------------------------------------------------------------- export / import
+  // ---------------------------------------------------------------- export / import (Menu)
+  await page.locator('#btn-menu').click();
+  ok(await page.locator('#menu').isVisible() && ((await page.locator('#save-resume').textContent()) ?? '').includes('niveaux gagnés'), 'le Menu montre la sauvegarde');
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save-exporter').click()]);
   const exported = JSON.parse(readFileSync((await download.path())!, 'utf8')) as { jeu: string; version: number; or: number; armee: number[] };
   ok(
@@ -219,7 +248,7 @@ try {
   await page.waitForTimeout(400);
   s = await st(page);
   ok(s.gold === 4321 && s.skills === advanced.competences.length && s.level === 'n10', 'Importer un fichier remplace la campagne', `${s.gold} or, ${s.skills} améliorations`);
-  await page.locator('[data-fermer="armee"]').click();
+  await page.locator('[data-fermer="menu"]').click();
 
   // Sauvegarde automatique : retrouvée après rechargement.
   await page.reload();

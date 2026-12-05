@@ -44,6 +44,25 @@ export interface CampaignLevel {
 /** Graine des batailles de campagne (même armée + mêmes ordres = même résultat). */
 export const GRAINE_CAMPAGNE = 50_101;
 
+/**
+ * Une enceinte de la ville du niveau 10 (côté y < 0 si c = -1, y > 0 si c = 1) : rempart carré
+ * x 16-42, |y| 8-36, épaisseur 2, porte de 8 face à l'assaillant (x = 16), deux bâtiments pleins.
+ */
+function enceinte(c: -1 | 1): WallRect[] {
+  const r = (type: WallRect['type'], x0: number, a: number, x1: number, b: number): WallRect => ({
+    type, x0, x1, y0: Math.min(a * c, b * c), y1: Math.max(a * c, b * c),
+  });
+  return [
+    r('mur', 16, 8, 18, 36), // façade
+    r('mur', 40, 8, 42, 36), // rempart arrière
+    r('mur', 16, 34, 42, 36), // côté extérieur
+    r('mur', 16, 8, 42, 10), // côté grand-rue
+    r('porte', 16, 18, 18, 26), // porte (posée sur la façade)
+    r('mur', 20, 28, 24, 32), // bâtiments
+    r('mur', 20, 12, 24, 16),
+  ];
+}
+
 export const CAMPAIGN: readonly CampaignLevel[] = [
   {
     numero: 1,
@@ -203,23 +222,28 @@ export const CAMPAIGN: readonly CampaignLevel[] = [
     numero: 10,
     id: 'n10',
     nom: 'La ville',
-    description: 'Une ville fortifiée : un rempart percé d\u2019une porte. Brisez la porte (les Pentagones et les Cerfs-volants frappent fort les murs) et prenez la place.',
+    description:
+      'Une ville : deux enceintes murées, chacune percée d\u2019une porte, de part et d\u2019autre d\u2019une grand-rue gardée par le Roi. Forcez la rue, ou brisez les portes (Pentagones et Cerfs-volants frappent fort les murs) pour déloger les archers.',
     ordre: 'tenir',
     roi: true,
     prime: 600,
     dureeMax: 300,
-    murs: [
-      { type: 'mur', x0: 8, y0: -38, x1: 10, y1: 38 },
-      { type: 'porte', x0: 8, y0: -4, x1: 10, y1: 4 },
-    ],
+    // Plan [Choix, disposition inspirée des captures de référence] : deux enceintes carrées (y < 0 et
+    // y > 0) séparées par une grand-rue ouverte (|y| < 8), une porte face à l'assaillant, deux bâtiments
+    // pleins dans chaque enceinte. Les blocs ennemis ne chevauchent aucun mur (vérifié par les tests).
+    murs: [...enceinte(-1), ...enceinte(1)],
     blocs: [
-      { forme: 'carre', x: 14, y: 0, profondeur: 3, largeur: 14 },
-      { forme: 'triangle', x: 19, y: 0, profondeur: 4, largeur: 40 },
-      { forme: 'cercle', x: 25, y: 0, profondeur: 8, largeur: 36 },
-      { forme: 'hexagone', x: 31, y: 0, profondeur: 1, largeur: 1 },
-      { forme: 'losange', x: 30, y: -20, profondeur: 3, largeur: 8 },
-      { forme: 'losange', x: 30, y: 20, profondeur: 3, largeur: 8 },
+      // Grand-rue : un mur de Carrés, le gros des Cercles (le Roi en est), l'Hexagone et le Pentagone.
+      { forme: 'carre', x: 19, y: 0, profondeur: 3, largeur: 14 },
+      { forme: 'cercle', x: 26, y: 0, profondeur: 8, largeur: 14 },
+      { forme: 'hexagone', x: 33, y: 0, profondeur: 1, largeur: 1 },
       { forme: 'pentagone', x: 38, y: 0, profondeur: 1, largeur: 1 },
+      // Enceintes : Cercles derrière la porte, Archers au fond, Losanges en réserve contre le rempart arrière.
+      ...[-1, 1].flatMap((c) => [
+        { forme: 'cercle' as const, x: 27, y: 21 * c, profondeur: 6, largeur: 15 },
+        { forme: 'triangle' as const, x: 33.5, y: 21 * c, profondeur: 4, largeur: 20 },
+        { forme: 'losange' as const, x: 38, y: 21 * c, profondeur: 2, largeur: 12 },
+      ]),
     ],
   },
 ];

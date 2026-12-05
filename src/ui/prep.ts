@@ -1,5 +1,6 @@
 // Écran de préparation : palette, pinceaux, gomme, sélection (copier, coller, déplacer), annulation,
 // formations enregistrées, choix de la bataille d'essai, ordre MARCHE/TENIR et bouton COMBATTRE.
+import { ECONOMIE } from '../data/campaign.ts';
 import { ORDER_NAMES, type OrderId } from '../data/combat.ts';
 import { PREP_COLORS } from '../data/colors.ts';
 import { PRACTICE_BATTLES, PREP, type PracticeBattle } from '../data/prep.ts';
@@ -41,7 +42,7 @@ export interface PrepCallbacks {
 const fr = (v: number): string => v.toLocaleString('fr-FR');
 
 /** Fenêtres de l'écran de préparation (une seule ouverte à la fois). */
-export const PANELS = ['niveaux', 'formations', 'armee', 'ameliorations'] as const;
+export const PANELS = ['niveaux', 'formations', 'menu', 'ameliorations'] as const;
 
 function $(id: string): HTMLElement {
   const e = document.getElementById(id);
@@ -166,11 +167,11 @@ export class PrepScreen implements ToolHandler {
       b.dataset.forme = u.id;
       b.setAttribute('role', 'radio');
       b.title = `${u.nom} : ${u.role}, ${fr(u.or)} or (touche ${k + 1})`;
+      b.setAttribute('aria-label', u.nom);
+      // Tuile carrée : l'icône et le nombre d'unités encore à poser ; nom et prix en infobulle.
       const icon = shapeIcon(k);
-      const name = make('span', 'tuile-nom', u.nom);
-      const count = make('span', 'tuile-compte', '0 / 0');
-      const cost = make('span', 'tuile-cout', `${fr(u.or)} or`);
-      b.append(icon, name, count, cost);
+      const count = make('span', 'tuile-compte', '0');
+      b.append(icon, count);
       b.addEventListener('click', () => this.selectKind(k));
       root.append(b);
       this.tiles.push({ root: b, count });
@@ -492,7 +493,9 @@ export class PrepScreen implements ToolHandler {
     const f = this.player;
     for (let k = 0; k < KIND_COUNT; k++) {
       const t = this.tiles[k]!;
-      t.count.textContent = `${fr(f.placed[k]!)} / ${fr(f.owned[k]!)}`;
+      const u = UNITS[k]!;
+      t.count.textContent = fr(f.remaining(k));
+      t.root.title = `${u.nom} : ${u.role}, ${fr(u.or)} or · ${fr(f.placed[k]!)} posés / ${fr(f.owned[k]!)} (touche ${k + 1})`;
       t.root.classList.toggle('epuise', f.remaining(k) <= 0);
       t.root.disabled = f.owned[k]! <= 0;
     }
@@ -504,6 +507,19 @@ export class PrepScreen implements ToolHandler {
     $('cpt-titre').textContent = `${this.battle.nom} · ennemi en ${ORDER_NAMES[this.battle.ordre]}`;
     $('cpt-roi').textContent = f.king >= 0 ? 'Roi couronné' : 'Pas de Roi';
     $('cpt-roi').classList.toggle('actif', f.king >= 0);
+    // Jauge au-dessus du bandeau : valeur de l'armée peinte face au plafond HÉROÏQUE.
+    const mine = f.value();
+    const theirs = this.enemy.value();
+    const ceiling = theirs * ECONOMIE.seuilHeroique;
+    const scale = Math.max(1, theirs * 1.25, mine);
+    const ok = mine > 0 && mine < ceiling;
+    $('jauge-remplie').style.width = `${(100 * mine) / scale}%`;
+    $('jauge-seuil').style.left = `${(100 * ceiling) / scale}%`;
+    $('jauge').classList.toggle('heroique', ok);
+    $('jauge-texte').textContent = `${fr(mine)} / ${fr(Math.ceil(ceiling) - 1)} or HÉROÏQUE${ok ? ' ✓' : ''}`;
+    $('jauge').title =
+      `Armée peinte : ${fr(mine)} or · plafond HÉROÏQUE : ${fr(Math.ceil(ceiling) - 1)} or (moins de ${Math.round(ECONOMIE.seuilHeroique * 100)} % ` +
+      `des ${fr(theirs)} or de l'ennemi). Repère doré : le plafond.`;
     ($('btn-annuler') as HTMLButtonElement).disabled = this.history.size === 0;
     ($('btn-effacer') as HTMLButtonElement).disabled = f.count === 0;
     ($('btn-copier') as HTMLButtonElement).disabled = !this.selection;

@@ -5,8 +5,9 @@ export type CameraMode = '2d' | '3d' | 'survol';
 export const CAMERA_MODES: readonly CameraMode[] = ['2d', '3d', 'survol'];
 
 /**
- * Caméras du champ de bataille (repère : x à droite, y vers le haut de la carte, z vertical).
- * - 2D : vue de dessus orthographique.
+ * Caméras du champ de bataille (repère monde : x de cyan vers magenta, y latéral, z vertical).
+ * L'écran est tourné de CAMERA.capVue : par défaut, cyan en bas et magenta en haut.
+ * - 2D : vue de dessus orthographique (orientation fixe, CAMERA.capVue).
  * - 3D : perspective en orbite autour d'un point du sol.
  * - SURVOL : la même perspective, en orbite lente et automatique qui suit l'action ; toute action
  *   du joueur (glisser, zoomer, pivoter) suspend l'automatisme quelques secondes (vue libre).
@@ -20,7 +21,7 @@ export class Camera {
   viewHeight = 200;
   /** 3D : distance à la cible, cap et inclinaison. */
   distance = 200;
-  yaw = 0;
+  yaw: number = CAMERA.capVue;
   pitch: number = CAMERA.pitchStart;
 
   width = 1;
@@ -64,7 +65,8 @@ export class Camera {
       this.eyeX = this.targetX;
       this.eyeY = this.targetY;
       this.eyeZ = 500;
-      lookAt(this.view, this.targetX, this.targetY, 500, this.targetX, this.targetY, 0, 0, 1, 0);
+      // Haut de l'écran = direction (-sin cap, cos cap) au sol.
+      lookAt(this.view, this.targetX, this.targetY, 500, this.targetX, this.targetY, 0, -Math.sin(CAMERA.capVue), Math.cos(CAMERA.capVue), 0);
       ortho(this.proj, -halfW, halfW, -halfH, halfH, 1, 1000);
     } else {
       const cp = Math.cos(this.pitch);
@@ -130,8 +132,9 @@ export class Camera {
   panPixels(dxPx: number, dyPx: number): void {
     this.touch();
     const wpp = this.worldPerPixel();
-    const c = this.perspective ? Math.cos(this.yaw) : 1;
-    const s = this.perspective ? Math.sin(this.yaw) : 0;
+    const yaw = this.perspective ? this.yaw : CAMERA.capVue;
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
     const wx = dxPx * wpp;
     const wy = -dyPx * wpp;
     this.targetX += c * wx - s * wy;
@@ -167,12 +170,11 @@ export class Camera {
     this.targetX = (minX + maxX) / 2;
     this.targetY = (minY + maxY) / 2;
     const aspect = this.width / this.height;
-    const w = maxX - minX;
-    const h = maxY - minY;
+    const [w, h] = screenExtent(maxX - minX, maxY - minY);
     const needH = Math.max(h, w / aspect) * 1.08;
     this.viewHeight = clamp(needH, CAMERA.zoom2dMin, CAMERA.zoom2dMax);
     this.distance = clamp((needH * 0.62) / Math.tan(CAMERA.fov / 2), CAMERA.dist3dMin, CAMERA.dist3dMax);
-    this.yaw = 0;
+    this.yaw = CAMERA.capVue;
     this.pitch = CAMERA.pitchStart;
   }
 
@@ -184,18 +186,22 @@ export class Camera {
     const [l, t, r, b] = insets;
     const availW = Math.max(1, this.width - l - r);
     const availH = Math.max(1, this.height - t - b);
-    const w = maxX - minX;
-    const h = maxY - minY;
+    const [w, h] = screenExtent(maxX - minX, maxY - minY);
     const needH = Math.max(h / availH, w / availW) * this.height * 1.04;
     this.viewHeight = clamp(needH, CAMERA.zoom2dMin, CAMERA.zoom2dMax);
     // En perspective, le champ incliné paraît plus petit : on se rapproche un peu plus qu'en 2D.
     this.distance = clamp((needH * 0.5) / Math.tan(CAMERA.fov / 2), CAMERA.dist3dMin, CAMERA.dist3dMax);
-    this.yaw = 0;
+    this.yaw = CAMERA.capVue;
     this.pitch = CAMERA.pitchStart;
     // Décale la cible pour que le rectangle soit centré dans la partie libre (exact en 2D).
+    // Droite de l'écran au sol = (cos cap, sin cap) ; haut = (-sin cap, cos cap).
     const wpp = this.viewHeight / this.height;
-    this.targetX = (minX + maxX) / 2 - ((l - r) / 2) * wpp;
-    this.targetY = (minY + maxY) / 2 + ((t - b) / 2) * wpp;
+    const right = -((l - r) / 2) * wpp;
+    const up = ((t - b) / 2) * wpp;
+    const c = Math.cos(CAMERA.capVue);
+    const s = Math.sin(CAMERA.capVue);
+    this.targetX = (minX + maxX) / 2 + c * right - s * up;
+    this.targetY = (minY + maxY) / 2 + s * right + c * up;
   }
 
   /** Change de mode en gardant à peu près la même zone visible. */
@@ -226,6 +232,13 @@ export class Camera {
     this.distance += (want - this.distance) * k;
     this.pitch += (CAMERA.survolInclinaison - this.pitch) * k;
   }
+}
+
+/** Largeur et hauteur à l'écran d'un rectangle du monde (w le long de x, h le long de y). */
+function screenExtent(w: number, h: number): [number, number] {
+  const c = Math.abs(Math.cos(CAMERA.capVue));
+  const s = Math.abs(Math.sin(CAMERA.capVue));
+  return [w * c + h * s, w * s + h * c];
 }
 
 function clamp(v: number, lo: number, hi: number): number {

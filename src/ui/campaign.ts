@@ -85,6 +85,12 @@ export function starIcons(n: number): HTMLSpanElement {
 
 const BRANCH_ORDER: readonly SkillBranch[] = ['economie', 'cercle', 'carre', 'triangle', 'losange'];
 
+/** Sections du recrutement : formes de base, puis formes lourdes et d'élite. */
+const RECRUE_SECTIONS: readonly (readonly [string, readonly number[]])[] = [
+  ['Formes de base', [0, 1, 2, 3].filter((k) => k < KIND_COUNT)],
+  ['Lourdes et élite', Array.from({ length: KIND_COUNT }, (_, k) => k).filter((k) => k > 3)],
+];
+
 /** Nœud de l'arbre qui débloque chaque forme (null pour le Cercle, disponible d'emblée). */
 function unlockSkill(kind: number): SkillDef | null {
   const id = UNITS[kind]!.id;
@@ -123,9 +129,9 @@ export class CampaignScreen {
       this.renderSkills();
       prep.showPanel('ameliorations');
     });
-    $('btn-armee').addEventListener('click', () => {
-      this.renderArmy();
-      prep.showPanel('armee');
+    $('btn-menu').addEventListener('click', () => {
+      this.renderMenu();
+      prep.showPanel('menu');
     });
     $('btn-niveaux').addEventListener('click', () => this.renderLevels());
     $('save-exporter').addEventListener('click', () => this.exportFile());
@@ -155,7 +161,7 @@ export class CampaignScreen {
     if (this.level) this.applyContext();
     this.refreshHeader();
     if (!$('niveaux').hidden) this.renderLevels();
-    if (!$('armee').hidden) this.renderArmy();
+    if (!$('menu').hidden) this.renderMenu();
     if (!$('ameliorations').hidden) this.renderSkills();
     this.cb.saveChanged();
   }
@@ -225,8 +231,9 @@ export class CampaignScreen {
     $('or').title = `Or disponible · ${this.save.competences.length} / ${SKILL_COUNT} améliorations acquises`;
     const campaign = this.level !== null;
     $('or').classList.toggle('essai', !campaign);
-    ($('btn-armee') as HTMLButtonElement).disabled = false;
-    $('btn-niveaux').textContent = campaign ? `Niveau ${this.level!.numero}` : 'Essai';
+    const b = this.prep.battle;
+    $('etiquette').textContent = campaign ? `Niveau ${this.level!.numero} · ${this.level!.nom}` : `Essai · ${b.nom}`;
+    $('etiquette').title = `Ennemi en ${ORDER_NAMES[b.ordre]}${b.roi ? ', avec Roi' : ''}`;
   }
 
   // ---------------------------------------------------------------- niveaux
@@ -287,49 +294,74 @@ export class CampaignScreen {
 
   // ---------------------------------------------------------------- armée (recrutement) et sauvegarde
 
+  /** Colonne « Recruter » de l'écran des améliorations : formes de base, formes lourdes, totaux. */
   renderArmy(): void {
     $('armee-or').textContent = `${fr(this.save.or)} or`;
     const list = $('armee-liste');
     list.replaceChildren();
     const p = this.perks;
-    for (let k = 0; k < KIND_COUNT; k++) {
-      const u = UNITS[k]!;
-      const row = make('div', 'recrue');
-      row.dataset.forme = u.id;
-      const icon = make('span', 'recrue-icone');
-      icon.append(shapeIcon(k));
-      const info = make('span', 'recrue-info');
-      info.append(make('span', 'recrue-nom', u.nom));
-      const owned = this.save.armee[k] ?? 0;
-      if (!p.debloque[k]) {
-        const sk = unlockSkill(k);
-        info.append(make('span', 'petit', `À débloquer : « ${sk?.nom ?? '?'} » (${fr(sk?.cout ?? 0)} or) dans les Améliorations`));
-        row.classList.add('verrouille');
-        row.append(icon, info);
-        list.append(row);
-        continue;
-      }
-      info.append(make('span', 'petit', `${fr(owned)} / ${fr(p.capacite[k]!)} · ${fr(u.or)} or l\u2019unité`));
-      const max = maxRecruit(this.save, k);
-      const actions = make('span', 'recrue-actions');
-      for (const n of [1, 10]) {
-        const b = button(`+${n}`, '', () => this.recruit(k, n));
-        b.disabled = max < n;
-        b.title = `Recruter ${n} ${u.nom} pour ${fr(n * u.or)} or`;
-        actions.append(b);
-      }
-      const bm = button('Max', '', () => this.recruit(k, maxRecruit(this.save, k)));
-      bm.disabled = max <= 0;
-      bm.title = max > 0 ? `Recruter ${fr(max)} ${u.nom} pour ${fr(max * u.or)} or` : 'Capacité atteinte ou or insuffisant';
-      actions.append(bm);
-      row.append(icon, info, actions);
-      list.append(row);
+    let total = 0;
+    for (const [titre, kinds] of RECRUE_SECTIONS) {
+      let n = 0;
+      for (const k of kinds) n += this.save.armee[k] ?? 0;
+      total += n;
+      const head = make('div', 'recrue-section');
+      head.append(make('span', '', titre), make('span', 'recrue-total', fr(n)));
+      list.append(head);
+      for (const k of kinds) list.append(this.recruitRow(k, p));
     }
+    const foot = make('div', 'recrue-pied');
+    foot.append(make('span', '', 'Armée'), make('span', 'recrue-total', fr(total)));
+    list.append(foot);
+  }
+
+  private recruitRow(k: number, p: Perks): HTMLElement {
+    const u = UNITS[k]!;
+    const row = make('div', 'recrue');
+    row.dataset.forme = u.id;
+    const icon = make('span', 'recrue-icone');
+    icon.append(shapeIcon(k));
+    const info = make('span', 'recrue-info');
+    const owned = this.save.armee[k] ?? 0;
+    if (!p.debloque[k]) {
+      const sk = unlockSkill(k);
+      info.append(make('span', 'recrue-nom', u.nom), make('span', 'petit', `À débloquer : « ${sk?.nom ?? '?'} » (${fr(sk?.cout ?? 0)} or)`));
+      row.classList.add('verrouille');
+      row.append(icon, info);
+      return row;
+    }
+    const cap = p.capacite[k]!;
+    const line = make('span', 'recrue-ligne');
+    line.append(make('span', 'recrue-nom', u.nom), make('span', 'recrue-compte', `${fr(owned)} / ${fr(cap)}`));
+    const bar = make('span', 'recrue-barre');
+    const fill = make('span');
+    fill.style.width = `${cap > 0 ? Math.min(100, (100 * owned) / cap) : 0}%`;
+    bar.append(fill);
+    info.append(line, bar);
+    const price = make('span', 'recrue-prix', `${fr(u.or)} or`);
+    const max = maxRecruit(this.save, k);
+    const actions = make('span', 'recrue-actions');
+    for (const n of [1, 10]) {
+      const b = button(`+${n}`, '', () => this.recruit(k, n));
+      b.disabled = max < n;
+      b.title = `Recruter ${n} ${u.nom} pour ${fr(n * u.or)} or`;
+      actions.append(b);
+    }
+    const bm = button('Max', '', () => this.recruit(k, maxRecruit(this.save, k)));
+    bm.disabled = max <= 0;
+    bm.title = max > 0 ? `Recruter ${fr(max)} ${u.nom} pour ${fr(max * u.or)} or` : 'Capacité atteinte ou or insuffisant';
+    actions.append(bm);
+    row.append(icon, info, price, actions);
+    return row;
+  }
+
+  /** Menu : résumé de la campagne et sauvegarde. */
+  renderMenu(): void {
     const won = CAMPAIGN.filter((l) => levelRecord(this.save, l.id).victoires > 0).length;
     const st = CAMPAIGN.reduce((a, l) => a + stars(levelRecord(this.save, l.id)), 0);
     $('save-resume').textContent =
       `Campagne : ${won} / ${CAMPAIGN.length} niveaux gagnés · ${st} / ${3 * CAMPAIGN.length} étoiles · ` +
-      `${this.save.competences.length} / ${SKILL_COUNT} améliorations · sauvegarde automatique (version ${this.save.version})`;
+      `${this.save.competences.length} / ${SKILL_COUNT} améliorations · ${fr(this.save.or)} or · sauvegarde automatique (version ${this.save.version})`;
   }
 
   private recruit(kind: number, n: number): void {
@@ -390,6 +422,7 @@ export class CampaignScreen {
 
   renderSkills(): void {
     $('arbre-or').textContent = `${fr(this.save.or)} or`;
+    this.renderArmy();
     $('arbre-compte').textContent = `${this.save.competences.length} / ${SKILL_COUNT} acquises`;
     const root = $('arbre-racine');
     root.replaceChildren(this.node(skillById(ROOT_SKILL)!));
@@ -410,6 +443,8 @@ export class CampaignScreen {
 
   private subtree(s: SkillDef): HTMLLIElement {
     const li = make('li');
+    // Lien vers le parent en cyan quand l'amélioration est acquise (chemin parcouru).
+    if (this.save.competences.includes(s.id)) li.classList.add('acquis');
     li.append(this.node(s));
     const kids = skillChildren(s.id);
     if (kids.length > 0) {

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { CAMPAIGN } from '../src/data/campaign.ts';
 import { ORDER_MARCHE, ORDER_TENIR } from '../src/data/combat.ts';
 import { TERRAIN, type WallRect } from '../src/data/terrain.ts';
-import { kindIndex } from '../src/data/units.ts';
+import { UNITS, kindIndex } from '../src/data/units.ts';
+import { enemyFormation } from '../src/prep/battle.ts';
 import { SimEngine } from '../src/sim/engine.ts';
 import { H_WALL_COUNT, H_WALL_OFFSET, snapshotFloats } from '../src/sim/protocol.ts';
 import { type BattleSetup, armyFromPlacements } from '../src/sim/setup.ts';
@@ -65,6 +66,20 @@ describe('Murs : données et plan', () => {
     expect(cells.length).toBe(10);
     expect(cells.filter((c) => c.type === WALL_PORTE).length).toBe(2);
     expect(cells.every((c) => c.x === 1)).toBe(true);
+  });
+
+  it('niveau 10 : deux enceintes à porte, aucune unité ennemie posée dans un mur', () => {
+    const lvl = CAMPAIGN[9]!;
+    const murs = lvl.murs!;
+    expect(murs.filter((r) => r.type === 'porte').length).toBe(2);
+    expect(murs.some((r) => r.y1 <= 0) && murs.some((r) => r.y0 >= 0)).toBe(true);
+    const p = enemyFormation(lvl).toPlacements().placements;
+    for (let i = 0; i < p.length; i += 3) {
+      const r = UNITS[p[i]!]!.rayon;
+      const x = p[i + 1]!;
+      const y = p[i + 2]!;
+      for (const w of murs) expect(x + r <= w.x0 || x - r >= w.x1 || y + r <= w.y0 || y - r >= w.y1).toBe(true);
+    }
   });
 
   it('le niveau 10 est une ville : rempart et porte ; les PV des blocs partent dans l’instantané', () => {

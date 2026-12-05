@@ -13,16 +13,19 @@ export const TEAM_COLORS: readonly [string, string] = ['#00E5FF', '#FF2BD6'];
 export const TEAM_NAMES: readonly [string, string] = ['Cyan', 'Magenta'];
 
 export const SCENE_COLORS = {
-  /** Fond hors du champ de bataille. */
-  background: '#05070a',
-  /** Sol du champ de bataille. */
-  ground: '#0b0f14',
+  /**
+   * Fond hors du champ de bataille : gris moyen, nettement plus clair que le sol, pour que la limite
+   * du champ se lise d'un coup d'œil (observation des captures de référence, docs/OBSERVATIONS.md).
+   */
+  background: '#262b32',
+  /** Sol du champ de bataille (sombre, sous les unités). */
+  ground: '#0a0d12',
   /** Lignes fines de la grille au sol. */
   gridMinor: '#121820',
   /** Lignes épaisses de la grille au sol (toutes les 10 cases). */
   gridMajor: '#19212c',
   /** Bordure du champ. */
-  border: '#2b3542',
+  border: '#4a5563',
   /** Intensité (0-1) de la teinte des zones de déploiement au sol. */
   zoneTint: 0.035,
   /** Zones de déploiement en rectangles (préparation) : teinte du fond et intensité de la bordure. */

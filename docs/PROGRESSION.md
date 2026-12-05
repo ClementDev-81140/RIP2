@@ -27,7 +27,7 @@ ennemie gagne-t-elle dans au moins une formation automatique ?
 | 7 | 846 | 320 | 1 | 1 485 | 1,76 | rangs/marche | 32,5 s | DÉCISIVE | 988 | oui | ok |
 | 8 | 1 104 | 400 | 1 | 2 042 | 1,85 | rangs/marche | 28,9 s | DÉCISIVE | 1 390 | oui | ok |
 | 9 | 1 334 | 490 | 1 | 2 664 | 2,00 | rangs/marche | 19,6 s | DÉCISIVE | 1 831 | oui | ok |
-| 10 | 1 734 | 600 | 2 | 3 251 | 1,87 | ligne/marche | 65,8 s | - | 1 783 | oui | ok |
+| 10 | 1 738 | 600 | 2 | 3 251 | 1,87 | ligne/marche | 113,3 s | - | 1 847 | oui | ok |
 
 Achats du joueur simulé :
 - niveau 2 : Carrés, Triangles, Losanges ;
@@ -38,7 +38,7 @@ Achats du joueur simulé :
 - niveau 9 : Carrés effectifs II, Voix de commandement ;
 - niveau 10 : Pentagones, Losanges effectifs II, Cerfs-volants, Effectifs II, Mur de boucliers.
 
-Fin : 22 améliorations sur 62, 1 783 or restants. **Aucun niveau impossible ni gratuit.**
+Fin : 22 améliorations sur 62, 1 847 or restants. **Aucun niveau impossible ni gratuit.**
 HÉROÏQUE atteignable avec les formations automatiques sur 6 niveaux sur 10.
 
 **Lecture**

@@ -45,6 +45,25 @@ ce qu'on lit comme une capacité pleine.
 - Prix et boutons d'achat identifiés comme tels. Une courte légende ou infobulle explique les termes.
 - Lisible aux quatre tailles d'écran du test des chevauchements.
 
+### 4. Aperçu des unités avant de les poser
+- Avant tout dépôt (pinceau, collage, formation, déplacement), les unités qui vont être posées
+  apparaissent **en surbrillance** à leur emplacement exact, avec leur forme et leur nombre.
+- Les emplacements impossibles (hors zone, occupés, stock épuisé) se distinguent en gris.
+- À la gomme, les unités qui vont être retirées sont mises en surbrillance.
+- Au tactile : appuyer montre l'aperçu, qu'on peut faire glisser ; relâcher pose.
+
+### 5. La note HÉROÏQUE doit être atteignable
+Le propriétaire la juge impossible. Aujourd'hui il faut gagner avec une armée valant moins de 80 %
+de l'armée ennemie (`seuilHeroique`). Le dernier tableau de `docs/PROGRESSION.md` ne la trouvait
+possible avec des formations automatiques que sur une partie des niveaux.
+- Remplace le seuil unique par un **plafond d'or par niveau**, affiché avant le combat
+  (« HÉROÏQUE : gagner avec une armée de N or au maximum ») sur la jauge et l'écran des niveaux.
+- Pour chacun des 10 niveaux, fournis une armée sous le plafond qui gagne réellement, avec les
+  seules améliorations disponibles à ce stade, et un test qui la rejoue. Prévois une marge :
+  la victoire ne doit pas dépendre d'un placement à la case près.
+- Au niveau 1, vérifie que le joueur peut comprendre qu'il faut laisser des unités de côté.
+- Donne le tableau niveau / valeur ennemie / plafond / armée gagnante.
+
 ## Tests attendus
 Tailles 1, 10 et 1 000 (pose et gomme), annulation ; re-sélection et modification d'un ordre ;
-flèche courbée suivie en combat ; ancien trajet relu ; texte des tuiles avec 50 possédés sur 100.
+flèche courbée suivie en combat ; aperçu identique à ce qui est posé ; HÉROÏQUE gagnée sur les 10 niveaux ; ancien trajet relu ; texte des tuiles avec 50 possédés sur 100.

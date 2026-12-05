@@ -1,0 +1,21 @@
+{
+  "name": "rip2",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "RIP2 : auto-battler de formes géométriques dans le navigateur",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run",
+    "bench:sim": "node scripts/bench-sim.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

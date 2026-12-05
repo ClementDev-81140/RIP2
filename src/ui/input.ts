@@ -1,0 +1,153 @@
+import { CAMERA } from '../data/settings.ts';
+import type { Camera } from '../render/camera.ts';
+
+interface PointerState {
+  x: number;
+  y: number;
+  button: number;
+}
+
+export interface InputActions {
+  toggleCamera(): void;
+  frame(): void;
+  restart(): void;
+  togglePause(): void;
+}
+
+/**
+ * Souris, tactile et clavier -> caméra.
+ * Les touches utilisent la position physique (event.code) : ZQSD en AZERTY = WASD en QWERTY.
+ */
+export class CameraInput {
+  private readonly pointers = new Map<number, PointerState>();
+  private readonly keys = new Set<string>();
+  private pinchDist = 0;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly camera: Camera;
+  private readonly actions: InputActions;
+
+  constructor(canvas: HTMLCanvasElement, camera: Camera, actions: InputActions) {
+    this.canvas = canvas;
+    this.camera = camera;
+    this.actions = actions;
+    canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('pointermove', this.onMove);
+    canvas.addEventListener('pointerup', this.onUp);
+    canvas.addEventListener('pointercancel', this.onUp);
+    canvas.addEventListener('wheel', this.onWheel, { passive: false });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
+  }
+
+  /** Pixels CSS -> pixels du canevas (le canevas peut être en haute densité). */
+  private scale(): number {
+    return this.canvas.width / Math.max(1, this.canvas.clientWidth);
+  }
+
+  private readonly onDown = (e: PointerEvent): void => {
+    this.canvas.setPointerCapture(e.pointerId);
+    const s = this.scale();
+    this.pointers.set(e.pointerId, { x: e.offsetX * s, y: e.offsetY * s, button: e.button });
+    if (this.pointers.size === 2) this.pinchDist = this.currentPinch();
+    this.canvas.classList.add('glisse');
+  };
+
+  private currentPinch(): number {
+    const it = this.pointers.values();
+    const a = it.next().value;
+    const b = it.next().value;
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+
+  private readonly onMove = (e: PointerEvent): void => {
+    const p = this.pointers.get(e.pointerId);
+    if (!p) return;
+    const s = this.scale();
+    const x = e.offsetX * s;
+    const y = e.offsetY * s;
+    const cam = this.camera;
+    if (this.pointers.size >= 2) {
+      // Pincer : zoom autour du milieu des deux doigts, plus déplacement.
+      const it = this.pointers.values();
+      const a = it.next().value!;
+      const b = it.next().value!;
+      const mx0 = (a.x + b.x) / 2;
+      const my0 = (a.y + b.y) / 2;
+      p.x = x;
+      p.y = y;
+      const mx1 = (a.x + b.x) / 2;
+      const my1 = (a.y + b.y) / 2;
+      const d = this.currentPinch();
+      if (this.pinchDist > 0 && d > 0) cam.zoomAt(d / this.pinchDist, mx1, my1);
+      this.pinchDist = d;
+      cam.dragGround(mx0, my0, mx1, my1);
+      return;
+    }
+    const rotating = cam.mode === '3d' && (p.button === 2 || e.shiftKey);
+    if (rotating) {
+      cam.rotate(-(x - p.x) * CAMERA.mouseRotateSpeed, (y - p.y) * CAMERA.mouseRotateSpeed);
+    } else {
+      cam.dragGround(p.x, p.y, x, y);
+    }
+    p.x = x;
+    p.y = y;
+  };
+
+  private readonly onUp = (e: PointerEvent): void => {
+    this.pointers.delete(e.pointerId);
+    if (this.pointers.size < 2) this.pinchDist = 0;
+    if (this.pointers.size === 0) this.canvas.classList.remove('glisse');
+  };
+
+  private readonly onWheel = (e: WheelEvent): void => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+    const steps = (-e.deltaY * unit) / 100;
+    const s = this.scale();
+    this.camera.zoomAt(Math.pow(CAMERA.wheelStep, steps), e.offsetX * s, e.offsetY * s);
+  };
+
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (e.target instanceof HTMLInputElement) return;
+    this.keys.add(e.code);
+    if (e.repeat) return;
+    switch (e.code) {
+      case 'KeyC':
+        this.actions.toggleCamera();
+        break;
+      case 'KeyF':
+        this.actions.frame();
+        break;
+      case 'KeyR':
+        this.actions.restart();
+        break;
+      case 'Space':
+        e.preventDefault();
+        this.actions.togglePause();
+        break;
+    }
+  };
+
+  /** Applique les touches maintenues (appelé à chaque image). */
+  update(dtS: number): void {
+    const k = this.keys;
+    if (k.size === 0) return;
+    let dx = 0;
+    let dy = 0;
+    if (k.has('KeyW') || k.has('ArrowUp')) dy -= 1;
+    if (k.has('KeyS') || k.has('ArrowDown')) dy += 1;
+    if (k.has('KeyA') || k.has('ArrowLeft')) dx -= 1;
+    if (k.has('KeyD') || k.has('ArrowRight')) dx += 1;
+    const cam = this.camera;
+    if (dx !== 0 || dy !== 0) {
+      const px = cam.height * CAMERA.keyPanSpeed * dtS;
+      cam.panPixels(dx * px, dy * px);
+    }
+    let rot = 0;
+    if (k.has('KeyQ')) rot += 1;
+    if (k.has('KeyE')) rot -= 1;
+    if (rot !== 0) cam.rotate(rot * CAMERA.keyRotateSpeed * dtS, 0);
+  }
+}

@@ -7,15 +7,50 @@
     <title>RIP2</title>
     <link rel="icon" href="data:," />
   </head>
-  <body>
+  <body data-mode="preparation">
     <canvas id="scene" aria-label="Champ de bataille"></canvas>
+    <canvas id="calque" aria-hidden="true"></canvas>
 
-    <div id="hud" class="panel">
-      <div class="titre">RIP2</div>
-      <div class="ligne"><span class="cle">Images/s</span><span id="hud-fps" class="val">–</span></div>
-      <div class="ligne">
-        <span class="cle">Unités</span><span id="hud-unites" class="val">–</span>
+    <header id="haut">
+      <div class="haut-gauche">
+        <div class="logo" aria-label="RIP2">RIP2</div>
+        <button id="btn-niveaux" type="button" class="seul-prep" title="Choisir la bataille d'essai">Niveaux</button>
+        <button id="btn-ameliorations" type="button" class="seul-prep" disabled title="Arbre des améliorations : étape 4 (progression)">
+          Améliorations
+        </button>
       </div>
+
+      <div id="compteur" class="panel">
+        <div id="cpt-titre" class="cpt-titre"></div>
+        <div class="cpt-ligne">
+          <span id="cpt-joueur" class="cyan"></span>
+          <span id="cpt-valeur-joueur" class="cpt-valeur"></span>
+          <span id="cpt-roi" class="cpt-roi seul-prep"></span>
+          <span class="cpt-contre">contre</span>
+          <span id="cpt-ennemi" class="magenta"></span>
+        </div>
+        <div id="cpt-barre" class="cpt-barre seul-combat" aria-hidden="true">
+          <span id="cpt-barre-cyan"></span><span id="cpt-barre-magenta"></span>
+        </div>
+      </div>
+
+      <div class="haut-droite">
+        <div class="groupe" role="group" aria-label="Caméra">
+          <button id="btn-2d" type="button" title="Vue de dessus (C)">2D</button>
+          <button id="btn-3d" type="button" title="Vue en perspective (C)">3D</button>
+          <button id="btn-survol" type="button" title="Survol cinématique, libre dès qu'on touche la vue (C)">Survol</button>
+        </div>
+        <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
+        <button id="btn-infos" type="button" title="Images/s, unités, coût de la simulation (I)">Infos</button>
+        <button id="btn-duel" type="button" title="Duel de test (T)">Duel</button>
+      </div>
+    </header>
+    <div id="astuce" class="astuce"></div>
+
+    <div id="hud" class="panel" hidden>
+      <div class="titre">Infos</div>
+      <div class="ligne"><span class="cle">Images/s</span><span id="hud-fps" class="val">–</span></div>
+      <div class="ligne"><span class="cle">Unités</span><span id="hud-unites" class="val">–</span></div>
       <div class="ligne equipes">
         <span class="cyan" id="hud-cyan">–</span><span class="sep">·</span><span class="magenta" id="hud-magenta">–</span>
       </div>
@@ -27,15 +62,80 @@
       <div class="ligne petit"><span id="hud-gpu"></span></div>
     </div>
 
-    <div id="barre" class="panel">
-      <div class="groupe" role="group" aria-label="Caméra">
-        <button id="btn-2d" type="button" title="Vue de dessus (C)">2D</button>
-        <button id="btn-3d" type="button" title="Vue en perspective (C)">3D</button>
+    <!-- Préparation -->
+    <nav id="outils" class="panel seul-prep" aria-label="Outils de préparation">
+      <div class="outils-titre">Outils</div>
+      <button type="button" data-outil="vue" title="Déplacer la vue (H)">Vue</button>
+      <button type="button" data-outil="petit" title="Pinceau petit (P)"><span class="pastille petit"></span>Pinceau petit</button>
+      <button type="button" data-outil="grand" title="Pinceau grand (G)"><span class="pastille grand"></span>Pinceau grand</button>
+      <button type="button" data-outil="gomme" title="Effacer une unité à la fois (X)">Gomme</button>
+      <button type="button" data-outil="selection" title="Encadrer, déplacer, copier (V)">Sélection</button>
+      <hr />
+      <button id="btn-annuler" type="button" title="Annuler le dernier coup (Ctrl+Z)">ANNULER</button>
+      <button id="btn-effacer" type="button" title="Retirer toutes les unités du champ">EFFACER</button>
+      <hr />
+      <button id="btn-copier" type="button" title="Copier la sélection (Ctrl+C)">Copier</button>
+      <button id="btn-coller" type="button" title="Coller la copie (Ctrl+V)">Coller</button>
+      <button id="btn-supprimer" type="button" title="Retirer les unités sélectionnées (Suppr)">Supprimer</button>
+      <hr />
+      <button id="btn-formations" type="button" title="Enregistrer ou charger une formation">Formations</button>
+    </nav>
+
+    <div id="palette" class="panel seul-prep" role="radiogroup" aria-label="Formes"></div>
+
+    <div id="lancement" class="panel seul-prep">
+      <div class="groupe ordre" role="group" aria-label="Ordre">
+        <button id="btn-marche" type="button" class="actif" aria-pressed="true" title="L'armée avance et pousse au contact (M)">MARCHE</button>
+        <button id="btn-tenir" type="button" aria-pressed="false" title="Chaque unité garde sa place peinte (M)">TENIR</button>
       </div>
-      <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
-      <button id="btn-pause" type="button" title="Pause (Espace)">Pause</button>
-      <button id="btn-recommencer" type="button" title="Recommencer (R)">Recommencer</button>
-      <button id="btn-duel" type="button" title="Composer un duel (T)">Duel</button>
+      <button id="btn-combattre" type="button" class="combattre" title="Lancer le combat (Entrée)">COMBATTRE</button>
+    </div>
+
+    <!-- Combat -->
+    <div id="controle" class="panel seul-combat">
+      <span id="ctrl-ordre" class="ctrl-ordre"></span>
+      <div class="groupe" role="group" aria-label="Vitesse de jeu">
+        <button id="btn-pause" type="button" title="Pause (Espace)">Pause</button>
+        <button type="button" data-vitesse="1" title="Vitesse normale (1)">x1</button>
+        <button type="button" data-vitesse="2" title="Vitesse double (2)">x2</button>
+        <button type="button" data-vitesse="4" title="Vitesse quadruple (3)">x4</button>
+      </div>
+      <button id="btn-recommencer" type="button" title="Retour à la préparation, formation conservée (R)">Recommencer</button>
+      <button id="btn-preparation" type="button" class="seul-duel" title="Revenir à l'écran de préparation">Préparation</button>
+    </div>
+
+    <div id="resultat" class="voile" hidden>
+      <div class="panel carte-resultat" role="dialog" aria-modal="true" aria-labelledby="resultat-titre">
+        <div id="resultat-titre" class="resultat-titre"></div>
+        <div id="resultat-sous" class="resultat-sous"></div>
+        <dl id="resultat-stats" class="resultat-stats"></dl>
+        <div class="actions">
+          <button id="res-recommencer" type="button" class="principal">Recommencer</button>
+          <button id="res-rejouer" type="button">Rejouer le combat</button>
+          <button id="res-voir" type="button">Voir le champ</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="niveaux" class="panel fenetre" hidden>
+      <div class="titre-ligne">
+        <div class="titre">Batailles d'essai</div>
+        <button type="button" class="fermer" data-fermer="niveaux" aria-label="Fermer">×</button>
+      </div>
+      <p class="petit">La campagne et ses niveaux arrivent à l'étape 4. Vos unités : la réserve de départ.</p>
+      <div id="niveaux-liste" class="liste"></div>
+    </div>
+
+    <div id="formations" class="panel fenetre" hidden>
+      <div class="titre-ligne">
+        <div class="titre">Formations</div>
+        <button type="button" class="fermer" data-fermer="formations" aria-label="Fermer">×</button>
+      </div>
+      <form id="formations-form" class="champ">
+        <input id="formations-nom" type="text" maxlength="40" placeholder="Nom de la formation" aria-label="Nom de la formation" />
+        <button type="submit" class="principal">Enregistrer</button>
+      </form>
+      <div id="formations-liste" class="liste"></div>
     </div>
 
     <div id="duel" class="panel" hidden></div>
@@ -49,10 +149,7 @@
       </div>
     </div>
 
-    <div id="aide" class="panel petit">
-      Glisser : déplacer · Molette / pincer : zoom · Clic droit glissé : pivoter (3D) ·
-      ZQSD / flèches : déplacer · A / E : pivoter · C : caméra · F : cadrer · T : duel · R : rejouer
-    </div>
+    <div id="message" class="message" role="status" aria-live="polite" hidden></div>
 
     <div id="bench" class="panel" hidden>
       <div class="titre">Banc d'essai</div>

@@ -431,7 +431,7 @@ export class Effects {
     const gl = this.gl;
     gl.useProgram(this.partProg);
     gl.uniformMatrix4fv(this.uPart.u_viewProj!, false, camera.viewProj);
-    gl.uniform1f(this.uPart.u_is3d!, camera.mode === '3d' ? 1 : 0);
+    gl.uniform1f(this.uPart.u_is3d!, camera.perspective ? 1 : 0);
     gl.bindVertexArray(this.partVao);
     // Pas de baseInstance en WebGL2 : on décale les pointeurs d'attributs.
     gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuffer);
@@ -451,7 +451,7 @@ export class Effects {
 
   render(camera: Camera, alpha: number): number {
     const gl = this.gl;
-    const is3d = camera.mode === '3d' ? 1 : 0;
+    const is3d = camera.perspective ? 1 : 0;
     let calls = 0;
 
     if (this.projCount > 0) {

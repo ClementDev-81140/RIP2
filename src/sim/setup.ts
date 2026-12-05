@@ -11,6 +11,21 @@ export interface ArmySetup {
   /** ORDER_MARCHE ou ORDER_TENIR. */
   readonly order: number;
   readonly king: boolean;
+  /**
+   * Positions peintes (écran de préparation) : triplets (forme, x, y) en unités de monde.
+   * Si présentes, elles remplacent le placement automatique en rangs ; `counts` doit leur correspondre.
+   */
+  readonly placements?: readonly number[];
+  /** Index (dans les triplets) du Cercle couronné, -1 sans Roi. Sans valeur : Cercle central si `king`. */
+  readonly kingIndex?: number;
+}
+
+/** Rectangle du champ de bataille. */
+export interface FieldRect {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
 }
 
 /** Description complète d'une bataille (objet simple, transmissible au worker). */
@@ -21,6 +36,19 @@ export interface BattleSetup {
   readonly maxTime: number;
   /** Écart entre les deux fronts au départ (défaut : FIELD.ecartInitial). */
   readonly gap?: number;
+  /** Champ imposé (écran de préparation) ; sinon calculé d'après les armées. */
+  readonly field?: FieldRect;
+}
+
+/** Armée décrite par des positions peintes : les effectifs par forme sont recalculés. */
+export function armyFromPlacements(placements: readonly number[], order: number, kingIndex: number): ArmySetup {
+  const counts = new Array<number>(KIND_COUNT).fill(0);
+  for (let i = 0; i + 2 < placements.length; i += 3) {
+    const k = placements[i]!;
+    if (!Number.isInteger(k) || k < 0 || k >= KIND_COUNT) throw new Error(`Forme invalide : ${k}`);
+    counts[k]!++;
+  }
+  return { counts, order, king: kingIndex >= 0, placements, kingIndex };
 }
 
 export function setupUnitCount(s: BattleSetup): number {
@@ -122,6 +150,24 @@ function placeArmy(
   return { depth, width };
 }
 
+/** Place une armée à des positions peintes. Renvoie l'étendue occupée. */
+function placePainted(world: World, placements: readonly number[], team: number): FieldRect {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i + 2 < placements.length; i += 3) {
+    const x = placements[i + 1]!;
+    const y = placements[i + 2]!;
+    world.add(placements[i]!, team, x, y);
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
 /** Couronne le Cercle le plus proche du centre de l'armée `team` (premier index en cas d'égalité). */
 function crownCentralCircle(world: World, team: number): void {
   const circle = kindIndex('cercle');
@@ -154,18 +200,55 @@ function crownCentralCircle(world: World, team: number): void {
 export function spawnBattle(world: World, setup: BattleSetup, rng: Rng): void {
   world.clear();
   const gap = setup.gap ?? FIELD.ecartInitial;
-  const a = placeArmy(world, rng, setup.armies[0].counts, TEAM_PLAYER, 1, gap);
-  const b = placeArmy(world, rng, setup.armies[1].counts, TEAM_ENEMY, -1, gap);
-  world.order[TEAM_PLAYER] = setup.armies[0].order;
-  world.order[TEAM_ENEMY] = setup.armies[1].order;
-  if (setup.armies[0].king) crownCentralCircle(world, TEAM_PLAYER);
-  if (setup.armies[1].king) crownCentralCircle(world, TEAM_ENEMY);
+  let depth = 0;
+  let width = 0;
+  let minX = 0;
+  let minY = 0;
+  let maxX = 0;
+  let maxY = 0;
+  const teams = [TEAM_PLAYER, TEAM_ENEMY] as const;
+  for (let t = 0; t < 2; t++) {
+    const army = setup.armies[t]!;
+    const team = teams[t]!;
+    const first = world.count;
+    if (army.placements) {
+      const e = placePainted(world, army.placements, team);
+      if (world.count > first) {
+        minX = Math.min(minX, e.minX);
+        minY = Math.min(minY, e.minY);
+        maxX = Math.max(maxX, e.maxX);
+        maxY = Math.max(maxY, e.maxY);
+      }
+    } else {
+      const d = placeArmy(world, rng, army.counts, team, t === 0 ? 1 : -1, gap);
+      depth = Math.max(depth, d.depth);
+      width = Math.max(width, d.width);
+    }
+    world.order[team] = army.order;
+    const ki = army.kingIndex;
+    if (ki !== undefined) {
+      if (ki >= 0 && first + ki < world.count) world.crown(first + ki);
+    } else if (army.king) {
+      crownCentralCircle(world, team);
+    }
+  }
   // Attaques désynchronisées : premier coup après un délai aléatoire (à graine).
   for (let i = 0; i < world.count; i++) {
     world.cooldown[i] = rng.next() * UNITS[world.kind[i]!]!.intervalle;
   }
   world.maxTime = setup.maxTime;
-  const halfX = Math.max(FIELD.largeurMin / 2, gap / 2 + Math.max(a.depth, b.depth) + FIELD.marge);
-  const halfY = Math.max(FIELD.hauteurMin / 2, Math.max(a.width, b.width) / 2 + FIELD.marge);
-  world.setBounds(-halfX, -halfY, halfX, halfY);
+  const halfX = Math.max(FIELD.largeurMin / 2, gap / 2 + depth + FIELD.marge);
+  const halfY = Math.max(FIELD.hauteurMin / 2, width / 2 + FIELD.marge);
+  const f = setup.field;
+  if (f) {
+    // Le champ imposé est agrandi si une unité peinte en sort (ne devrait pas arriver).
+    world.setBounds(Math.min(f.minX, minX - 1), Math.min(f.minY, minY - 1), Math.max(f.maxX, maxX + 1), Math.max(f.maxY, maxY + 1));
+  } else {
+    world.setBounds(
+      Math.min(-halfX, minX - FIELD.marge),
+      Math.min(-halfY, minY - FIELD.marge),
+      Math.max(halfX, maxX + FIELD.marge),
+      Math.max(halfY, maxY + FIELD.marge),
+    );
+  }
 }

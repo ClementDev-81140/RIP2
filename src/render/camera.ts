@@ -1,12 +1,15 @@
 import { CAMERA } from '../data/settings.ts';
 import { invert, lookAt, mat4, multiply, ortho, perspective } from './math.ts';
 
-export type CameraMode = '2d' | '3d';
+export type CameraMode = '2d' | '3d' | 'survol';
+export const CAMERA_MODES: readonly CameraMode[] = ['2d', '3d', 'survol'];
 
 /**
  * Caméras du champ de bataille (repère : x à droite, y vers le haut de la carte, z vertical).
  * - 2D : vue de dessus orthographique.
  * - 3D : perspective en orbite autour d'un point du sol.
+ * - SURVOL : la même perspective, en orbite lente et automatique qui suit l'action ; toute action
+ *   du joueur (glisser, zoomer, pivoter) suspend l'automatisme quelques secondes (vue libre).
  * Le déplacement « attrape » le sol : le point sous le curseur reste sous le curseur.
  */
 export class Camera {
@@ -30,6 +33,17 @@ export class Camera {
   eyeX = 0;
   eyeY = 0;
   eyeZ = 0;
+  /** Dernière action du joueur sur la caméra (ms, horloge performance). */
+  lastUserMs = -Infinity;
+
+  /** Vrai pour les vues en perspective (3D et SURVOL). */
+  get perspective(): boolean {
+    return this.mode !== '2d';
+  }
+
+  private touch(): void {
+    this.lastUserMs = performance.now();
+  }
 
   setViewport(width: number, height: number): void {
     this.width = Math.max(1, width);
@@ -38,13 +52,13 @@ export class Camera {
 
   /** Unités de monde par pixel (exact en 2D, au niveau de la cible en 3D). */
   worldPerPixel(): number {
-    if (this.mode === '2d') return this.viewHeight / this.height;
+    if (!this.perspective) return this.viewHeight / this.height;
     return (2 * this.distance * Math.tan(CAMERA.fov / 2)) / this.height;
   }
 
   update(): void {
     const aspect = this.width / this.height;
-    if (this.mode === '2d') {
+    if (!this.perspective) {
       const halfH = this.viewHeight / 2;
       const halfW = halfH * aspect;
       this.eyeX = this.targetX;
@@ -96,6 +110,7 @@ export class Camera {
 
   /** Fait glisser la vue pour que le sol sous (ax, ay) se retrouve sous (bx, by). */
   dragGround(ax: number, ay: number, bx: number, by: number): void {
+    this.touch();
     this.update();
     if (!this.screenToGround(ax, ay, this.tmpA) || !this.screenToGround(bx, by, this.tmpB)) return;
     let dx = this.tmpA[0]! - this.tmpB[0]!;
@@ -113,9 +128,10 @@ export class Camera {
 
   /** Déplacement en pixels d'écran (clavier). */
   panPixels(dxPx: number, dyPx: number): void {
+    this.touch();
     const wpp = this.worldPerPixel();
-    const c = this.mode === '3d' ? Math.cos(this.yaw) : 1;
-    const s = this.mode === '3d' ? Math.sin(this.yaw) : 0;
+    const c = this.perspective ? Math.cos(this.yaw) : 1;
+    const s = this.perspective ? Math.sin(this.yaw) : 0;
     const wx = dxPx * wpp;
     const wy = -dyPx * wpp;
     this.targetX += c * wx - s * wy;
@@ -124,9 +140,10 @@ export class Camera {
 
   /** Zoom de `factor` (> 1 = rapprocher) en gardant fixe le point sous (px, py). */
   zoomAt(factor: number, px: number, py: number): void {
+    this.touch();
     this.update();
     const hadPoint = this.screenToGround(px, py, this.tmpA);
-    if (this.mode === '2d') {
+    if (!this.perspective) {
       this.viewHeight = clamp(this.viewHeight / factor, CAMERA.zoom2dMin, CAMERA.zoom2dMax);
     } else {
       this.distance = clamp(this.distance / factor, CAMERA.dist3dMin, CAMERA.dist3dMax);
@@ -139,7 +156,8 @@ export class Camera {
   }
 
   rotate(dYaw: number, dPitch: number): void {
-    if (this.mode !== '3d') return;
+    if (!this.perspective) return;
+    this.touch();
     this.yaw += dYaw;
     this.pitch = clamp(this.pitch + dPitch, CAMERA.pitchMin, CAMERA.pitchMax);
   }
@@ -158,15 +176,55 @@ export class Camera {
     this.pitch = CAMERA.pitchStart;
   }
 
+  /**
+   * Cadre le rectangle dans la partie de l'écran laissée libre par l'interface :
+   * `insets` = marges en pixels du canevas (gauche, haut, droite, bas).
+   */
+  frameInside(minX: number, minY: number, maxX: number, maxY: number, insets: readonly [number, number, number, number]): void {
+    const [l, t, r, b] = insets;
+    const availW = Math.max(1, this.width - l - r);
+    const availH = Math.max(1, this.height - t - b);
+    const w = maxX - minX;
+    const h = maxY - minY;
+    const needH = Math.max(h / availH, w / availW) * this.height * 1.04;
+    this.viewHeight = clamp(needH, CAMERA.zoom2dMin, CAMERA.zoom2dMax);
+    // En perspective, le champ incliné paraît plus petit : on se rapproche un peu plus qu'en 2D.
+    this.distance = clamp((needH * 0.5) / Math.tan(CAMERA.fov / 2), CAMERA.dist3dMin, CAMERA.dist3dMax);
+    this.yaw = 0;
+    this.pitch = CAMERA.pitchStart;
+    // Décale la cible pour que le rectangle soit centré dans la partie libre (exact en 2D).
+    const wpp = this.viewHeight / this.height;
+    this.targetX = (minX + maxX) / 2 - ((l - r) / 2) * wpp;
+    this.targetY = (minY + maxY) / 2 + ((t - b) / 2) * wpp;
+  }
+
   /** Change de mode en gardant à peu près la même zone visible. */
   setMode(mode: CameraMode): void {
     if (mode === this.mode) return;
-    if (mode === '3d') {
+    const wasPerspective = this.perspective;
+    if (mode !== '2d' && !wasPerspective) {
       this.distance = clamp((this.viewHeight * 0.62) / Math.tan(CAMERA.fov / 2), CAMERA.dist3dMin, CAMERA.dist3dMax);
-    } else {
+    } else if (mode === '2d' && wasPerspective) {
       this.viewHeight = clamp((this.distance * Math.tan(CAMERA.fov / 2)) / 0.62, CAMERA.zoom2dMin, CAMERA.zoom2dMax);
     }
+    if (mode === '3d' && this.mode === 'survol') this.pitch = CAMERA.pitchStart;
+    if (mode === 'survol') this.lastUserMs = -Infinity;
     this.mode = mode;
+  }
+
+  /**
+   * SURVOL : fait tourner la caméra autour de l'action (cx, cy) et recule pour voir une zone de
+   * taille `extent`. Sans effet hors SURVOL ou pendant la pause qui suit une action du joueur.
+   */
+  updateSurvol(dtS: number, nowMs: number, cx: number, cy: number, extent: number): void {
+    if (this.mode !== 'survol' || nowMs - this.lastUserMs < CAMERA.survolReprise * 1000) return;
+    const k = 1 - Math.exp(-CAMERA.survolSuivi * dtS);
+    this.yaw += CAMERA.survolVitesse * dtS;
+    this.targetX += (cx - this.targetX) * k;
+    this.targetY += (cy - this.targetY) * k;
+    const want = clamp((extent * CAMERA.survolRecul) / Math.tan(CAMERA.fov / 2), CAMERA.dist3dMin, CAMERA.dist3dMax);
+    this.distance += (want - this.distance) * k;
+    this.pitch += (CAMERA.survolInclinaison - this.pitch) * k;
   }
 }
 

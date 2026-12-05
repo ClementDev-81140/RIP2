@@ -20,3 +20,7 @@ Ce fichier a priorité sur lui. Écris avec tes mots, ne recopie pas les textes 
 
 ## Autre
 -
+
+<!-- Note de l'agent (étape 3, 2026-12-05) : les captures du dossier captures-originales/
+n'étaient sur aucune branche du dépôt. L'écran de préparation suit donc le cahier des charges
+(§2, §4, §5). À reprendre quand les captures seront ajoutées. -->

@@ -69,7 +69,9 @@ if (H_KIND_COUNTS + KIND_COUNT > H_PROJ_OFFSET) throw new Error('En-tête trop p
 /** Messages thread principal -> worker (hors ArrayBuffer rendus, envoyés seuls). */
 export type ToWorker =
   | { readonly type: 'init'; readonly setup: BattleSetup }
-  | { readonly type: 'pause'; readonly paused: boolean };
+  | { readonly type: 'pause'; readonly paused: boolean }
+  /** Vitesse de jeu (x1, x2, x4) : plus de ticks par seconde réelle, résultat identique. */
+  | { readonly type: 'speed'; readonly speed: number };
 
 /** Nombre d'instantanés en circulation entre les deux threads. */
 export const SNAPSHOT_POOL = 3;

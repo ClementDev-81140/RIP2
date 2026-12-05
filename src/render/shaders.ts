@@ -79,7 +79,21 @@ uniform vec3 u_border;
 uniform vec3 u_team0;
 uniform vec3 u_team1;
 uniform float u_zoneTint;
+uniform vec4 u_zone0;      // zone de déploiement cyan (minX, minY, maxX, maxY)
+uniform vec4 u_zone1;      // zone magenta
+uniform float u_zoneMode;  // 0 = dégradé gauche/droite, 1 = rectangles
+uniform float u_zoneStrength;
+uniform float u_zoneFill;
+uniform float u_zoneBorder;
 out vec4 o_color;
+
+// Rectangle de zone : renvoie (remplissage, bordure) en 0-1.
+vec2 zone(vec2 p, vec4 r, float w) {
+  float d = min(min(p.x - r.x, r.z - p.x), min(p.y - r.y, r.w - p.y));
+  float fill = step(0.0, d);
+  float border = 1.0 - smoothstep(0.0, w, abs(d));
+  return vec2(fill, border);
+}
 
 float gridLine(vec2 p, float spacing) {
   vec2 q = p / spacing;
@@ -96,14 +110,26 @@ void main() {
   bool inside = p.x >= u_bounds.x && p.x <= u_bounds.z && p.y >= u_bounds.y && p.y <= u_bounds.w;
   vec3 col = inside ? u_ground : u_bg;
   if (inside) {
-    // Zones de déploiement à peine teintées : cyan à gauche, magenta à droite.
-    float halfW = (u_bounds.z - u_bounds.x) * 0.5;
-    float cx = (u_bounds.x + u_bounds.z) * 0.5;
-    float t = clamp((p.x - cx) / halfW, -1.0, 1.0);
-    col += u_team0 * u_zoneTint * smoothstep(0.1, 0.6, -t);
-    col += u_team1 * u_zoneTint * smoothstep(0.1, 0.6, t);
+    if (u_zoneMode < 0.5) {
+      // Zones de déploiement à peine teintées : cyan à gauche, magenta à droite.
+      float halfW = (u_bounds.z - u_bounds.x) * 0.5;
+      float cx = (u_bounds.x + u_bounds.z) * 0.5;
+      float t = clamp((p.x - cx) / halfW, -1.0, 1.0);
+      col += u_team0 * u_zoneTint * smoothstep(0.1, 0.6, -t);
+      col += u_team1 * u_zoneTint * smoothstep(0.1, 0.6, t);
+    }
     col = mix(col, u_minor, gridLine(p, 5.0));
     col = mix(col, u_major, gridLine(p, 25.0));
+    if (u_zoneMode > 0.5) {
+      // Zones de déploiement en rectangles : fond teinté et bordure fine (1,5 pixel).
+      float w = max(fwidth(p).x, fwidth(p).y) * 1.5;
+      vec2 z0 = zone(p, u_zone0, w);
+      vec2 z1 = zone(p, u_zone1, w);
+      col += u_team0 * u_zoneFill * u_zoneStrength * z0.x;
+      col += u_team1 * u_zoneFill * u_zoneStrength * z1.x;
+      col = mix(col, u_team0, u_zoneBorder * u_zoneStrength * z0.y);
+      col = mix(col, u_team1, u_zoneBorder * u_zoneStrength * z1.y);
+    }
   }
   // Bordure du champ.
   vec2 d = min(abs(p - u_bounds.xy), abs(p - u_bounds.zw));

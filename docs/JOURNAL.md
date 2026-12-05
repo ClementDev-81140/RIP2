@@ -1,5 +1,87 @@
 # Journal de construction de RIP2
 
+## Étape 3 : écran de préparation et caméras (2026-12-05)
+
+Captures de référence : le dossier `captures-originales/` n'était sur aucune branche du dépôt.
+Rien n'a été deviné : la disposition suit le cahier des charges (§2, §4, §5) et
+`docs/OBSERVATIONS.md` est resté vide (une note y signale l'attente).
+
+### Fait
+- **Écran de préparation** (ouvert par défaut) :
+  - palette des 8 formes en bas (icône, réserve placée / possédée, coût) ;
+  - pinceau petit (7×7 cases) et grand (8×8), peinture en glissant, limitée à la zone cyan et aux
+    unités possédées ; gomme unité par unité ; ANNULER (dernier coup de pinceau, 100 niveaux) ;
+    EFFACER (annulable) ;
+  - compteur en haut : unités placées / possédées, valeur en or, Roi, armée ennemie ;
+  - zones de déploiement cyan et magenta dessinées au sol ;
+  - outil Sélection : encadrer, **déplacer** en glissant le cadre, **copier**, **coller** (fantôme
+    cyan qui suit le curseur, gris là où rien ne peut être posé), supprimer ;
+  - **formations enregistrées** dans le navigateur (nom, liste, charger, supprimer ; 24 au plus)
+    et brouillon gardé d'une visite à l'autre ;
+  - **Roi** par double-clic (ou double tape) sur un Cercle déjà posé ; un seul par armée,
+    un nouveau double-clic le déplace ou le retire ;
+  - MARCHE / TENIR, COMBATTRE (désactivé tant que rien n'est peint) ;
+  - NIVEAUX : 4 batailles d'essai (Escarmouche, Mur et archers, Charge de cavalerie, Grande
+    bataille avec Roi), définies dans `src/data/prep.ts` ;
+  - AMÉLIORATIONS visible mais désactivé (étape 4). Il n'y a pas encore de panneau RECRUTEMENT :
+    la réserve d'essai fixe en tient lieu jusqu'à l'étape 4.
+- **Combat** depuis la préparation : les unités partent exactement d'où elles ont été peintes
+  (`placements` dans `BattleSetup`, champ imposé). Compteur cyan / magenta et barre de rapport de
+  forces en haut ; **écran de résultat** (victoire / défaite / égalité, ennemis vaincus, pertes en
+  unités et en or, Roi en vie ou tombé), avec « Recommencer » (retour à la préparation, formation
+  conservée), « Rejouer le combat » et « Voir le champ ».
+- **Vitesse** : Pause, x1, x2, x4 (touches Espace, 1, 2, 3). Le worker multiplie le temps donné
+  à l'horloge et relève le plafond de rattrapage ; le résultat ne dépend pas de la vitesse (test).
+- **Caméra Survol** en plus de 2D et 3D : rotation lente autour du centre de l'action, libre dès
+  qu'on touche la vue, reprise après 4 s sans geste. Boutons 2D / 3D / Survol, touche C.
+- **Lisibilité** : tailles en `rem` proportionnelles à l'écran (13 px de base en 1280×720, 32 px
+  en 4K) ; le champ est cadré dans la partie de l'écran laissée libre par les panneaux.
+- **Tactile** : un doigt peint ou utilise l'outil, deux doigts zooment et déplacent la vue
+  (le geste en cours est alors annulé), double tape = Roi, cibles plus grandes au doigt.
+- Toutes les commandes ont un raccourci clavier (infobulles).
+- Toujours là : panneau Duel (T), `?duel=…`, `?demo`, `?bench=N`, `npm run sim`.
+
+### Vérifications
+- `npm run typecheck`, `npm test` (**87 tests**, dont 26 nouveaux dans `tests/prep.test.ts` :
+  pinceaux, réserve, zone, grandes formes, gomme, Roi, copier/coller/déplacer, enregistrement et
+  données corrompues, ANNULER, positions exactes en combat, déterminisme, vitesse sans effet
+  sur le résultat, instantané de préparation) et `npm run build` passent.
+- **Parcours Playwright** `scripts/parcours-etape3.ts` (`npm run parcours`) : **41 contrôles
+  réussis**, console vide. Il fait : peinture → copier/coller → déplacer → ANNULER → gomme →
+  hors zone → Roi → enregistrer / effacer / charger → niveaux → MARCHE/TENIR → COMBATTRE →
+  Pause / x1 / x4 → Survol → résultat → Recommencer → rechargement de la page → 4K → tactile →
+  `?duel=`. Vérifiés à part : `?bench=5000`, `?demo` et `?camera=3d` (console vide).
+- Captures : `docs/captures/etape3-*.png` en 1280×720 ; en 3840×2160 la page est rendue à
+  demi-résolution (`RIP2_ECHELLE_4K=0.5`, même mise en page, image 1920×1080), voir Problèmes connus.
+
+### Pas fait (hors étape 3)
+- Recrutement, or, coûts payés, niveaux de campagne, améliorations, sauvegarde de progression :
+  étape 4.
+- Captures du jeu d'origine non reçues, donc pas de comparaison de disposition.
+
+### Choix pris
+- Grille de peinture de 1 unité de longueur : une petite forme par case ; Hexagone, Pentagone,
+  Cerf-volant et Chevron occupent un carré de `ceil(2 × rayon)` cases (aucun chevauchement au départ).
+- Champ de la préparation : 100 × 76 avec deux zones de 32 × 64 séparées de 24, pour que les
+  armées d'essai se touchent en quelques secondes. Valeurs dans `src/data/prep.ts`.
+- **Aucune statistique d'unité n'a été modifiée.**
+- Le double-clic ne couronne qu'une unité déjà posée : un double-clic sur une case vide peint
+  d'abord, sans couronner l'unité qu'il vient de poser.
+- Le Roi n'est pas repris quand on colle une copie (pas de deuxième Roi) ; il l'est quand on
+  charge une formation enregistrée.
+- Le rapport de forces en haut compte les unités (la valeur en or est affichée à côté).
+- L'écran de résultat apparaît 1,2 s après la fin, pour voir les derniers soldats tomber.
+- Au passage préparation ↔ combat, la vue est recadrée sauf si le joueur l'a déplacée lui-même.
+
+### Problèmes connus
+- La machine de test n'a pas de GPU (SwiftShader) : les images/s mesurées ne disent rien d'un vrai
+  PC. En 3840×2160 réels, le Chromium de test plante à la capture (rendu logiciel) ; la 4K a donc
+  été vérifiée avec la même mise en page à demi-résolution. À confirmer sur un vrai écran 4K.
+- La caméra Survol vise le milieu des deux armées ; si elles sont très éloignées, les unités
+  paraissent petites.
+- Toujours ouverts depuis l'étape 2 : tampon d'événements plafonné à 4 096, archers à l'arrière
+  qui tirent tard dans la bataille de 30 000.
+
 ## Étape 2 : combat (2026-12-05)
 
 ### Fait

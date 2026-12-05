@@ -25,6 +25,26 @@ export const SCENE_COLORS = {
   border: '#2b3542',
   /** Intensité (0-1) de la teinte des zones de déploiement au sol. */
   zoneTint: 0.035,
+  /** Zones de déploiement en rectangles (préparation) : teinte du fond et intensité de la bordure. */
+  zoneFill: 0.07,
+  zoneBorder: 0.6,
+  /** Intensité des zones pendant le combat (fraction de celle de la préparation). */
+  zoneCombat: 0.3,
+} as const;
+
+/** Calque de l'écran de préparation (pinceau, sélection, fantôme du collage). */
+export const PREP_COLORS = {
+  /** Contour du pinceau et unités fantômes : cyan (couleur du joueur). */
+  pinceau: 'rgba(0, 229, 255, 0.9)',
+  pinceauFond: 'rgba(0, 229, 255, 0.08)',
+  fantome: 'rgba(0, 229, 255, 0.45)',
+  /** Gomme et suppression : gris clair neutre (jamais de rouge). */
+  gomme: 'rgba(220, 226, 234, 0.95)',
+  /** Sélection : blanc cassé neutre. */
+  selection: 'rgba(230, 237, 245, 0.95)',
+  selectionFond: 'rgba(230, 237, 245, 0.07)',
+  /** Pinceau hors zone ou réserve vide. */
+  interdit: 'rgba(125, 138, 153, 0.8)',
 } as const;
 
 /** Effets visuels du combat (projectiles, particules, Roi). Les teintes d'équipe restent cyan / magenta. */

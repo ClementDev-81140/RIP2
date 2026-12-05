@@ -11,9 +11,11 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "bench:sim": "node scripts/bench-sim.ts",
-    "sim": "node scripts/sim.ts"
+    "sim": "node scripts/sim.ts",
+    "parcours": "node scripts/parcours-etape3.ts"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

@@ -23,6 +23,13 @@ export const CAMERA = {
   mouseRotateSpeed: 0.006,
   /** Taille minimale d'une forme à l'écran en vue 2D (pixels de rayon), pour rester lisible. */
   minPixelRadius: 1.6,
+  /** SURVOL : rotation automatique (rad/s), inclinaison visée, suivi de l'action (1/s). [Choix] */
+  survolVitesse: 0.1,
+  survolInclinaison: 0.42,
+  survolSuivi: 0.7,
+  /** SURVOL : recul par rapport à l'étendue des armées, et pause (s) après une action du joueur. */
+  survolRecul: 0.75,
+  survolReprise: 4,
 } as const;
 
 export const HUD = {

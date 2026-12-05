@@ -26,9 +26,27 @@ npm run preview    # sert dist/ comme le Raspberry Pi
 npm run bench:sim  # coût de la simulation seule (combat compris), sans affichage
 npm run sim -- --cyan triangle:100 --magenta carre:100 --repetitions 3   # un duel sans affichage
 npm run sim -- --rapport --sortie docs/EQUILIBRE.md                     # équilibre à coût égal
+npm run parcours -- http://localhost:4173/   # parcours Playwright de l'écran de préparation (après npm run preview)
 ```
-Dans le navigateur :
+Pour `npm run parcours`, installer une fois le navigateur : `npx playwright install chromium`.
+
+## Jouer
+La page s'ouvre sur l'**écran de préparation** :
+- choisir une forme dans la palette du bas (touches 1 à 8), puis **glisser** dans la zone cyan
+  avec le pinceau petit (7×7 cases, touche P) ou grand (8×8, touche G) ; la gomme (X) retire une
+  unité à la fois ; ANNULER (Ctrl+Z) défait le dernier coup de pinceau, EFFACER vide le champ ;
+- **double-clic** (ou double tape) sur un Cercle : il devient le **Roi** (un seul par armée) ;
+- outil Sélection (V) : encadrer, puis glisser le cadre pour **déplacer**, Copier (Ctrl+C),
+  Coller (Ctrl+V puis clic), Supprimer (Suppr) ;
+- Formations : enregistrer / charger des formations (dans le navigateur) ; la formation en cours
+  est gardée d'une visite à l'autre ;
+- Niveaux : choisir la bataille d'essai ; MARCHE / TENIR (M) ; **COMBATTRE** (Entrée) ;
+- en combat : Pause (Espace), x1 / x2 / x4 (touches 1, 2, 3), caméras 2D / 3D / Survol (C),
+  Cadrer (F), Infos (I). L'écran de résultat propose « Recommencer » (retour à la préparation,
+  formation conservée).
+
+Autres modes (adresse) :
 - banc d'essai : ajouter `?bench=5000` ou `?bench=30000` à l'adresse (et `&camera=3d` pour la vue 3D) ;
 - duel de test : bouton « Duel » (touche T), ou une adresse comme
   `?duel=triangle:100/carre:100&ordres=marche,tenir&roi=0,0&graine=42` ;
-- `?graine=N` change la graine de la grande bataille.
+- `?demo` (et `?graine=N`) : la grande bataille de démonstration de l'étape 1.

@@ -4,7 +4,7 @@
  */
 export class FixedClock {
   readonly stepMs: number;
-  readonly maxSteps: number;
+  maxSteps: number;
   private accMs = 0;
   /** Ticks abandonnés depuis la création (machine trop lente). */
   droppedSteps = 0;

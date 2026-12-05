@@ -1,47 +1,59 @@
 import './ui/style.css';
 import { DUEL_PRESETS, FIELD, SIM, type DuelArmy } from './data/battle.ts';
+import { SCENE_COLORS } from './data/colors.ts';
 import { ORDER_NAMES } from './data/combat.ts';
-import { Camera, type CameraMode } from './render/camera.ts';
+import { PREP } from './data/prep.ts';
+import { prepSetup } from './prep/battle.ts';
+import { packFormations } from './prep/snapshot.ts';
+import { CAMERA_MODES, Camera, type CameraMode } from './render/camera.ts';
 import { Renderer } from './render/renderer.ts';
 import {
+  H_BATTLE_TIME,
+  H_COUNT,
+  H_DEATHS,
   H_DROPPED,
   H_GENERATION,
+  H_KIND_COUNTS,
   H_MAX_X,
   H_MAX_Y,
   H_MIN_X,
   H_MIN_Y,
+  H_PHASE,
+  H_PROJ_COUNT,
   H_SIM_MS,
   H_SIM_TIME,
-  H_TICK,
+  H_START_VALUE0,
+  H_START_VALUE1,
   H_STEPS,
   H_TEAM0,
   H_TEAM1,
-  H_COUNT,
-  H_PHASE,
-  H_BATTLE_TIME,
+  H_TICK,
   H_VALUE0,
   H_VALUE1,
-  H_START_VALUE0,
-  H_START_VALUE1,
-  H_PROJ_COUNT,
-  H_DEATHS,
+  HEADER_FLOATS,
+  INSTANCE_FLOATS,
   type ToWorker,
 } from './sim/protocol.ts';
 import { formatDuelQuery, parseDuelQuery } from './sim/duelspec.ts';
 import { type BattleSetup, demoSetup, duelSetup, setupUnitCount } from './sim/setup.ts';
 import { PHASE_EGALITE, PHASE_EN_COURS, PHASE_VICTOIRE_CYAN, PHASE_VICTOIRE_MAGENTA } from './sim/world.ts';
-import { DuelPanel } from './ui/duel.ts';
 import { BenchRunner, formatBenchResult, parseBenchParam, type BenchResult } from './ui/bench.ts';
+import { DuelPanel } from './ui/duel.ts';
 import { Hud } from './ui/hud.ts';
 import { CameraInput } from './ui/input.ts';
+import { PrepScreen } from './ui/prep.ts';
+
+/** Écran courant : préparation, combat issu de la préparation, duel de test, banc d'essai. */
+export type AppMode = 'preparation' | 'combat' | 'duel' | 'banc';
 
 declare global {
   interface Window {
     /** Résultat du banc d'essai (lu par les scripts de mesure automatisés). */
     __RIP2_BENCH__?: BenchResult;
-    /** État exposé pour les vérifications automatisées. */
+    /** État exposé pour les vérifications automatisées (Playwright). */
     __RIP2__?: {
       ready: boolean;
+      mode: AppMode;
       frames: number;
       snapshots: number;
       units: number;
@@ -53,8 +65,32 @@ declare global {
       projectiles: number;
       particles: number;
       maxProjectiles: number;
+      paused: boolean;
+      speed: number;
+      /** Préparation : unités placées par forme, Roi, effectif ennemi, outil, bataille d'essai. */
+      placed: number[];
+      king: boolean;
+      /** Position (monde) du Roi cyan en préparation. */
+      kingAt: [number, number] | null;
+      enemy: number;
+      tool: string;
+      battle: string;
+      /** Texte du dernier résultat affiché. */
+      result: string;
+    };
+    /** Aides aux tests : conversion monde -> pixels CSS de la page. */
+    __RIP2_TEST__?: {
+      worldToCss(x: number, y: number): [number, number] | null;
     };
   }
+}
+
+const fr = (v: number, d = 0): string => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+function $(id: string): HTMLElement {
+  const e = document.getElementById(id);
+  if (!e) throw new Error(`Élément manquant : #${id}`);
+  return e;
 }
 
 function showError(message: string): void {
@@ -83,14 +119,11 @@ function start(): void {
       duelError = err instanceof Error ? err.message : String(err);
     }
   }
-  const makeSetup = (): BattleSetup => {
-    if (benchUnits !== null) return demoSetup(benchUnits, seed, FIELD.ecartBanc);
-    if (duelArmies) return duelSetup(duelArmies[0], duelArmies[1], seed);
-    return demoSetup(SIM.defaultUnits, seed);
-  };
-  let setup = makeSetup();
+  let demo = params.has('demo');
+  let mode: AppMode = benchUnits !== null ? 'banc' : duelArmies || demo ? 'duel' : 'preparation';
 
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
+  const overlay = document.getElementById('calque') as HTMLCanvasElement;
   let renderer: Renderer;
   try {
     renderer = new Renderer(canvas);
@@ -104,14 +137,39 @@ function start(): void {
   }
 
   const camera = new Camera();
-  if (params.get('camera') === '3d') camera.mode = '3d';
+  const camParam = params.get('camera');
+  if (camParam === '3d' || camParam === 'survol') camera.mode = camParam;
   const hud = new Hud();
   hud.setGpu(renderer.gpuName);
-  const state = {
+
+  // Message bref (toast).
+  const msgEl = $('message');
+  let msgTimer = 0;
+  const message = (text: string): void => {
+    msgEl.textContent = text;
+    msgEl.hidden = false;
+    clearTimeout(msgTimer);
+    msgTimer = window.setTimeout(() => (msgEl.hidden = true), 2600);
+  };
+
+  let prep: PrepScreen;
+  let staticSnap: Float32Array | undefined;
+  const showPrepArmies = (): void => {
+    staticSnap = packFormations(prep.player, prep.enemy, staticSnap);
+    renderer.upload(staticSnap);
+    state.placed = Array.from(prep.player.placed);
+    state.king = prep.player.king >= 0;
+    state.kingAt = state.king ? [prep.player.centerX(prep.player.king), prep.player.centerY(prep.player.king)] : null;
+    state.enemy = prep.enemy.count;
+    state.battle = prep.battle.id;
+  };
+
+  const state: NonNullable<Window['__RIP2__']> = {
     ready: false,
+    mode,
     frames: 0,
     snapshots: 0,
-    units: setupUnitCount(setup),
+    units: 0,
     camera: camera.mode,
     phase: PHASE_EN_COURS,
     battleTime: 0,
@@ -119,31 +177,77 @@ function start(): void {
     projectiles: 0,
     particles: 0,
     maxProjectiles: 0,
+    paused: false,
+    speed: 1,
+    placed: [],
+    king: false,
+    kingAt: null,
+    enemy: 0,
+    tool: 'petit',
+    battle: '',
+    result: '',
   };
   window.__RIP2__ = state;
 
   const worker = new Worker(new URL('./sim/worker.ts', import.meta.url), { type: 'module' });
   const send = (m: ToWorker): void => worker.postMessage(m);
-  const tickMs = 1000 / SIM.tickHz;
   let generation = 0; // restart() passe à 1, comme le premier init du worker
-  let framed = false;
+  let reframe = true;
   let lastSnapshotAt = performance.now();
   let paused = false;
+  let speed = 1;
   const bounds = new Float32Array(4);
   const bench = benchUnits !== null ? new BenchRunner(benchUnits) : null;
+  let setup: BattleSetup | null = null;
 
-  // Bandeau de fin de bataille.
-  const banner = document.getElementById('bandeau')!;
-  const bannerTitle = document.getElementById('bandeau-titre')!;
-  const bannerDetail = document.getElementById('bandeau-detail')!;
-  const fr = (v: number, d = 0): string => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // Centre de l'action pour la caméra SURVOL (calculé sur les instantanés reçus).
+  const action = { x: 0, y: 0, extent: 100 };
+  const measureAction = (snap: Float32Array): void => {
+    const n = snap[H_COUNT]! | 0;
+    if (n === 0) return;
+    const sx = [0, 0];
+    const sy = [0, 0];
+    const cnt = [0, 0];
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const o = HEADER_FLOATS + i * INSTANCE_FLOATS;
+      const x = snap[o + 2]!;
+      const y = snap[o + 3]!;
+      const t = snap[o + 5]! % 2 >= 0.5 ? 1 : 0;
+      sx[t]! += x;
+      sy[t]! += y;
+      cnt[t]!++;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+    // Entre les deux armées s'il en reste deux (là où les fronts se rencontrent), sinon sur les survivants.
+    if (cnt[0]! > 0 && cnt[1]! > 0) {
+      action.x = (sx[0]! / cnt[0]! + sx[1]! / cnt[1]!) / 2;
+      action.y = (sy[0]! / cnt[0]! + sy[1]! / cnt[1]!) / 2;
+    } else {
+      const t = cnt[0]! > 0 ? 0 : 1;
+      action.x = sx[t]! / cnt[t]!;
+      action.y = sy[t]! / cnt[t]!;
+    }
+    action.extent = Math.max(20, maxX - minX, maxY - minY);
+  };
+
+  // ------------------------------------------------------------------ bandeau (duel) et résultat (combat)
+  const banner = $('bandeau');
+  const bannerTitle = $('bandeau-titre');
+  const bannerDetail = $('bandeau-detail');
   const PHASE_TEXT: Record<number, string> = {
     [PHASE_EN_COURS]: 'en cours',
     [PHASE_VICTOIRE_CYAN]: 'victoire cyan',
     [PHASE_VICTOIRE_MAGENTA]: 'victoire magenta',
     [PHASE_EGALITE]: 'égalité',
   };
-  let bannerShown = false;
+  let endShown = false;
   const showBanner = (snap: Float32Array): void => {
     const phase = snap[H_PHASE]!;
     const v0 = snap[H_VALUE0]!;
@@ -165,13 +269,56 @@ function start(): void {
     line('cyan', `Cyan : ${fr(snap[H_TEAM0]!)} survivants · valeur restante ${fr(v0)} / ${fr(s0)} or (${pct(v0, s0)})`);
     line('magenta', `Magenta : ${fr(snap[H_TEAM1]!)} survivants · valeur restante ${fr(v1)} / ${fr(s1)} or (${pct(v1, s1)})`);
     banner.hidden = false;
-    bannerShown = true;
   };
 
+  const resultEl = $('resultat');
+  const showResult = (r: {
+    phase: number;
+    time: number;
+    alive0: number;
+    alive1: number;
+    start0: number;
+    start1: number;
+    v0: number;
+    v1: number;
+    s0: number;
+    s1: number;
+    kingAlive: boolean | null;
+  }): void => {
+    const title = $('resultat-titre');
+    const won = r.phase === PHASE_VICTOIRE_CYAN;
+    const lost = r.phase === PHASE_VICTOIRE_MAGENTA;
+    title.textContent = won ? 'VICTOIRE' : lost ? 'DÉFAITE' : 'ÉGALITÉ';
+    title.className = `resultat-titre ${won ? 'cyan' : lost ? 'magenta' : ''}`;
+    $('resultat-sous').textContent = `${prep.battle.nom} · ${fr(r.time, 1)} s · ordre ${ORDER_NAMES[prep.order]}`;
+    const stats = $('resultat-stats');
+    stats.replaceChildren();
+    const row = (k: string, v: string, cls = ''): void => {
+      const dt = document.createElement('dt');
+      dt.textContent = k;
+      const dd = document.createElement('dd');
+      dd.textContent = v;
+      if (cls) dd.className = cls;
+      stats.append(dt, dd);
+    };
+    row('Ennemis vaincus', `${fr(r.start1 - r.alive1)} / ${fr(r.start1)} · ${fr(r.s1 - r.v1)} / ${fr(r.s1)} or`, 'magenta');
+    row('Pertes', `${fr(r.start0 - r.alive0)} / ${fr(r.start0)} · ${fr(r.s0 - r.v0)} / ${fr(r.s0)} or`, 'cyan');
+    row('Survivants', `${fr(r.alive0)} cyan · ${fr(r.alive1)} magenta`);
+    if (r.kingAlive !== null) row('Roi', r.kingAlive ? 'en vie' : 'tombé');
+    row('Retour', 'les soldats tombés reviennent à la préparation');
+    state.result = `${title.textContent} · ${$('resultat-sous').textContent}`;
+    resultEl.hidden = false;
+    ($('res-recommencer') as HTMLButtonElement).focus();
+  };
+
+  // ------------------------------------------------------------------ messages du worker
+  let prevTeam0 = 0;
+  let prevTeam1 = 0;
+  let counterAt = 0;
   worker.onmessage = (e: MessageEvent<ArrayBuffer>): void => {
     const buf = e.data;
     const snap = new Float32Array(buf);
-    if (snap[H_GENERATION] === generation) {
+    if (snap[H_GENERATION] === generation && mode !== 'preparation') {
       renderer.upload(snap);
       const phase = snap[H_PHASE]!;
       state.phase = phase;
@@ -180,6 +327,7 @@ function start(): void {
       state.projectiles = snap[H_PROJ_COUNT]!;
       state.maxProjectiles = Math.max(state.maxProjectiles, state.projectiles);
       bench?.onCombat(snap[H_DEATHS]!, snap[H_PROJ_COUNT]!);
+      if (camera.mode === 'survol') measureAction(snap);
       hud.setBattle(
         performance.now(),
         snap[H_BATTLE_TIME]!,
@@ -191,24 +339,80 @@ function start(): void {
         snap[H_PROJ_COUNT]!,
         phase !== PHASE_EN_COURS,
       );
-      if (phase !== PHASE_EN_COURS && !bannerShown && !bench) showBanner(snap);
+      // Compteur du haut en combat.
+      const now = performance.now();
+      if (setup && (now - counterAt > 200 || phase !== PHASE_EN_COURS)) {
+        counterAt = now;
+        const start0 = setup.armies[0].counts.reduce((x, y) => x + y, 0);
+        const start1 = setup.armies[1].counts.reduce((x, y) => x + y, 0);
+        const a0 = snap[H_TEAM0]!;
+        const a1 = snap[H_TEAM1]!;
+        if (a0 !== prevTeam0 || a1 !== prevTeam1 || phase !== PHASE_EN_COURS) {
+          prevTeam0 = a0;
+          prevTeam1 = a1;
+          $('cpt-joueur').textContent = `Cyan : ${fr(a0)} / ${fr(start0)}`;
+          $('cpt-ennemi').textContent = `Magenta : ${fr(a1)} / ${fr(start1)}`;
+          $('cpt-valeur-joueur').textContent = `${fr(snap[H_VALUE0]!)} or`;
+          const tot = a0 + a1;
+          $('cpt-barre-cyan').style.width = `${tot > 0 ? (100 * a0) / tot : 50}%`;
+          $('cpt-barre-magenta').style.width = `${tot > 0 ? (100 * a1) / tot : 50}%`;
+        }
+        const title = mode === 'combat' ? prep.battle.nom : 'Duel de test';
+        $('cpt-titre').textContent = `${title} · ${PHASE_TEXT[phase]} · ${fr(snap[H_BATTLE_TIME]!, 1)} s`;
+      }
+      if (phase !== PHASE_EN_COURS && !endShown && !bench) {
+        endShown = true;
+        if (mode === 'duel') showBanner(snap);
+        else if (mode === 'combat') {
+          // Roi du joueur encore en vie ? (drapeau Roi sur un Cercle cyan, en tête des instances)
+          let kingAlive: boolean | null = null;
+          if (setup?.armies[0].king) {
+            kingAlive = false;
+            const circles = snap[H_KIND_COUNTS]! | 0;
+            for (let i = 0; i < circles; i++) {
+              const f = snap[HEADER_FLOATS + i * INSTANCE_FLOATS + 5]!;
+              if (f >= 1.5 && f % 2 < 0.5) kingAlive = true;
+            }
+          }
+          const s = setup!;
+          const start0 = s.armies[0].counts.reduce((a, b) => a + b, 0);
+          const start1 = s.armies[1].counts.reduce((a, b) => a + b, 0);
+          const r = {
+            phase,
+            time: snap[H_BATTLE_TIME]!,
+            alive0: snap[H_TEAM0]!,
+            alive1: snap[H_TEAM1]!,
+            start0,
+            start1,
+            v0: snap[H_VALUE0]!,
+            v1: snap[H_VALUE1]!,
+            s0: snap[H_START_VALUE0]!,
+            s1: snap[H_START_VALUE1]!,
+            kingAlive,
+          };
+          const gen = generation;
+          window.setTimeout(() => {
+            if (gen === generation && mode === 'combat') showResult(r);
+          }, PREP.delaiResultat);
+        }
+      }
       lastSnapshotAt = performance.now();
       state.snapshots++;
       hud.setCounts(snap[H_COUNT]!, snap[H_TEAM0]!, snap[H_TEAM1]!);
       const steps = snap[H_STEPS]!;
       hud.onSnapshot(snap[H_SIM_MS]!, steps, snap[H_TICK]!, snap[H_SIM_TIME]!);
       bench?.onSnapshot(snap[H_SIM_MS]!, steps, snap[H_DROPPED]!, snap[H_TICK]!, snap[H_SIM_TIME]!);
-      if (!framed) {
+      if (reframe) {
         bounds[0] = snap[H_MIN_X]!;
         bounds[1] = snap[H_MIN_Y]!;
         bounds[2] = snap[H_MAX_X]!;
         bounds[3] = snap[H_MAX_Y]!;
         renderer.setBounds(bounds[0], bounds[1], bounds[2], bounds[3]);
         renderer.resize(canvas, camera);
-        const mode = camera.mode;
+        const m = camera.mode;
         camera.frame(bounds[0], bounds[1], bounds[2], bounds[3]);
-        camera.mode = mode;
-        framed = true;
+        camera.mode = m;
+        reframe = false;
         state.ready = true;
       }
     }
@@ -219,83 +423,285 @@ function start(): void {
     showError(`Erreur de la simulation : ${e.message}`);
   };
 
-  const setMode = (mode: CameraMode): void => {
-    camera.setMode(mode);
-    state.camera = mode;
-    document.getElementById('btn-2d')?.classList.toggle('actif', mode === '2d');
-    document.getElementById('btn-3d')?.classList.toggle('actif', mode === '3d');
+  // ------------------------------------------------------------------ commandes
+  const setCamera = (m: CameraMode): void => {
+    camera.setMode(m);
+    state.camera = m;
+    for (const id of CAMERA_MODES) {
+      const b = document.getElementById(`btn-${id}`);
+      b?.classList.toggle('actif', id === m);
+      b?.setAttribute('aria-pressed', String(id === m));
+    }
+    if (m === 'survol' && mode === 'preparation') {
+      const c = PREP.champ;
+      action.x = (c.minX + c.maxX) / 2;
+      action.y = (c.minY + c.maxY) / 2;
+      action.extent = (c.maxX - c.minX) * 0.8;
+    }
   };
-  const frame = (): void => {
-    camera.frame(bounds[0]!, bounds[1]!, bounds[2]!, bounds[3]!);
+  /** Marges (pixels du canevas) occupées par l'interface, pour cadrer dans la partie libre. */
+  const uiInsets = (): [number, number, number, number] => {
+    const s = canvas.width / Math.max(1, canvas.clientWidth);
+    const H = canvas.clientHeight;
+    const rect = (id: string): DOMRect | null => {
+      const el = document.getElementById(id);
+      if (!el || el.hidden) return null;
+      const r = el.getBoundingClientRect(); // offsetParent vaut null pour un élément fixe : on teste la taille
+      return r.width > 0 && r.height > 0 ? r : null;
+    };
+    const top = rect('compteur');
+    const left = rect('outils');
+    const bottom = rect('palette') ?? rect('controle');
+    const pad = 8;
+    return [
+      ((left?.right ?? 0) + pad) * s,
+      ((top?.bottom ?? 0) + pad * 2) * s,
+      pad * s,
+      ((bottom ? H - bottom.top : 0) + pad) * s,
+    ];
   };
-  const restart = (): void => {
-    generation++;
-    framed = false;
-    bannerShown = false;
+  let framedAt = -Infinity;
+  const frameField = (): void => {
+    camera.update();
+    camera.frameInside(bounds[0]!, bounds[1]!, bounds[2]!, bounds[3]!, uiInsets());
+    framedAt = performance.now();
+  };
+  /** Recadre au changement d'écran (les panneaux changent), sauf si le joueur a bougé la vue lui-même. */
+  const reframeIfUntouched = (): void => {
+    if (camera.mode !== 'survol' && camera.lastUserMs < framedAt) {
+      const m = camera.mode;
+      frameField();
+      camera.mode = m;
+    }
+  };
+  const setPaused = (p: boolean): void => {
+    paused = p;
+    state.paused = p;
+    send({ type: 'pause', paused: p });
+    const b = $('btn-pause');
+    b.textContent = p ? 'Reprendre' : 'Pause';
+    b.classList.toggle('actif', p);
+  };
+  const setSpeed = (s: number): void => {
+    speed = s;
+    state.speed = s;
+    send({ type: 'speed', speed: s });
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-vitesse]')) {
+      const on = Number(b.dataset.vitesse) === s;
+      b.classList.toggle('actif', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    if (paused) setPaused(false);
+  };
+
+  const setMode = (m: AppMode): void => {
+    mode = m;
+    state.mode = m;
+    document.body.dataset.mode = m;
+    prep.enabled = m === 'preparation';
+    input.tool = m === 'preparation' ? prep : null;
+    resultEl.hidden = true;
     banner.hidden = true;
-    renderer.effects.clear();
-    state.units = setupUnitCount(setup);
-    state.maxProjectiles = 0;
-    const o = setup.armies;
-    hud.setOrders(`${ORDER_NAMES[o[0].order === 1 ? 'tenir' : 'marche']} · ${ORDER_NAMES[o[1].order === 1 ? 'tenir' : 'marche']}`);
-    send({ type: 'init', setup });
+    if (m !== 'duel') duel.toggle(false);
+    $('hud').hidden = !(infos || m === 'banc' || (m === 'duel' && !params.has('cache')));
+    if (m === 'preparation' || m === 'combat') {
+      renderer.setZones(PREP.zoneJoueur, PREP.zoneEnnemie, m === 'preparation' ? 1 : SCENE_COLORS.zoneCombat);
+    } else {
+      renderer.setZones(null, null);
+    }
+    prep.drawOverlay(true);
   };
-  const duelRoot = document.getElementById('duel')!;
+
+  /** (Re)lance la bataille `setup` dans le worker. */
+  const launch = (s: BattleSetup, frameIt: boolean): void => {
+    setup = s;
+    generation++;
+    reframe = frameIt;
+    endShown = false;
+    banner.hidden = true;
+    resultEl.hidden = true;
+    renderer.effects.clear();
+    state.units = setupUnitCount(s);
+    state.maxProjectiles = 0;
+    state.phase = PHASE_EN_COURS;
+    state.result = '';
+    prevTeam0 = -1;
+    prevTeam1 = -1;
+    const o = s.armies;
+    hud.setOrders(`${ORDER_NAMES[o[0].order === 1 ? 'tenir' : 'marche']} · ${ORDER_NAMES[o[1].order === 1 ? 'tenir' : 'marche']}`);
+    $('ctrl-ordre').textContent = ORDER_NAMES[o[0].order === 1 ? 'tenir' : 'marche'];
+    send({ type: 'init', setup: s });
+    send({ type: 'speed', speed });
+    setPaused(false);
+  };
+
+  const enterPreparation = (): void => {
+    if (mode === 'banc') return;
+    if (mode !== 'preparation') send({ type: 'pause', paused: true });
+    paused = false;
+    state.paused = false;
+    setup = null;
+    // Pas de generation++ ici : elle suit le compteur d'init du worker. En préparation, les instantanés sont ignorés.
+    renderer.effects.clear();
+    const c = PREP.champ;
+    bounds.set([c.minX, c.minY, c.maxX, c.maxY]);
+    renderer.setBounds(c.minX, c.minY, c.maxX, c.maxY);
+    setMode('preparation');
+    showPrepArmies();
+    prep.refresh();
+    reframeIfUntouched();
+    state.phase = PHASE_EN_COURS;
+    state.units = prep.player.count + prep.enemy.count;
+    history.replaceState(null, '', location.pathname + (camera.mode !== '2d' ? `?camera=${camera.mode}` : ''));
+  };
+
+  const fight = (): void => {
+    const s = prepSetup(prep.player, prep.enemy, prep.order, prep.battle.ordre);
+    setMode('combat');
+    reframeIfUntouched();
+    launch(s, false);
+  };
+
+  const makeDuelSetup = (): BattleSetup =>
+    duelArmies && !demo ? duelSetup(duelArmies[0], duelArmies[1], seed) : demoSetup(SIM.defaultUnits, seed);
+
+  const duelRoot = $('duel');
   const duel = new DuelPanel(duelRoot, {
     launch: (armies, s) => {
       duelArmies = armies;
+      demo = false;
       seed = s;
-      setup = makeSetup();
-      history.replaceState(null, '', formatDuelQuery(armies, s) + (camera.mode === '3d' ? '&camera=3d' : ''));
-      restart();
+      history.replaceState(null, '', formatDuelQuery(armies, s) + (camera.mode !== '2d' ? `&camera=${camera.mode}` : ''));
+      setMode('duel');
+      duel.toggle(true);
+      launch(makeDuelSetup(), true);
     },
     demo: (s) => {
-      duelArmies = null;
+      demo = true;
       seed = s;
-      setup = makeSetup();
-      history.replaceState(null, '', `?graine=${s}${camera.mode === '3d' ? '&camera=3d' : ''}`);
-      restart();
+      history.replaceState(null, '', `?demo&graine=${s}${camera.mode !== '2d' ? `&camera=${camera.mode}` : ''}`);
+      setMode('duel');
+      duel.toggle(true);
+      launch(makeDuelSetup(), true);
     },
   });
   duel.setSeed(seed);
   if (duelArmies) duel.setArmies(duelArmies);
   else duel.selectPreset(DUEL_PRESETS[0]!.id);
-  // Panneau ouvert d'office (sauf banc d'essai) : c'est l'outil de test de cette étape.
-  if (!bench && !params.has('cache')) duel.toggle(true);
   if (duelError) showError(`Adresse de duel invalide : ${duelError}`);
-  document.getElementById('btn-duel')?.addEventListener('click', () => duel.toggle());
-  document.getElementById('bandeau-rejouer')?.addEventListener('click', () => restart());
-  document.getElementById('bandeau-fermer')?.addEventListener('click', () => (banner.hidden = true));
-  const pauseBtn = document.getElementById('btn-pause');
-  const togglePause = (): void => {
-    paused = !paused;
-    send({ type: 'pause', paused });
-    if (pauseBtn) {
-      pauseBtn.textContent = paused ? 'Reprendre' : 'Pause';
-      pauseBtn.classList.toggle('actif', paused);
-    }
+
+  let infos = params.has('infos');
+  const toggleInfos = (): void => {
+    infos = !infos;
+    $('hud').hidden = !infos && mode !== 'banc';
+    $('btn-infos').classList.toggle('actif', infos);
   };
+
+  const restartKey = (): void => {
+    if (mode === 'combat') enterPreparation();
+    else if (mode === 'duel' && setup) launch(setup, true);
+  };
+
   const input = new CameraInput(canvas, camera, {
-    toggleCamera: () => setMode(camera.mode === '2d' ? '3d' : '2d'),
-    frame,
-    restart,
-    togglePause,
-    toggleDuel: () => duel.toggle(),
+    toggleCamera: () => setCamera(CAMERA_MODES[(CAMERA_MODES.indexOf(camera.mode) + 1) % CAMERA_MODES.length]!),
+    frame: frameField,
+    restart: restartKey,
+    togglePause: () => {
+      if (mode === 'combat' || mode === 'duel') setPaused(!paused);
+    },
+    toggleDuel: () => {
+      if (mode === 'banc') return;
+      duel.toggle();
+    },
+    onKey: (e) => {
+      if (e.code === 'KeyI' && !e.ctrlKey && !e.metaKey) {
+        toggleInfos();
+        return true;
+      }
+      if (mode === 'preparation') return prep.onKey(e);
+      if ((mode === 'combat' || mode === 'duel') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const sp = { Digit1: 1, Digit2: 2, Digit3: 4 }[e.code];
+        if (sp) {
+          setSpeed(sp);
+          return true;
+        }
+        if (e.code === 'Escape' && !resultEl.hidden) {
+          resultEl.hidden = true;
+          return true;
+        }
+      }
+      return false;
+    },
   });
-  document.getElementById('btn-2d')?.addEventListener('click', () => setMode('2d'));
-  document.getElementById('btn-3d')?.addEventListener('click', () => setMode('3d'));
-  document.getElementById('btn-cadrer')?.addEventListener('click', frame);
-  document.getElementById('btn-recommencer')?.addEventListener('click', restart);
-  pauseBtn?.addEventListener('click', togglePause);
-  setMode(camera.mode);
+
+  prep = new PrepScreen(camera, overlay, {
+    changed: () => {
+      showPrepArmies();
+      state.units = prep.player.count + prep.enemy.count;
+    },
+    fight,
+    message,
+  });
+
+  // Boutons communs.
+  for (const m of CAMERA_MODES) document.getElementById(`btn-${m}`)?.addEventListener('click', () => setCamera(m));
+  $('btn-cadrer').addEventListener('click', frameField);
+  $('btn-infos').addEventListener('click', toggleInfos);
+  $('btn-duel').addEventListener('click', () => duel.toggle());
+  $('btn-pause').addEventListener('click', () => setPaused(!paused));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-vitesse]')) {
+    b.addEventListener('click', () => setSpeed(Number(b.dataset.vitesse)));
+  }
+  $('btn-recommencer').addEventListener('click', restartKey);
+  $('btn-preparation').addEventListener('click', enterPreparation);
+  $('res-recommencer').addEventListener('click', enterPreparation);
+  $('res-rejouer').addEventListener('click', () => {
+    if (setup) launch(setup, false);
+  });
+  $('res-voir').addEventListener('click', () => (resultEl.hidden = true));
+  $('bandeau-rejouer').addEventListener('click', () => {
+    if (setup) launch(setup, true);
+  });
+  $('bandeau-fermer').addEventListener('click', () => (banner.hidden = true));
+  setCamera(camera.mode);
+  setSpeed(1);
+  $('btn-infos').classList.toggle('actif', infos);
 
   // Banc d'essai.
-  const benchPanel = document.getElementById('bench');
-  const benchState = document.getElementById('bench-etat');
-  const benchOut = document.getElementById('bench-resultat');
-  if (bench && benchPanel) benchPanel.hidden = false;
+  const benchPanel = $('bench');
+  const benchState = $('bench-etat');
+  const benchOut = $('bench-resultat');
 
-  restart();
+  if (mode === 'banc') {
+    benchPanel.hidden = false;
+    setMode('banc');
+    launch(demoSetup(benchUnits!, seed, FIELD.ecartBanc), true);
+  } else if (mode === 'duel') {
+    setMode('duel');
+    if (!params.has('cache')) duel.toggle(true);
+    launch(makeDuelSetup(), true);
+  } else {
+    renderer.resize(canvas, camera);
+    camera.update();
+    enterPreparation();
+    const m = camera.mode;
+    frameField();
+    camera.mode = m;
+    state.ready = true;
+  }
+
+  window.__RIP2_TEST__ = {
+    worldToCss: (x, y) => {
+      camera.update();
+      const m = camera.viewProj;
+      const cx = m[0]! * x + m[4]! * y + m[12]!;
+      const cy = m[1]! * x + m[5]! * y + m[13]!;
+      const w = m[3]! * x + m[7]! * y + m[15]!;
+      if (w <= 1e-6) return null;
+      const r = canvas.getBoundingClientRect();
+      return [r.left + ((cx / w) * 0.5 + 0.5) * r.width, r.top + (1 - ((cy / w) * 0.5 + 0.5)) * r.height];
+    },
+  };
 
   let lastFrame = performance.now();
   let benchLabelAt = 0;
@@ -303,12 +709,22 @@ function start(): void {
     const dtMs = now - lastFrame;
     lastFrame = now;
     renderer.resize(canvas, camera);
-    input.update(Math.min(0.1, dtMs / 1000));
-    const alpha = paused ? 1 : Math.min(1, (performance.now() - lastSnapshotAt) / tickMs);
-    renderer.effects.update(paused ? 0 : Math.min(0.1, dtMs / 1000));
+    if (overlay.width !== canvas.width || overlay.height !== canvas.height) {
+      overlay.width = canvas.width;
+      overlay.height = canvas.height;
+    }
+    const dt = Math.min(0.1, dtMs / 1000);
+    input.update(dt);
+    camera.updateSurvol(dt, now, action.x, action.y, action.extent);
+    const tickMs = 1000 / SIM.tickHz / speed;
+    const live = mode !== 'preparation';
+    const alpha = !live || paused ? 1 : Math.min(1, (performance.now() - lastSnapshotAt) / tickMs);
+    renderer.effects.update(!live || paused ? 0 : dt * speed);
     state.particles = renderer.effects.particleCount;
     renderer.render(camera, alpha);
+    if (mode === 'preparation') prep.drawOverlay(true);
     state.frames++;
+    state.tool = prep.tool;
     hud.onFrame(now, paused);
 
     if (bench && state.ready && bench.phase !== 'termine') {
@@ -320,9 +736,9 @@ function start(): void {
         });
         window.__RIP2_BENCH__ = r;
         console.info('[RIP2 banc d’essai]', JSON.stringify(r));
-        if (benchState) benchState.textContent = 'Mesure terminée.';
-        if (benchOut) benchOut.textContent = formatBenchResult(r);
-      } else if (benchState && now - benchLabelAt > 250) {
+        benchState.textContent = 'Mesure terminée.';
+        benchOut.textContent = formatBenchResult(r);
+      } else if (now - benchLabelAt > 250) {
         benchLabelAt = now;
         const label = bench.phase === 'prechauffage' ? 'Préchauffage' : 'Mesure';
         benchState.textContent = `${label}… ${Math.max(0, bench.remainingS(now)).toFixed(1)} s · ${state.units.toLocaleString('fr-FR')} unités`;

@@ -6,11 +6,15 @@ src/
             projectiles, charge, Roi (combat.ts), champ, démo, préréglages de duel (battle.ts),
             couleurs, caméra, effets, banc d'essai
   sim/      Simulation pure + worker (aucun accès au DOM ni à WebGL)
+            préparation : grille, pinceaux, zones, batailles d'essai, réserve (prep.ts)
+  prep/     Logique pure de l'écran de préparation (sans DOM) : formation peinte, ANNULER,
+            enregistrement, passage à la simulation, instantané immobile
   render/   WebGL2 instancié, caméras, géométrie des formes
-  ui/       Compteurs, contrôles souris/tactile/clavier, panneau de duel, banc d'essai
+  ui/       Écran de préparation (prep.ts), compteurs, contrôles souris/tactile/clavier,
+            panneau de duel, banc d'essai
   main.ts   Assemble le tout (thread principal)
-tests/      Vitest (simulation, grille, déterminisme, caméras, données, banc d'essai)
-scripts/    Outils Node sans affichage (npm run sim, npm run bench:sim)
+tests/      Vitest (simulation, grille, déterminisme, caméras, données, banc d'essai, préparation)
+scripts/    Outils Node (npm run sim, npm run bench:sim, npm run parcours = Playwright)
 dist/       Version construite, commitée : servie telle quelle par le Raspberry Pi
 ```
 
@@ -30,7 +34,10 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
   - 6 par événement `type (mort / explosion), x, y, équipe, forme ou rayon, Roi`, accumulés depuis
     l'instantané précédent.
 - **Messages** : `init` porte une description de bataille (`BattleSetup` : graine, deux armées avec
-  leurs effectifs par forme, leur ordre et leur Roi, temps limite). `pause` met en pause.
+  leurs effectifs par forme, leur ordre et leur Roi, temps limite ; ou, depuis la préparation,
+  les positions peintes `placements` et un champ imposé `field`). `pause` met en pause.
+  `speed` (1, 2 ou 4) multiplie le temps écoulé donné à l'horloge : le nombre de ticks change,
+  pas leur contenu, donc le résultat d'une bataille ne dépend pas de la vitesse.
 
 ## Simulation (`src/sim`)
 - `World` : structure de tableaux (`Float32Array`/`Uint8Array`) allouée une fois : position, vitesse,
@@ -68,8 +75,29 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
 - `Effects` (`effects.ts`) : projectiles instanciés directement depuis l'instantané (aucun travail
   CPU par projectile), éclats de mort et ondes d'explosion (particules à capacité fixe, côté
   affichage seulement), halo du Roi dessiné au sol avant les unités.
-- `Camera` : 2D orthographique de dessus et 3D perspective en orbite. Le déplacement « attrape » le
-  sol (le point sous le curseur suit le curseur) et le zoom se fait vers le curseur.
+- `Camera` : 2D orthographique de dessus, 3D perspective en orbite, et **Survol** : perspective
+  qui tourne lentement autour du centre de l'action (milieu des deux armées) ; dès qu'on touche
+  la vue elle devient libre, et reprend le survol après 4 s sans geste. Le déplacement « attrape »
+  le sol (le point sous le curseur suit le curseur) et le zoom se fait vers le curseur.
+  `frameInside` cadre le champ dans la partie de l'écran que l'interface laisse libre.
+- Zones de déploiement : deux rectangles dessinés par le shader du sol (`setZones`), pleins en
+  préparation, estompés en combat.
+
+## Écran de préparation (`src/prep`, `src/ui/prep.ts`)
+- `Formation` : grille d'occupation (1 case = 1 unité de longueur) sur la zone de déploiement.
+  Une forme occupe `ceil(2 × rayon)` cases de côté. Colonnes `kinds/col/row` (pas d'objet par
+  unité), réserve possédée par forme, Roi (index). Pinceau = carré de N×N cases centré sur le
+  curseur ; un trait est échantillonné tous les demi-pas pour ne pas laisser de trou.
+- `History` : pile d'instantanés `serialize()` (ANNULER = dernier geste ; bornée à 100).
+- `FormationStore` : formations enregistrées dans `localStorage` (versionnées, relues avec
+  validation : des données corrompues sont ignorées). Le brouillon est enregistré après chaque geste.
+- `prepSetup` → `BattleSetup` avec les positions exactes ; `packFormations` écrit les formations
+  dans un instantané au format du worker, que le moteur de rendu affiche sans simulation.
+- `PrepScreen` (`ui/prep.ts`) : outils, palette, boutons, panneaux, calque 2D (`#calque`) pour
+  l'aperçu du pinceau, le cadre de sélection et le fantôme du collage. Il reçoit les gestes de
+  `CameraInput` par l'interface `ToolHandler` (clic gauche / un doigt ; deux doigts = zoom).
+- `main.ts` gère les écrans : `preparation` → `combat` → résultat → `preparation` ; `duel` et
+  `banc` restent accessibles par l'adresse.
 
 ## Règles à garder
 - Toute valeur d'équilibrage ou de couleur va dans `src/data/`.

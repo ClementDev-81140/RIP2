@@ -1,5 +1,18 @@
 # Journal de construction de RIP2
 
+## Retours d'équilibrage : tableau final 1 à 50 (2026-12-05)
+
+- `npm run progression` relancé sur les 50 niveaux après l'équilibrage (394 batailles, 1 h 45) :
+  **aucun niveau impossible ni gratuit** ; 62 améliorations au niveau 23 (21 avant) ; 484 145 or au
+  niveau 50 (751 164 avant). Tableau, avant / après et joueur adroit dans `docs/PROGRESSION.md`.
+- Bosses : niveau 5 (9 essais, 8 défaites avec 530 or d'armée) et niveau 13 (9 essais, temps
+  écoulé en TENIR) ; tous deux gagnés par le joueur simulé.
+- **Problème connu, à trancher** : le joueur adroit ne peut pas tout acheter jusqu'au niveau 20
+  (90 % au niveau 20), mais **le peut dès le niveau 21** (109 %, 1 280 % au niveau 50). Aux
+  niveaux 11 à 50, 35 % d'une armée ennemie de 13 000 à 36 000 or rapporte bien plus que les
+  62 420 or à acheter. Le corriger demande de toucher aux parts demandées (35 / 10 / 25 / 25 %),
+  aux prix de l'arbre ou aux armées ennemies : non fait sans accord.
+
 ## Retours d'équilibrage : limite de place, moins d'or (2026-12-05)
 
 Demande (RETOURS_EQUILIBRAGE) : l'armée possédée ne doit jamais dépasser la place de la zone de

@@ -14,7 +14,7 @@ sons, textes et niveaux originaux.
 | [`AGENTS.md`](AGENTS.md) | Règles permanentes pour l'agent |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Organisation du code (simulation, rendu, interface, données) |
 | [`docs/JOURNAL.md`](docs/JOURNAL.md) | Ce qui a été fait à chaque étape, choix, mesures, problèmes connus |
-| [`docs/PROGRESSION.md`](docs/PROGRESSION.md) | Progression simulée sur les niveaux 1 à 10 (`npm run progression`) |
+| [`docs/PROGRESSION.md`](docs/PROGRESSION.md) | Progression simulée sur les niveaux 1 à 50, avant / après équilibrage, joueur adroit (`npm run progression`) |
 
 ## Commandes
 ```bash
@@ -28,6 +28,7 @@ npm run bench:sim  # coût de la simulation seule (combat compris), sans afficha
 npm run sim -- --cyan triangle:100 --magenta carre:100 --repetitions 3   # un duel sans affichage
 npm run sim -- --rapport --sortie docs/EQUILIBRE.md                     # équilibre à coût égal
 npm run progression                           # joueur simulé sur les niveaux 1 à 10 (erreur si un niveau est impossible ou gratuit)
+npm run adroit -- journal.log                 # or du joueur adroit recalculé depuis un journal de npm run progression
 npm run parcours -- http://localhost:4173/   # parcours Playwright de l'écran de préparation (après npm run preview)
 npm run parcours:etape4 -- http://localhost:4173/   # parcours Playwright de la campagne
 ```

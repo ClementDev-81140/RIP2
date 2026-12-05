@@ -2,7 +2,9 @@ import { DEMO_COMPOSITION, DEMO_RANKS, FIELD, type DuelArmy } from '../data/batt
 import { COMBAT, ORDER_MARCHE, ORDER_TENIR } from '../data/combat.ts';
 import { TEAM_ENEMY, TEAM_PLAYER } from '../data/colors.ts';
 import { KIND_COUNT, UNITS, kindIndex, type ShapeId } from '../data/units.ts';
+import type { TeamMods } from './mods.ts';
 import type { Rng } from './rng.ts';
+import type { WallLayout } from './walls.ts';
 import type { World } from './world.ts';
 
 /** Une armée à placer : nombre d'unités par forme (index = type), ordre, Roi. */
@@ -18,6 +20,10 @@ export interface ArmySetup {
   readonly placements?: readonly number[];
   /** Index (dans les triplets) du Cercle couronné, -1 sans Roi. Sans valeur : Cercle central si `king`. */
   readonly kingIndex?: number;
+  /** Réserve (compétence Réserves) : unités par forme, déployables pendant les premières secondes. */
+  readonly reserve?: readonly number[];
+  /** Zone où la réserve peut être déployée. */
+  readonly reserveZone?: FieldRect;
 }
 
 /** Rectangle du champ de bataille. */
@@ -38,6 +44,10 @@ export interface BattleSetup {
   readonly gap?: number;
   /** Champ imposé (écran de préparation) ; sinon calculé d'après les armées. */
   readonly field?: FieldRect;
+  /** Modificateurs de l'arbre de compétences par armée (absent = aucun). */
+  readonly mods?: readonly [TeamMods | null, TeamMods | null];
+  /** Murs et portes (villes). */
+  readonly walls?: WallLayout;
 }
 
 /** Armée décrite par des positions peintes : les effectifs par forme sont recalculés. */
@@ -55,6 +65,22 @@ export function setupUnitCount(s: BattleSetup): number {
   let n = 0;
   for (const a of s.armies) for (const c of a.counts) n += c;
   return n;
+}
+
+/**
+ * Capacité du monde pour cette bataille : unités placées, réserves, et naissances possibles
+ * (mitose : chaque Cercle d'origine peut se diviser une fois, soit une unité de plus au plus).
+ */
+export function setupCapacity(s: BattleSetup): number {
+  let n = setupUnitCount(s);
+  const circle = kindIndex('cercle');
+  s.armies.forEach((a, t) => {
+    let reserve = 0;
+    for (const c of a.reserve ?? []) reserve += c;
+    n += reserve;
+    if ((s.mods?.[t]?.mitose ?? 0) > 0) n += (a.counts[circle] ?? 0) + (a.reserve?.[circle] ?? 0);
+  });
+  return Math.max(1, n);
 }
 
 export function armyValue(a: ArmySetup): number {
@@ -208,6 +234,10 @@ export function spawnBattle(world: World, setup: BattleSetup, rng: Rng): void {
   let maxY = 0;
   const teams = [TEAM_PLAYER, TEAM_ENEMY] as const;
   for (let t = 0; t < 2; t++) {
+    const mods = setup.mods?.[t];
+    if (mods) world.applyMods(teams[t]!, mods);
+  }
+  for (let t = 0; t < 2; t++) {
     const army = setup.armies[t]!;
     const team = teams[t]!;
     const first = world.count;
@@ -231,6 +261,7 @@ export function spawnBattle(world: World, setup: BattleSetup, rng: Rng): void {
     } else if (army.king) {
       crownCentralCircle(world, team);
     }
+    world.applyCombinedArms(team);
   }
   // Attaques désynchronisées : premier coup après un délai aléatoire (à graine).
   for (let i = 0; i < world.count; i++) {
@@ -251,4 +282,53 @@ export function spawnBattle(world: World, setup: BattleSetup, rng: Rng): void {
       Math.max(halfY, maxY + FIELD.marge),
     );
   }
+}
+
+/**
+ * Place une réserve en bloc compact autour de (x, y), dans `zone` : rangs du front (vers l'ennemi,
+ * +x pour le joueur) vers l'arrière, dans l'ordre DEMO_RANKS. Aucun aléatoire.
+ */
+export function placeReserve(world: World, counts: readonly number[], team: number, x: number, y: number, zone: FieldRect): number {
+  let area = 0;
+  for (let k = 0; k < KIND_COUNT; k++) {
+    const s = FIELD.espacement * UNITS[k]!.rayon;
+    area += (counts[k] ?? 0) * s * s;
+  }
+  const width = Math.max(4, Math.sqrt(area));
+  const forward = team === TEAM_PLAYER ? 1 : -1;
+  // Nombre de rangs total pour centrer le bloc sur (x, y).
+  let depthTotal = 0;
+  for (const id of DEMO_RANKS) {
+    const k = kindIndex(id);
+    const c = counts[k] ?? 0;
+    if (c <= 0) continue;
+    const s = FIELD.espacement * UNITS[k]!.rayon;
+    depthTotal += Math.ceil(c / Math.max(1, Math.floor(width / s))) * s;
+  }
+  let depth = 0;
+  let added = 0;
+  for (const id of DEMO_RANKS) {
+    const k = kindIndex(id);
+    const count = counts[k] ?? 0;
+    if (count <= 0) continue;
+    const r = UNITS[k]!.rayon;
+    const s = FIELD.espacement * r;
+    const perRow = Math.max(1, Math.floor(width / s));
+    const rows = Math.ceil(count / perRow);
+    let placed = 0;
+    for (let row = 0; row < rows; row++) {
+      const inRow = Math.min(perRow, count - placed);
+      const along = depthTotal / 2 - depth - (row + 0.5) * s;
+      for (let c = 0; c < inRow; c++) {
+        if (world.count >= world.capacity) return added;
+        const px = Math.min(zone.maxX - r, Math.max(zone.minX + r, x + forward * along));
+        const py = Math.min(zone.maxY - r, Math.max(zone.minY + r, y + (c - (inRow - 1) / 2) * s));
+        world.add(k, team, px, py);
+        added++;
+      }
+      placed += inRow;
+    }
+    depth += rows * s;
+  }
+  return added;
 }

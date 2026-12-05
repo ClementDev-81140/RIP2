@@ -1,6 +1,7 @@
 import { SIM } from '../data/battle.ts';
 import { COMBAT } from '../data/combat.ts';
-import { TEAM_PLAYER } from '../data/colors.ts';
+import { TEAM_COUNT, TEAM_PLAYER } from '../data/colors.ts';
+import { EFFETS } from '../data/skills.ts';
 import { KIND_COUNT, MAX_UNIT_RADIUS } from '../data/units.ts';
 import { CombatScratch } from './combat.ts';
 import { EVENT_FLOATS, EventBuffer } from './events.ts';
@@ -16,6 +17,11 @@ import {
   H_EVENT_OFFSET,
   H_GENERATION,
   H_KIND_COUNTS,
+  H_LOSSES,
+  H_RESERVE_LEFT,
+  H_RESERVE_TIME,
+  H_WALL_COUNT,
+  H_WALL_OFFSET,
   H_MAX_X,
   H_MAX_Y,
   H_MIN_X,
@@ -39,9 +45,10 @@ import {
   projectileCapacity,
 } from './protocol.ts';
 import { Rng } from './rng.ts';
-import { type BattleSetup, setupUnitCount, spawnBattle } from './setup.ts';
+import { type BattleSetup, type FieldRect, placeReserve, setupCapacity, spawnBattle } from './setup.ts';
 import { type StepContext, stepWorld } from './step.ts';
 import { TeamGrid } from './teamgrid.ts';
+import { Walls } from './walls.ts';
 import { World } from './world.ts';
 
 /**
@@ -55,7 +62,11 @@ export class SimEngine implements StepContext {
   readonly projectiles: Projectiles;
   readonly events = new EventBuffer(EVENT_CAPACITY);
   readonly scratch = new CombatScratch();
+  readonly walls = new Walls();
   rng = new Rng(1);
+  /** Réserves non déployées par équipe (unités par forme) et zone de déploiement. */
+  readonly reserve: number[][] = [];
+  readonly reserveZone: (FieldRect | null)[] = [];
   readonly dt = 1 / SIM.tickHz;
   private readonly kindCursor = new Int32Array(KIND_COUNT);
 
@@ -68,7 +79,7 @@ export class SimEngine implements StepContext {
 
   /** Crée un moteur dimensionné pour cette bataille et la met en place. */
   static fromSetup(setup: BattleSetup): SimEngine {
-    const e = new SimEngine(Math.max(1, setupUnitCount(setup)));
+    const e = new SimEngine(setupCapacity(setup));
     e.reset(setup);
     return e;
   }
@@ -83,6 +94,38 @@ export class SimEngine implements StepContext {
     // Cases de 2 x rayon max : les voisins en contact sont toujours dans les 3x3 cases.
     this.grid.configure(w.minX, w.minY, w.maxX, w.maxY, 2 * MAX_UNIT_RADIUS);
     this.teamGrid.configure(w.minX, w.minY, w.maxX, w.maxY, COMBAT.caseCiblage, COMBAT.facteurGrossier);
+    this.walls.configure(w.minX, w.minY, w.maxX, w.maxY, setup.walls);
+    for (let t = 0; t < TEAM_COUNT; t++) {
+      const a = setup.armies[t];
+      this.reserve[t] = a?.reserve ? [...a.reserve] : [];
+      this.reserveZone[t] = a?.reserveZone ?? null;
+    }
+  }
+
+  /** Unités encore en réserve pour `team`. */
+  reserveLeft(team: number): number {
+    let n = 0;
+    for (const c of this.reserve[team] ?? []) n += c;
+    return n;
+  }
+
+  /** Secondes restantes pour déployer la réserve (0 = trop tard ou rien à déployer). */
+  reserveTime(team: number): number {
+    if (this.reserveLeft(team) === 0 || this.world.phase !== 0) return 0;
+    return Math.max(0, EFFETS.reserves.duree - this.world.time);
+  }
+
+  /**
+   * Déploie la réserve de `team` autour de (x, y), ramené dans sa zone. Possible une fois,
+   * pendant les EFFETS.reserves.duree premières secondes. Renvoie le nombre d'unités posées.
+   */
+  deployReserve(team: number, x: number, y: number): number {
+    const zone = this.reserveZone[team];
+    if (!zone || this.reserveTime(team) <= 0) return 0;
+    const counts = this.reserve[team]!;
+    const n = placeReserve(this.world, counts, team, x, y, zone);
+    this.reserve[team] = [];
+    return n;
   }
 
   step(): void {
@@ -137,6 +180,17 @@ export class SimEngine implements StepContext {
     out[H_START_VALUE0] = w.startValue[0]!;
     out[H_START_VALUE1] = w.startValue[1]!;
     out[H_DEATHS] = w.deaths;
+    for (let a = 0; a < w.losses.length; a++) out[H_LOSSES + a] = w.losses[a]!;
+    out[H_RESERVE_LEFT] = this.reserveLeft(TEAM_PLAYER);
+    out[H_RESERVE_TIME] = this.reserveTime(TEAM_PLAYER);
+    const walls = this.walls;
+    const wallOffset = eventOffset + EVENT_CAPACITY * EVENT_FLOATS;
+    out[H_WALL_OFFSET] = wallOffset;
+    out[H_WALL_COUNT] = walls.list.length;
+    for (let b = 0; b < walls.list.length; b++) {
+      const c = walls.list[b]!;
+      out[wallOffset + b] = walls.hp[c]! / walls.maxHp[c]!;
+    }
 
     const posX = w.posX;
     const posY = w.posY;

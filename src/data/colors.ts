@@ -32,6 +32,18 @@ export const SCENE_COLORS = {
   zoneCombat: 0.3,
 } as const;
 
+/** Murs et portes de ville : gris neutres, liseré de la couleur du propriétaire. [Choix] */
+export const WALL_COLORS = {
+  mur: '#59626e',
+  porte: '#3f4650',
+  /** Bloc détruit : gravats sombres. */
+  gravats: '#1d232b',
+  /** Intensité du liseré d'équipe sur le dessus des blocs (0-1). */
+  lisere: 0.16,
+  /** Hauteur d'un bloc en vue 3D (unités de monde). */
+  hauteur: 1.6,
+} as const;
+
 /** Calque de l'écran de préparation (pinceau, sélection, fantôme du collage). */
 export const PREP_COLORS = {
   /** Contour du pinceau et unités fantômes : cyan (couleur du joueur). */

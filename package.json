@@ -12,7 +12,9 @@
     "test": "vitest run",
     "bench:sim": "node scripts/bench-sim.ts",
     "sim": "node scripts/sim.ts",
-    "parcours": "node scripts/parcours-etape3.ts"
+    "parcours": "node scripts/parcours-etape3.ts",
+    "progression": "node scripts/progression.ts",
+    "parcours:etape4": "node scripts/parcours-etape4.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

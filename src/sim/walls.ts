@@ -1,0 +1,374 @@
+// Murs et portes : blocs destructibles sur une grille, collisions, ligne de vue et champ de
+// navigation (Dijkstra multi-sources depuis l'armée adverse) pour contourner les obstacles.
+// Tout est alloué à la configuration ; aucune allocation par tick.
+import { TEAM_COUNT } from '../data/colors.ts';
+import { TERRAIN, type WallRect } from '../data/terrain.ts';
+import type { EventBuffer } from './events.ts';
+
+export const WALL_NONE = 0;
+export const WALL_MUR = 1;
+export const WALL_PORTE = 2;
+
+/** Bloc de mur décrit pour l'affichage et l'instantané (ordre stable). */
+export interface WallCell {
+  readonly x: number;
+  readonly y: number;
+  readonly type: number;
+}
+
+export interface WallLayout {
+  readonly rects: readonly WallRect[];
+  /** Équipe propriétaire (ses unités passent la porte ; elle ne frappe pas ses murs). */
+  readonly owner: number;
+}
+
+/** Blocs couverts par des rectangles de mur, dans un champ donné (centres des cases incluses). */
+export function wallCells(rects: readonly WallRect[], minX: number, minY: number, maxX: number, maxY: number): WallCell[] {
+  const size = TERRAIN.case;
+  const cols = Math.max(1, Math.ceil((maxX - minX) / size));
+  const rows = Math.max(1, Math.ceil((maxY - minY) / size));
+  const type = new Uint8Array(cols * rows);
+  for (const r of rects) {
+    const t = r.type === 'porte' ? WALL_PORTE : WALL_MUR;
+    for (let cy = 0; cy < rows; cy++) {
+      const y = minY + (cy + 0.5) * size;
+      if (y < Math.min(r.y0, r.y1) || y > Math.max(r.y0, r.y1)) continue;
+      for (let cx = 0; cx < cols; cx++) {
+        const x = minX + (cx + 0.5) * size;
+        if (x < Math.min(r.x0, r.x1) || x > Math.max(r.x0, r.x1)) continue;
+        type[cy * cols + cx] = t; // le dernier rectangle l'emporte (une porte posée sur un mur)
+      }
+    }
+  }
+  const out: WallCell[] = [];
+  for (let c = 0; c < type.length; c++) {
+    if (type[c] === WALL_NONE) continue;
+    out.push({ x: minX + ((c % cols) + 0.5) * size, y: minY + (Math.floor(c / cols) + 0.5) * size, type: type[c]! });
+  }
+  return out;
+}
+
+const SQRT2 = Math.SQRT2;
+
+export class Walls {
+  /** Vrai si le champ contient au moins un bloc (sinon tout le reste est ignoré). */
+  any = false;
+  readonly size = TERRAIN.case;
+  cols = 1;
+  rows = 1;
+  cells = 1;
+  originX = 0;
+  originY = 0;
+  owner = 1;
+  type = new Uint8Array(1);
+  hp = new Float32Array(1);
+  maxHp = new Float32Array(1);
+  /** Index de case de chaque bloc, dans l'ordre de wallCells (instantané, affichage). */
+  list = new Int32Array(0);
+  /** Champ de navigation par équipe : coût jusqu'à l'ennemi, et case suivante (-1 = aucune). */
+  dist = new Float32Array(TEAM_COUNT);
+  next = new Int32Array(TEAM_COUNT);
+  /** Un bloc est tombé depuis le dernier calcul du champ. */
+  dirty = true;
+  /** Ticks depuis le dernier calcul du champ. */
+  age = 0;
+  // Tas binaire (Dijkstra) et marqueurs de sources.
+  private heap = new Int32Array(1);
+  private heapKey = new Float32Array(1);
+  private done = new Uint8Array(1);
+  private source = new Uint8Array(1);
+
+  configure(minX: number, minY: number, maxX: number, maxY: number, layout: WallLayout | undefined): void {
+    const size = this.size;
+    this.originX = minX;
+    this.originY = minY;
+    this.cols = Math.max(1, Math.ceil((maxX - minX) / size));
+    this.rows = Math.max(1, Math.ceil((maxY - minY) / size));
+    this.cells = this.cols * this.rows;
+    const cells = this.cells;
+    this.type = new Uint8Array(cells);
+    this.hp = new Float32Array(cells);
+    this.maxHp = new Float32Array(cells);
+    this.owner = layout?.owner ?? 1;
+    const blocks = layout ? wallCells(layout.rects, minX, minY, maxX, maxY) : [];
+    this.list = new Int32Array(blocks.length);
+    blocks.forEach((b, i) => {
+      const c = this.cellAt(b.x, b.y);
+      this.list[i] = c;
+      this.type[c] = b.type;
+      const pv = b.type === WALL_PORTE ? TERRAIN.pv.porte : TERRAIN.pv.mur;
+      this.hp[c] = pv;
+      this.maxHp[c] = pv;
+    });
+    this.any = blocks.length > 0;
+    if (this.any) {
+      this.dist = new Float32Array(TEAM_COUNT * cells);
+      this.next = new Int32Array(TEAM_COUNT * cells).fill(-1);
+      this.heap = new Int32Array(cells * 8 + 8);
+      this.heapKey = new Float32Array(cells * 8 + 8);
+      this.done = new Uint8Array(cells);
+      this.source = new Uint8Array(cells);
+    }
+    this.dirty = true;
+    this.age = 0;
+  }
+
+  cellX(x: number): number {
+    const c = Math.floor((x - this.originX) / this.size);
+    return c < 0 ? 0 : c >= this.cols ? this.cols - 1 : c;
+  }
+
+  cellY(y: number): number {
+    const r = Math.floor((y - this.originY) / this.size);
+    return r < 0 ? 0 : r >= this.rows ? this.rows - 1 : r;
+  }
+
+  cellAt(x: number, y: number): number {
+    return this.cellY(y) * this.cols + this.cellX(x);
+  }
+
+  centerX(c: number): number {
+    return this.originX + ((c % this.cols) + 0.5) * this.size;
+  }
+
+  centerY(c: number): number {
+    return this.originY + (Math.floor(c / this.cols) + 0.5) * this.size;
+  }
+
+  /** Le bloc c arrête-t-il les unités de `team` ? (la porte s'ouvre pour son propriétaire) */
+  solidFor(team: number, c: number): boolean {
+    const t = this.type[c]!;
+    if (t === WALL_NONE || this.hp[c]! <= 0) return false;
+    return !(t === WALL_PORTE && team === this.owner);
+  }
+
+  /** Le bloc c peut-il être frappé par `team` ? */
+  attackableBy(team: number, c: number): boolean {
+    return team !== this.owner && this.type[c] !== WALL_NONE && this.hp[c]! > 0;
+  }
+
+  /** Distance du point (x, y) au bord du bloc c (0 si dedans). */
+  edgeDistance(c: number, x: number, y: number): number {
+    const h = this.size / 2;
+    const dx = Math.max(0, Math.abs(x - this.centerX(c)) - h);
+    const dy = Math.max(0, Math.abs(y - this.centerY(c)) - h);
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  /**
+   * Ligne de vue au sol de (x0, y0) à (x1, y1) pour `team` : faux si un bloc solide la coupe.
+   * Parcours des cases traversées (DDA).
+   */
+  lineClear(team: number, x0: number, y0: number, x1: number, y1: number): boolean {
+    const size = this.size;
+    let cx = this.cellX(x0);
+    let cy = this.cellY(y0);
+    const ex = this.cellX(x1);
+    const ey = this.cellY(y1);
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const stepX = dx > 0 ? 1 : -1;
+    const stepY = dy > 0 ? 1 : -1;
+    const invX = dx !== 0 ? Math.abs(size / dx) : Infinity;
+    const invY = dy !== 0 ? Math.abs(size / dy) : Infinity;
+    const fx = (x0 - this.originX) / size - cx;
+    const fy = (y0 - this.originY) / size - cy;
+    let tMaxX = dx !== 0 ? (dx > 0 ? 1 - fx : fx) * invX : Infinity;
+    let tMaxY = dy !== 0 ? (dy > 0 ? 1 - fy : fy) * invY : Infinity;
+    for (let guard = 0; guard < this.cols + this.rows + 2; guard++) {
+      if (this.solidFor(team, cy * this.cols + cx)) return false;
+      if (cx === ex && cy === ey) return true;
+      if (tMaxX < tMaxY) {
+        tMaxX += invX;
+        cx += stepX;
+      } else {
+        tMaxY += invY;
+        cy += stepY;
+      }
+      if (cx < 0 || cy < 0 || cx >= this.cols || cy >= this.rows) return true;
+    }
+    return true;
+  }
+
+  /** Inflige des dégâts au bloc c ; renvoie vrai s'il tombe. */
+  damage(c: number, amount: number, events: EventBuffer): boolean {
+    if (this.type[c] === WALL_NONE || this.hp[c]! <= 0) return false;
+    const left = this.hp[c]! - amount;
+    this.hp[c] = left > 0 ? left : 0;
+    if (left > 0) return false;
+    this.dirty = true;
+    events.explosion(this.centerX(c), this.centerY(c), this.owner, this.size * 0.75);
+    return true;
+  }
+
+  /** Dégâts de zone sur les blocs dont le bord est à moins de `radius` de (x, y). */
+  damageZone(team: number, x: number, y: number, radius: number, amount: number, events: EventBuffer): void {
+    const x0 = this.cellX(x - radius);
+    const x1 = this.cellX(x + radius);
+    const y0 = this.cellY(y - radius);
+    const y1 = this.cellY(y + radius);
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        const c = cy * this.cols + cx;
+        if (this.attackableBy(team, c) && this.edgeDistance(c, x, y) <= radius) this.damage(c, amount, events);
+      }
+    }
+  }
+
+  /** Coût d'entrée dans la case c pour `team` (Infinity = infranchissable). */
+  private cost(team: number, c: number): number {
+    if (!this.solidFor(team, c)) return 1;
+    if (team === this.owner) return Infinity; // ses propres murs : on ne les casse pas
+    return 1 + this.hp[c]! / TERRAIN.coutParPv;
+  }
+
+  /**
+   * Champ de navigation de `team` : depuis chaque case, coût du chemin vers la case la plus
+   * proche occupée par l'ennemi (posX/posY des unités de l'autre équipe), et case suivante.
+   */
+  buildFlow(team: number, posX: Float32Array, posY: Float32Array, teams: Uint8Array, count: number): void {
+    const cells = this.cells;
+    const cols = this.cols;
+    const rows = this.rows;
+    const base = team * cells;
+    const dist = this.dist;
+    const next = this.next;
+    const done = this.done;
+    const source = this.source;
+    dist.fill(Infinity, base, base + cells);
+    next.fill(-1, base, base + cells);
+    done.fill(0);
+    source.fill(0);
+    let size = 0;
+    for (let i = 0; i < count; i++) {
+      if (teams[i] === team) continue;
+      const c = this.cellAt(posX[i]!, posY[i]!);
+      if (source[c]) continue;
+      source[c] = 1;
+      dist[base + c] = 0;
+      size = this.push(size, c, 0);
+    }
+    while (size > 0) {
+      const u = this.heap[0]!;
+      const du = this.heapKey[0]!;
+      size = this.pop(size);
+      if (done[u]) continue;
+      done[u] = 1;
+      // Aller de v vers u coûte l'entrée dans u (sauf si u est une source : l'ennemi est là).
+      const enter = source[u] ? 1 : this.cost(team, u);
+      if (enter === Infinity) continue;
+      const ux = u % cols;
+      const uy = (u - ux) / cols;
+      for (let oy = -1; oy <= 1; oy++) {
+        const vy = uy + oy;
+        if (vy < 0 || vy >= rows) continue;
+        for (let ox = -1; ox <= 1; ox++) {
+          if (ox === 0 && oy === 0) continue;
+          const vx = ux + ox;
+          if (vx < 0 || vx >= cols) continue;
+          const v = vy * cols + vx;
+          if (done[v]) continue;
+          let len = 1;
+          if (ox !== 0 && oy !== 0) {
+            // Pas de diagonale entre deux coins solides.
+            if (this.solidFor(team, uy * cols + vx) || this.solidFor(team, vy * cols + ux)) continue;
+            len = SQRT2;
+          }
+          const d = du + len * enter;
+          if (d < dist[base + v]!) {
+            dist[base + v] = d;
+            next[base + v] = u;
+            size = this.push(size, v, d);
+          }
+        }
+      }
+    }
+  }
+
+  private push(size: number, c: number, key: number): number {
+    if (size >= this.heap.length) return size; // ne peut pas arriver (taille 8 x cases)
+    let i = size++;
+    const heap = this.heap;
+    const keys = this.heapKey;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (keys[p]! < key || (keys[p] === key && heap[p]! < c)) break;
+      heap[i] = heap[p]!;
+      keys[i] = keys[p]!;
+      i = p;
+    }
+    heap[i] = c;
+    keys[i] = key;
+    return size;
+  }
+
+  private pop(size: number): number {
+    const heap = this.heap;
+    const keys = this.heapKey;
+    const last = --size;
+    if (last <= 0) return size < 0 ? 0 : size;
+    const c = heap[last]!;
+    const key = keys[last]!;
+    let i = 0;
+    for (;;) {
+      let m = 2 * i + 1;
+      if (m >= last) break;
+      if (m + 1 < last && (keys[m + 1]! < keys[m]! || (keys[m + 1] === keys[m] && heap[m + 1]! < heap[m]!))) m++;
+      if (keys[m]! > key || (keys[m] === key && heap[m]! > c)) break;
+      heap[i] = heap[m]!;
+      keys[i] = keys[m]!;
+      i = m;
+    }
+    heap[i] = c;
+    keys[i] = key;
+    return size;
+  }
+
+  /**
+   * Repousse hors des blocs solides les unités qui y pénètrent (cercle contre carré).
+   * Renvoie le nombre d'unités déplacées.
+   */
+  resolve(posX: Float32Array, posY: Float32Array, radius: Float32Array, teams: Uint8Array, count: number): void {
+    const h = this.size / 2;
+    for (let i = 0; i < count; i++) {
+      const r = radius[i]!;
+      let x = posX[i]!;
+      let y = posY[i]!;
+      const team = teams[i]!;
+      const x0 = this.cellX(x - r);
+      const x1 = this.cellX(x + r);
+      const y0 = this.cellY(y - r);
+      const y1 = this.cellY(y + r);
+      for (let cy = y0; cy <= y1; cy++) {
+        for (let cx = x0; cx <= x1; cx++) {
+          const c = cy * this.cols + cx;
+          if (!this.solidFor(team, c)) continue;
+          const bx = this.originX + (cx + 0.5) * this.size;
+          const by = this.originY + (cy + 0.5) * this.size;
+          const ddx = x - bx;
+          const ddy = y - by;
+          const qx = ddx < -h ? -h : ddx > h ? h : ddx;
+          const qy = ddy < -h ? -h : ddy > h ? h : ddy;
+          const ox = ddx - qx;
+          const oy = ddy - qy;
+          const d2 = ox * ox + oy * oy;
+          if (d2 >= r * r) continue;
+          if (d2 > 1e-12) {
+            const d = Math.sqrt(d2);
+            const push = (r - d) / d;
+            x += ox * push;
+            y += oy * push;
+          } else {
+            // Centre dans le bloc : sortie par le côté le plus proche.
+            const px = h + r - Math.abs(ddx);
+            const py = h + r - Math.abs(ddy);
+            if (px < py) x += ddx >= 0 ? px : -px;
+            else y += ddy >= 0 ? py : -py;
+          }
+        }
+      }
+      posX[i] = x;
+      posY[i] = y;
+    }
+  }
+}

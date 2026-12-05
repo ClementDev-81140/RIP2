@@ -18,6 +18,8 @@
   --bouton-survol: #1a2330;
   --actif: #1f2c3c;
   --cible: 2.4rem;
+  /* Or (monnaie) : jaune pâle, ni bleu ni rouge. */
+  --or: #e6c86e;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--texte);
 }
@@ -848,4 +850,295 @@ body[data-mode='combat'] .astuce {
   .astuce {
     display: none;
   }
+}
+
+/* ------------------------------------------------------------------ campagne (étape 4) */
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: var(--cible);
+  padding: 0 0.7rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.3rem;
+  background: var(--panneau);
+  color: var(--or);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.or.essai {
+  opacity: 0.45;
+}
+
+.or-texte {
+  color: var(--or);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.liste-titre {
+  margin: 0.5rem 0 0.1rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--texte-faible);
+}
+
+.niveau.verrouille {
+  opacity: 0.5;
+}
+
+.etoiles {
+  display: inline-flex;
+  gap: 0.12rem;
+  align-items: center;
+  vertical-align: -0.12em;
+}
+
+.etoile {
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: none;
+  stroke: var(--texte-faible);
+  stroke-width: 0.12;
+  stroke-linejoin: round;
+}
+
+.etoile.pleine {
+  fill: var(--or);
+  stroke: var(--or);
+}
+
+.etoiles.maitrise .etoile {
+  filter: drop-shadow(0 0 0.25rem rgba(230, 200, 110, 0.6));
+}
+
+.sous-titre {
+  margin-top: 0.9rem;
+}
+
+.actions.gauche {
+  justify-content: flex-start;
+}
+
+/* Armée (recrutement) */
+.recrue {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.3rem;
+  background: var(--bouton);
+}
+
+.recrue.verrouille {
+  opacity: 0.55;
+}
+
+.recrue-icone .icone-forme {
+  width: 1.9rem;
+  height: 1.9rem;
+  fill: rgba(0, 229, 255, 0.22);
+  stroke: var(--cyan);
+  stroke-width: 0.13;
+  stroke-linejoin: round;
+}
+
+.recrue-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.recrue-nom {
+  font-weight: 700;
+  color: var(--texte-fort);
+}
+
+.recrue-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.recrue-actions button {
+  min-height: 2rem;
+  padding: 0 0.55rem;
+  font-size: 0.9rem;
+}
+
+/* Arbre des améliorations : écran large, une colonne par branche, nœuds reliés. */
+.arbre-ecran {
+  top: 4.2rem;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  background: var(--panneau-fort);
+  z-index: 5;
+}
+
+.arbre-infos {
+  flex: 1;
+  padding-left: 1rem;
+  color: var(--texte-faible);
+}
+
+.arbre-racine {
+  display: flex;
+  justify-content: center;
+  padding: 0.2rem 0 0.5rem;
+  border-bottom: 1px solid var(--bord);
+}
+
+.arbre-racine .noeud {
+  width: 16rem;
+}
+
+.arbre-branches {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+  overflow-y: auto;
+  padding: 0.5rem 0.1rem;
+}
+
+.branche {
+  min-width: 0;
+}
+
+.branche-titre {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-fort);
+  text-align: center;
+}
+
+.arbre,
+.arbre ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.arbre ul {
+  padding-left: 0.55rem;
+}
+
+.arbre li {
+  position: relative;
+  padding: 0.12rem 0 0.12rem 0.7rem;
+}
+
+/* Traits : vertical le long des frères, horizontal vers chaque nœud. */
+.arbre li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--bord-fort);
+}
+
+.arbre li:last-child::before {
+  bottom: auto;
+  height: 1.15rem;
+}
+
+.arbre li::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 1.15rem;
+  width: 0.7rem;
+  border-top: 1px solid var(--bord-fort);
+}
+
+.noeud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 2.1rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.noeud-nom {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.noeud-cout {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--texte-faible);
+}
+
+.noeud.acquis {
+  border-color: var(--cyan);
+  color: var(--texte-fort);
+  background: rgba(0, 229, 255, 0.1);
+}
+
+.noeud.acquis .noeud-cout {
+  color: var(--cyan);
+}
+
+.noeud.achetable .noeud-cout {
+  color: var(--or);
+}
+
+.noeud.achetable {
+  border-color: var(--bord-fort);
+}
+
+.noeud.verrouille {
+  opacity: 0.45;
+}
+
+.noeud.choisi {
+  outline: 2px solid var(--texte-fort);
+  outline-offset: 1px;
+}
+
+.arbre-detail {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--bord);
+}
+
+.arbre-detail-texte {
+  flex: 1;
+  min-width: 0;
+}
+
+.arbre-nom {
+  font-weight: 800;
+  color: var(--texte-fort);
+}
+
+#arbre-acheter {
+  min-width: 9rem;
+}
+
+button.renforts {
+  color: var(--cyan);
 }

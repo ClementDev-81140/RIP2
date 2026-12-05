@@ -132,12 +132,14 @@ let browser = await launch();
 try {
   // ---------------------------------------------------------------- 1280x720, souris
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
-  const page = await open(ctx, '720p');
+  // Étape 4 : la campagne (5 Cercles au départ) est l'écran par défaut ; ce parcours peint une
+  // grande armée, il passe donc par les batailles d'essai (?essai, réserve d'essai, sans or).
+  const page = await open(ctx, '720p', '?essai');
   let s = await st(page);
   ok(s.mode === 'preparation', "l'écran de préparation s'ouvre par défaut", s.battle);
   ok(sum(s.placed) === 0 && s.enemy > 0, 'champ vide côté cyan, armée ennemie en place', `${s.enemy} ennemis`);
   ok(await page.locator('#palette .tuile').count() === 8, 'la palette montre les 8 formes');
-  ok(await page.locator('#btn-ameliorations').isDisabled(), 'AMÉLIORATIONS visible mais désactivé (étape 4)');
+  ok(!(await page.locator('#btn-ameliorations').isDisabled()), 'AMÉLIORATIONS disponible (étape 4)');
   ok(await page.locator('#btn-combattre').isDisabled(), 'COMBATTRE désactivé tant que rien n’est peint');
   await shot(page, 'preparation-vide-1280x720');
 
@@ -242,7 +244,7 @@ try {
 
   // Niveaux (batailles d'essai), MARCHE/TENIR.
   await page.locator('#btn-niveaux').click();
-  ok((await page.locator('#niveaux-liste .niveau').count()) >= 3, 'le panneau NIVEAUX propose les batailles d’essai');
+  ok((await page.locator('#niveaux-liste .niveau.essai').count()) >= 3, 'le panneau NIVEAUX propose les batailles d’essai');
   await shot(page, 'niveaux-1280x720');
   await page.locator('[data-fermer="niveaux"]').click();
   await page.locator('#btn-tenir').click();
@@ -325,7 +327,7 @@ try {
   const ctx4k = await browser.newContext({ viewport: { width: 3840, height: 2160 }, deviceScaleFactor: scale4k, storageState: storage });
   const page4k = await ctx4k.newPage();
   watch(page4k, '4K');
-  await page4k.goto(base);
+  await page4k.goto(`${base}?essai`);
   await page4k.waitForFunction(() => (globalThis as unknown as W).__RIP2__?.ready === true, null, { timeout: 30_000 });
   await page4k.waitForTimeout(600);
   const fs = Number(await page4k.evaluate('parseFloat(getComputedStyle(document.documentElement).fontSize)'));
@@ -339,7 +341,7 @@ try {
 
   // ---------------------------------------------------------------- tactile
   const tctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: false });
-  const tp = await open(tctx, 'tactile');
+  const tp = await open(tctx, 'tactile', '?essai');
   await tp.locator('#palette .tuile').nth(1).tap();
   const pts: [number, number][] = [];
   for (let i = 0; i <= 12; i++) pts.push(await css(tp, -20, -15 + (30 * i) / 12));

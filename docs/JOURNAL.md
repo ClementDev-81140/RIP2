@@ -1,5 +1,118 @@
 # Journal de construction de RIP2
 
+## Étape 4 : progression, améliorations, niveaux 1 à 10 (2026-12-05)
+
+Captures de référence : `captures-originales/` n'est toujours sur aucune branche du dépôt
+(vérifié sur `main`, `prompts-arena` et cette branche). Rien n'a été deviné ; `docs/OBSERVATIONS.md`
+reste un modèle vide, avec une note.
+
+### Fait
+- **Campagne** (`src/data/campaign.ts`, `src/progress/`) : départ à 0 or et 5 Cercles gratuits.
+  Tant qu'un niveau n'est pas gagné, chaque ennemi tué rapporte 40 % de sa valeur, en victoire comme
+  en défaite ; la première victoire ajoute la prime du niveau ; un niveau rejoué rapporte 20 %.
+  Notes : **DÉCISIVE** (victoire avec ≥ 50 % de la valeur de son armée en vie, +50 % d'or),
+  **HÉROÏQUE** (victoire avec une armée valant moins de 80 % de l'ennemie), **MAÎTRISÉ** (les deux
+  dans la même bataille, +50 % de plus). Étoiles par niveau : victoire, DÉCISIVE, HÉROÏQUE.
+  Aucune perte de troupes permanente. Bataille perdue ou nulle : l'or des ennemis tués est gardé.
+- **Recrutement** (panneau ARMÉE) : +1 / +10 / Max par forme, coût du cahier (Cercle 1 … Chevron
+  1 000), plafonné par la capacité (Cercle 100, Carré 50, Triangle 50, Losange 20, Pentagone 2,
+  Hexagone 4, Cerf-volant 4, Chevron 1 au départ). Les formes non débloquées indiquent l'amélioration
+  à acheter. La palette de préparation ne propose que l'armée possédée.
+- **Arbre des améliorations** (`src/data/skills.ts`, panneau AMÉLIORATIONS) : les **62 nœuds** du
+  cahier §7 (racine « Cercles » + économie 5 + Cercle et Roi 11 + Carré et Hexagone 16 + Triangle,
+  Pentagone et Chevron 16 + Losange et Cerf-volant 13), affichés en 5 branches avec leurs liens de
+  prérequis ; clic = détail, « Acheter » ou double-clic = achat. **Tous ont un effet en jeu** :
+  - 7 déblocages de formes, 18 hausses de capacité ;
+  - Le Roi (`c_general`) : sans lui, le double-clic est refusé en campagne ; Voix de commandement
+    (rayon d'aura), Armure royale ;
+  - économie : Trésor de guerre (+or), Maîtrise (+or sur niveaux maîtrisés), Primes (or par unité
+    lourde tuée), Armes combinées (cadence par type présent), Réserves (25 % de l'armée gardée,
+    bouton **Renforts** pendant les 15 premières secondes du combat, clic sur le champ) ;
+  - statistiques ciblées (attaque, PV, cadence, portée, zone, résistance aux flèches, dégâts subis) ;
+  - effets spéciaux : Agrippement (ralentit les grosses formes), Mitose (un Cercle mort en donne
+    deux petits), Barils de poudre (explosion à la mort), Épines (renvoi en mêlée), Pavois, Bastion,
+    Choc large, Flèches barbelées (ralentissement), enflammées (brûlure), perçantes (traversent),
+    Grande explosion, Longs canons, Baptême du sang (frénésie), Lance (charge), Montures fraîches,
+    Effroi…
+  Les effets passent par `TeamMods` (`src/sim/mods.ts`), multiplicateurs par équipe et par forme
+  calculés une fois à la configuration de la bataille (`src/progress/perks.ts`). Sans amélioration,
+  tous valent 1 : duel, `?duel=`, `?demo`, `?bench=` et le rapport d'équilibre sont inchangés.
+- **10 niveaux originaux** (sélection dans NIVEAUX, verrouillés tant que le précédent n'est pas
+  gagné) : 1 Premier sang, 2 La ligne, 3 Pluie de flèches, 4 Cavaliers, 5 Le colosse, 6 Le Roi
+  ennemi, 7 Tenaille, 8 Artillerie, 9 Charge lourde, **10 La ville** (rempart, porte, Roi).
+  Valeurs ennemies 5 / 56 / 158 / 324 / 508 / 642 / 846 / 1 104 / 1 334 / 1 734 or, primes
+  30 / 70 / 100 / 140 / 185 / 250 / 320 / 400 / 490 / 600 (repères du cahier §9 : 5, 56, 508, 1 725 et
+  30, 70, 185, 600). Résultat : bouton « Niveau suivant ».
+- **Terrain** (`src/data/terrain.ts`, `src/sim/walls.ts`, `src/render/walls.ts`) : murs et portes
+  en blocs de 2×2 destructibles (mur 2 500 PV, porte 700 PV), propriété d'une armée (ses unités
+  passent par sa porte). Collisions, ligne de vue des tireurs, et **contournement** par un champ de
+  navigation (Dijkstra depuis l'armée adverse, recalculé tous les 15 ticks ou dès qu'un bloc tombe) :
+  un bloc debout coûte 1 + PV/40 cases, si bien que les assaillants vont à la porte plutôt qu'au
+  rempart. Les Pentagones bombardent les murs à distance ; structure x3 (Pentagone), x2 (Cerf-volant).
+  Rendu instancié, couleur selon l'intégrité.
+- **Sauvegarde** (`src/progress/save.ts`) : automatique dans `localStorage` (clé `rip2.sauvegarde.v1`,
+  champ `version`), **Exporter** (fichier JSON) / **Importer** / Nouvelle campagne dans ARMÉE.
+  Relue avec validation : fichier étranger, plus récent ou illisible refusé ; or négatif,
+  améliorations sans prérequis, armée au-delà de la capacité corrigés.
+- **Ordre en campagne** : choisi en préparation, verrouillé après COMBATTRE (aucun moyen de le
+  changer pendant le combat).
+- **Batailles d'essai** gardées : en bas de la liste NIVEAUX, ou par l'adresse `?essai` (réserve
+  d'essai, toutes les formes, sans or).
+- **`npm run progression`** (`scripts/progression.ts`) : joueur simulé à règle fixe (achats par
+  priorités, recrutement réparti, formations automatiques `src/progress/autoformation.ts`) ;
+  sort en erreur si un niveau est **impossible** (16 défaites) ou **gratuit** (gagné avec une armée
+  réduite à 40 % de la valeur ennemie). Tableau dans `docs/PROGRESSION.md`.
+
+### Vérifications
+- `npm run typecheck`, `npm test` (**183 tests**, dont 96 nouveaux) et `npm run build` passent.
+  - `tests/skills.test.ts` (68) : structure de l'arbre (62 nœuds, branches, prérequis, comptes du
+    cahier), un test par déblocage et par capacité, **un test dédié par autre effet** (bataille
+    avec / sans l'amélioration, même graine), et un test qui vérifie que chaque nœud est couvert.
+  - `tests/walls.test.ts` (7) : découpe en blocs, contournement par la brèche sans traverser,
+    porte du propriétaire, assaut de la porte, siège à distance, destruction.
+  - `tests/progression.test.ts` (21) : or et notes, recrutement, achats, sauvegarde (export/import,
+    corrections, sauvegarde automatique), `setOwned`, formations automatiques, niveau 1 gagnable
+    avec les 5 Cercles.
+- `npm run progression` : **aucun niveau impossible ni gratuit** (code 0), voir `docs/PROGRESSION.md`.
+- **Parcours Playwright** `scripts/parcours-etape4.ts` (`npm run parcours:etape4`) : **39 contrôles
+  réussis**, console vide : campagne neuve → Roi refusé → niveau 1 gagné (+48 or, DÉCISIVE,
+  2 étoiles) → Niveau suivant → sélection (10 niveaux, 8 verrouillés) → arbre (62 nœuds) et achat →
+  recrutement → Exporter (fichier) → Importer (fichier) → rechargement → niveau 10 avec Roi et
+  Renforts (156 unités déployées, murs à 94,6 %, VICTOIRE en 73,4 s, +2 134 or) → `?essai` → `?duel=`.
+  Captures `docs/captures/etape4-*.png`.
+- `scripts/parcours-etape3.ts` mis à jour (il passe par `?essai`, AMÉLIORATIONS est désormais
+  actif) : **41 contrôles réussis**, console vide.
+- Vérifiés à part : `?demo` et `?bench=5000` (console vide) ; `npm run sim -- --rapport` donne
+  exactement le même tableau qu'à l'étape 3.
+- `npm run bench:sim` (même machine, sans GPU) : 5 000 unités 4,02 ms/tick (étape 3 : 3,83) ;
+  30 000 mêlée 24,72 ms (23,17) ; 30 000 avec tirs 20,44 ms (19,12). Surcoût d'environ 5 %
+  (multiplicateurs lus à chaque coup). Les objectifs GPU restent non vérifiés (aucun GPU).
+
+### Pas fait (hors étape 4)
+- Niveaux au-delà de 10 (villes 20, 30…), sons.
+- Mesure sur un PC avec carte graphique.
+
+### Choix pris
+- [Choix] DÉCISIVE / HÉROÏQUE / MAÎTRISÉ définis par la valeur en or (voir plus haut) ;
+  une égalité au temps limite compte comme une défaite.
+- Capacités et coûts des unités : ceux du cahier. **Aucune statistique d'unité n'a été modifiée.**
+- Les effets des améliorations sont des [Choix] réglables dans `EFFETS` (`src/data/skills.ts`).
+- Les batailles de campagne utilisent une graine fixe : même armée, même placement, même ordre =
+  même résultat. Seul le moment où l'on clique sur Renforts (temps réel) peut faire varier l'issue.
+- Niveau 1 : 5 éclaireurs en échelon qui TIENNENT ; avec 5 Cercles groupés en MARCHE on les prend un
+  par un (une ligne de 5 contre 5 donnait une destruction mutuelle).
+- Niveau 8 : un seul Pentagone (300 or) au lieu de deux. Avec deux, 600 des 1 110 or ennemis
+  étaient en artillerie peu utile au corps à corps, et le niveau était « gratuit » (gagné avec 40 %).
+- HÉROÏQUE : le script vérifie à titre d'information qu'une armée réduite à 79 % de l'ennemie gagne
+  avec les formations automatiques : c'est le cas sur 6 niveaux sur 10 ; ailleurs il faut une
+  meilleure formation que le joueur simulé.
+
+### Problèmes connus
+- Les Renforts se posent en bloc (rangs par forme) centré sur le point cliqué, ramené dans la zone
+  cyan. Ils ne tiennent pas compte des unités déjà présentes : si l'on clique sur sa propre armée,
+  les deux se chevauchent un instant avant que la séparation les écarte.
+- Le Pentagone reste faible à coût égal (0 % dans le rapport d'équilibre), comme à l'étape 2.
+
 ## Étape 3 : écran de préparation et caméras (2026-12-05)
 
 Captures de référence : le dossier `captures-originales/` n'était sur aucune branche du dépôt.

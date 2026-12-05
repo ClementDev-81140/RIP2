@@ -118,6 +118,24 @@ export class Formation {
     return this.zone.minY + (this.row[id]! + this.fp[this.kinds[id]!]! / 2) * this.cell;
   }
 
+  /**
+   * Change les unités possédées (recrutement, sauvegarde importée). Les unités placées en trop
+   * sont retirées, les plus récentes d'abord. Renvoie le nombre d'unités retirées.
+   */
+  setOwned(owned: readonly number[]): number {
+    let removed = 0;
+    for (let k = 0; k < KIND_COUNT; k++) {
+      this.owned[k] = owned[k] ?? 0;
+      for (let id = this.kinds.length - 1; id >= 0 && this.placed[k]! > this.owned[k]!; id--) {
+        if (this.kinds[id] !== k) continue;
+        this.remove(id);
+        removed++;
+      }
+    }
+    this.version++;
+    return removed;
+  }
+
   remaining(kind: number): number {
     return this.owned[kind]! - this.placed[kind]!;
   }

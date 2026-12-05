@@ -1,9 +1,12 @@
 import './ui/style.css';
 import { DUEL_PRESETS, FIELD, SIM, type DuelArmy } from './data/battle.ts';
-import { SCENE_COLORS } from './data/colors.ts';
+import { SCENE_COLORS, TEAM_ENEMY } from './data/colors.ts';
 import { ORDER_NAMES } from './data/combat.ts';
 import { PREP } from './data/prep.ts';
+import { KIND_COUNT } from './data/units.ts';
 import { prepSetup } from './prep/battle.ts';
+import { campaignSetup } from './progress/battle.ts';
+import { type BattleOutcome, type Reward, armyGold, reserveCounts } from './progress/economy.ts';
 import { packFormations } from './prep/snapshot.ts';
 import { CAMERA_MODES, Camera, type CameraMode } from './render/camera.ts';
 import { Renderer } from './render/renderer.ts';
@@ -14,12 +17,15 @@ import {
   H_DROPPED,
   H_GENERATION,
   H_KIND_COUNTS,
+  H_LOSSES,
   H_MAX_X,
   H_MAX_Y,
   H_MIN_X,
   H_MIN_Y,
   H_PHASE,
   H_PROJ_COUNT,
+  H_RESERVE_LEFT,
+  H_RESERVE_TIME,
   H_SIM_MS,
   H_SIM_TIME,
   H_START_VALUE0,
@@ -36,11 +42,13 @@ import {
 } from './sim/protocol.ts';
 import { formatDuelQuery, parseDuelQuery } from './sim/duelspec.ts';
 import { type BattleSetup, demoSetup, duelSetup, setupUnitCount } from './sim/setup.ts';
+import { wallCells } from './sim/walls.ts';
 import { PHASE_EGALITE, PHASE_EN_COURS, PHASE_VICTOIRE_CYAN, PHASE_VICTOIRE_MAGENTA } from './sim/world.ts';
+import { CampaignScreen, starIcons } from './ui/campaign.ts';
 import { BenchRunner, formatBenchResult, parseBenchParam, type BenchResult } from './ui/bench.ts';
 import { DuelPanel } from './ui/duel.ts';
 import { Hud } from './ui/hud.ts';
-import { CameraInput } from './ui/input.ts';
+import { CameraInput, type ToolHandler } from './ui/input.ts';
 import { PrepScreen } from './ui/prep.ts';
 
 /** Écran courant : préparation, combat issu de la préparation, duel de test, banc d'essai. */
@@ -77,10 +85,27 @@ declare global {
       battle: string;
       /** Texte du dernier résultat affiché. */
       result: string;
+      /** Campagne : or, améliorations acquises, niveau choisi (null = bataille d'essai), étoiles. */
+      gold: number;
+      skills: number;
+      level: string | null;
+      stars: number;
+      army: number[];
+      /** Blocs de mur affichés, et intégrité moyenne (0-1). */
+      walls: number;
+      wallIntegrity: number;
+      /** Réserve du joueur restant à déployer (unités). */
+      reserveLeft: number;
+      /** Unités cyan vivantes sur le champ (dernier instantané). */
+      cyan: number;
+      /** Or gagné par la dernière bataille de campagne (null si aucune). */
+      lastGold: number | null;
+      lastNotes: string;
     };
-    /** Aides aux tests : conversion monde -> pixels CSS de la page. */
+    /** Aides aux tests : conversion monde -> pixels CSS de la page, import d'une sauvegarde. */
     __RIP2_TEST__?: {
       worldToCss(x: number, y: number): [number, number] | null;
+      importSave(text: string): boolean;
     };
   }
 }
@@ -153,7 +178,13 @@ function start(): void {
   };
 
   let prep: PrepScreen;
+  let campaign: CampaignScreen | null = null;
+  /** Réserve (compétence Réserves) de la bataille de campagne en cours. */
+  let reserveAtStart: number[] = [];
   let staticSnap: Float32Array | undefined;
+  const renforts = $('btn-renforts') as HTMLButtonElement;
+  /** Mode « déployer les renforts » : le prochain appui sur le champ pose la réserve. */
+  let deploying = false;
   const showPrepArmies = (): void => {
     staticSnap = packFormations(prep.player, prep.enemy, staticSnap);
     renderer.upload(staticSnap);
@@ -186,8 +217,44 @@ function start(): void {
     tool: 'petit',
     battle: '',
     result: '',
+    gold: 0,
+    skills: 0,
+    level: null,
+    stars: 0,
+    army: [],
+    walls: 0,
+    wallIntegrity: 1,
+    reserveLeft: 0,
+    cyan: 0,
+    lastGold: null,
+    lastNotes: '',
   };
   window.__RIP2__ = state;
+
+  /** Murs du niveau choisi (villes), PV pleins ; aucun en bataille d'essai. */
+  const syncWalls = (): void => {
+    const l = campaign?.level;
+    const c = PREP.champ;
+    const cells = l?.murs ? wallCells(l.murs, c.minX, c.minY, c.maxX, c.maxY) : [];
+    renderer.setWalls(cells, TEAM_ENEMY);
+    state.walls = cells.length;
+    state.wallIntegrity = 1;
+  };
+  /** Unités de la réserve cyan déjà déployées (comptées dans l'effectif de départ). */
+  const reserveDeployed = (s: BattleSetup, snap: Float32Array): number => {
+    let total = 0;
+    for (const c of s.armies[0].reserve ?? []) total += c;
+    return total > 0 ? Math.max(0, total - (snap[H_RESERVE_LEFT]! | 0)) : 0;
+  };
+  const syncCampaignState = (): void => {
+    if (!campaign) return;
+    const m = campaign.summary();
+    state.gold = m.gold;
+    state.skills = m.skills;
+    state.level = m.level;
+    state.stars = m.stars;
+    state.army = m.army;
+  };
 
   const worker = new Worker(new URL('./sim/worker.ts', import.meta.url), { type: 'module' });
   const send = (m: ToWorker): void => worker.postMessage(m);
@@ -284,13 +351,15 @@ function start(): void {
     s0: number;
     s1: number;
     kingAlive: boolean | null;
-  }): void => {
+  }, reward: Reward | null = null): void => {
     const title = $('resultat-titre');
     const won = r.phase === PHASE_VICTOIRE_CYAN;
     const lost = r.phase === PHASE_VICTOIRE_MAGENTA;
     title.textContent = won ? 'VICTOIRE' : lost ? 'DÉFAITE' : 'ÉGALITÉ';
     title.className = `resultat-titre ${won ? 'cyan' : lost ? 'magenta' : ''}`;
-    $('resultat-sous').textContent = `${prep.battle.nom} · ${fr(r.time, 1)} s · ordre ${ORDER_NAMES[prep.order]}`;
+    const lvl = campaign?.level ?? null;
+    const name = lvl ? `Niveau ${lvl.numero} · ${lvl.nom}` : `${prep.battle.nom} (essai)`;
+    $('resultat-sous').textContent = `${name} · ${fr(r.time, 1)} s · ordre ${ORDER_NAMES[prep.order]}`;
     const stats = $('resultat-stats');
     stats.replaceChildren();
     const row = (k: string, v: string, cls = ''): void => {
@@ -305,10 +374,36 @@ function start(): void {
     row('Pertes', `${fr(r.start0 - r.alive0)} / ${fr(r.start0)} · ${fr(r.s0 - r.v0)} / ${fr(r.s0)} or`, 'cyan');
     row('Survivants', `${fr(r.alive0)} cyan · ${fr(r.alive1)} magenta`);
     if (r.kingAlive !== null) row('Roi', r.kingAlive ? 'en vie' : 'tombé');
+    if (reward && campaign) {
+      const notes = [reward.notes.decisive ? 'DÉCISIVE' : '', reward.notes.heroique ? 'HÉROÏQUE' : '', reward.notes.maitrise ? 'MAÎTRISÉ' : '']
+        .filter(Boolean)
+        .join(' · ');
+      row('Notes', notes || (won ? 'aucune' : '–'), notes ? 'cyan' : '');
+      const parts = [`${fr(reward.part * 100)} % de ${fr(reward.valeurTuee)} or tués`];
+      if (reward.prime > 0) parts.push(`prime ${fr(reward.prime)} or`);
+      let detail = parts.join(' + ');
+      if (reward.multNotes > 1) detail += ` × ${fr(reward.multNotes, 1)} (notes)`;
+      if (reward.multCompetences > 1) detail += ` × ${fr(reward.multCompetences, 2)} (améliorations)`;
+      if (reward.primes > 0) detail += ` + ${fr(reward.primes)} (primes)`;
+      row('Or gagné', `+${fr(reward.total)} or`, 'or-texte');
+      row('Calcul', detail);
+      const rec = campaign.save.niveaux[lvl!.id];
+      const nStars = (rec?.victoires ?? 0) > 0 ? 1 + (rec?.decisive ? 1 : 0) + (rec?.heroique ? 1 : 0) : 0;
+      row('Étoiles', reward.niveauMaitrise ? ' niveau MAÎTRISÉ' : '');
+      stats.lastElementChild?.prepend(starIcons(nStars));
+      row('Or disponible', `${fr(campaign.save.or)} or`);
+      state.lastGold = reward.total;
+      state.lastNotes = notes;
+    } else {
+      row('Or', lvl ? '–' : 'bataille d\u2019essai : aucun or');
+    }
     row('Retour', 'les soldats tombés reviennent à la préparation');
+    const next = won ? campaign?.nextLevel() : null;
+    $('res-suivant').hidden = !next;
+    if (next) $('res-suivant').textContent = `Niveau ${next.numero} : ${next.nom}`;
     state.result = `${title.textContent} · ${$('resultat-sous').textContent}`;
     resultEl.hidden = false;
-    ($('res-recommencer') as HTMLButtonElement).focus();
+    ($(next ? 'res-suivant' : 'res-recommencer') as HTMLButtonElement).focus();
   };
 
   // ------------------------------------------------------------------ messages du worker
@@ -343,7 +438,7 @@ function start(): void {
       const now = performance.now();
       if (setup && (now - counterAt > 200 || phase !== PHASE_EN_COURS)) {
         counterAt = now;
-        const start0 = setup.armies[0].counts.reduce((x, y) => x + y, 0);
+        const start0 = setup.armies[0].counts.reduce((x, y) => x + y, 0) + reserveDeployed(setup, snap);
         const start1 = setup.armies[1].counts.reduce((x, y) => x + y, 0);
         const a0 = snap[H_TEAM0]!;
         const a1 = snap[H_TEAM1]!;
@@ -360,6 +455,16 @@ function start(): void {
         const title = mode === 'combat' ? prep.battle.nom : 'Duel de test';
         $('cpt-titre').textContent = `${title} · ${PHASE_TEXT[phase]} · ${fr(snap[H_BATTLE_TIME]!, 1)} s`;
       }
+      if (mode === 'combat') {
+        const left = snap[H_RESERVE_LEFT]! | 0;
+        const t = snap[H_RESERVE_TIME]!;
+        state.reserveLeft = left;
+        const show = left > 0 && t > 0;
+        renforts.hidden = !show;
+        if (show) renforts.textContent = `Renforts (${fr(left)}) · ${Math.ceil(t)} s`;
+        else if (deploying) setDeploying(false);
+      }
+      state.wallIntegrity = renderer.walls.integrity;
       if (phase !== PHASE_EN_COURS && !endShown && !bench) {
         endShown = true;
         if (mode === 'duel') showBanner(snap);
@@ -375,7 +480,7 @@ function start(): void {
             }
           }
           const s = setup!;
-          const start0 = s.armies[0].counts.reduce((a, b) => a + b, 0);
+          const start0 = s.armies[0].counts.reduce((a, b) => a + b, 0) + reserveDeployed(s, snap);
           const start1 = s.armies[1].counts.reduce((a, b) => a + b, 0);
           const r = {
             phase,
@@ -390,15 +495,33 @@ function start(): void {
             s1: snap[H_START_VALUE1]!,
             kingAlive,
           };
+          // Campagne : or, notes et fiche du niveau, enregistrés tout de suite (même si l'on quitte avant le résultat).
+          let reward: Reward | null = null;
+          if (campaign?.level) {
+            const pertes: number[] = [];
+            for (let k = 0; k < KIND_COUNT; k++) pertes.push(snap[H_LOSSES + TEAM_ENEMY * KIND_COUNT + k]!);
+            const reserveUsed = reserveAtStart.some((n) => n > 0) && snap[H_RESERVE_LEFT]! === 0;
+            const o: BattleOutcome = {
+              victoire: phase === PHASE_VICTOIRE_CYAN,
+              temps: r.time,
+              valeurDepart: r.s0 + (reserveUsed ? armyGold(reserveAtStart) : 0),
+              valeurFin: r.v0,
+              valeurEnnemie: r.s1,
+              pertesEnnemies: pertes,
+            };
+            reward = campaign.recordBattle(o);
+            syncCampaignState();
+          }
           const gen = generation;
           window.setTimeout(() => {
-            if (gen === generation && mode === 'combat') showResult(r);
+            if (gen === generation && mode === 'combat') showResult(r, reward);
           }, PREP.delaiResultat);
         }
       }
       lastSnapshotAt = performance.now();
       state.snapshots++;
       hud.setCounts(snap[H_COUNT]!, snap[H_TEAM0]!, snap[H_TEAM1]!);
+      state.cyan = snap[H_TEAM0]!;
       const steps = snap[H_STEPS]!;
       hud.onSnapshot(snap[H_SIM_MS]!, steps, snap[H_TICK]!, snap[H_SIM_TIME]!);
       bench?.onSnapshot(snap[H_SIM_MS]!, steps, snap[H_DROPPED]!, snap[H_TICK]!, snap[H_SIM_TIME]!);
@@ -508,6 +631,12 @@ function start(): void {
       renderer.setZones(PREP.zoneJoueur, PREP.zoneEnnemie, m === 'preparation' ? 1 : SCENE_COLORS.zoneCombat);
     } else {
       renderer.setZones(null, null);
+      renderer.setWalls([]);
+      state.walls = 0;
+    }
+    if (m !== 'combat') {
+      renforts.hidden = true;
+      if (deploying) setDeploying(false);
     }
     prep.drawOverlay(true);
   };
@@ -547,17 +676,33 @@ function start(): void {
     bounds.set([c.minX, c.minY, c.maxX, c.maxY]);
     renderer.setBounds(c.minX, c.minY, c.maxX, c.maxY);
     setMode('preparation');
+    syncWalls();
+    syncCampaignState();
     showPrepArmies();
     prep.refresh();
     reframeIfUntouched();
     state.phase = PHASE_EN_COURS;
     state.units = prep.player.count + prep.enemy.count;
-    history.replaceState(null, '', location.pathname + (camera.mode !== '2d' ? `?camera=${camera.mode}` : ''));
+    // Adresse de la préparation : « ?essai » si une bataille d'essai est choisie (rechargement), caméra.
+    const q = [campaign && !campaign.level ? 'essai' : '', camera.mode !== '2d' ? `camera=${camera.mode}` : ''].filter(Boolean).join('&');
+    history.replaceState(null, '', location.pathname + (q ? `?${q}` : ''));
   };
 
   const fight = (): void => {
-    const s = prepSetup(prep.player, prep.enemy, prep.order, prep.battle.ordre);
+    const lvl = campaign?.level ?? null;
+    let s: BattleSetup;
+    if (lvl && campaign) {
+      const perks = campaign.perks;
+      reserveAtStart = reserveCounts(campaign.save.armee, prep.player.placed, perks.reserves);
+      s = campaignSetup(prep.player, prep.enemy, lvl, prep.order, perks, reserveAtStart);
+    } else {
+      reserveAtStart = [];
+      s = prepSetup(prep.player, prep.enemy, prep.order, prep.battle.ordre);
+    }
+    state.lastGold = null;
+    state.lastNotes = '';
     setMode('combat');
+    setDeploying(false);
     reframeIfUntouched();
     launch(s, false);
   };
@@ -634,6 +779,29 @@ function start(): void {
     },
   });
 
+  const groundPt = new Float64Array(2);
+  const deployTool: ToolHandler = {
+    active: () => deploying,
+    down: (x, y) => {
+      if (!camera.screenToGround(x, y, groundPt)) return;
+      send({ type: 'deploy', x: groundPt[0]!, y: groundPt[1]! });
+      setDeploying(false);
+      message('Renforts déployés');
+    },
+    move: () => {},
+    up: () => {},
+    cancel: () => {},
+    hover: () => {},
+    leave: () => {},
+  };
+  function setDeploying(on: boolean): void {
+    deploying = on;
+    renforts.classList.toggle('actif', on);
+    renforts.setAttribute('aria-pressed', String(on));
+    if (mode === 'combat') input.tool = on ? deployTool : null;
+    if (on) message('Cliquez sur le champ, dans votre zone, pour déployer les renforts');
+  }
+
   prep = new PrepScreen(camera, overlay, {
     changed: () => {
       showPrepArmies();
@@ -642,6 +810,21 @@ function start(): void {
     fight,
     message,
   });
+  campaign = new CampaignScreen(
+    prep,
+    {
+      message,
+      battleChanged: () => {
+        syncWalls();
+        syncCampaignState();
+        if (mode === 'preparation') showPrepArmies();
+      },
+      saveChanged: syncCampaignState,
+    },
+    params.has('essai'),
+  );
+  syncWalls();
+  syncCampaignState();
 
   // Boutons communs.
   for (const m of CAMERA_MODES) document.getElementById(`btn-${m}`)?.addEventListener('click', () => setCamera(m));
@@ -655,6 +838,13 @@ function start(): void {
   $('btn-recommencer').addEventListener('click', restartKey);
   $('btn-preparation').addEventListener('click', enterPreparation);
   $('res-recommencer').addEventListener('click', enterPreparation);
+  $('res-suivant').addEventListener('click', () => {
+    const next = campaign?.nextLevel();
+    if (!next || !campaign) return;
+    campaign.selectLevel(next.id);
+    enterPreparation();
+  });
+  renforts.addEventListener('click', () => setDeploying(!deploying));
   $('res-rejouer').addEventListener('click', () => {
     if (setup) launch(setup, false);
   });
@@ -691,6 +881,11 @@ function start(): void {
   }
 
   window.__RIP2_TEST__ = {
+    importSave: (text) => {
+      const ok = campaign?.importText(text) ?? false;
+      syncCampaignState();
+      return ok;
+    },
     worldToCss: (x, y) => {
       camera.update();
       const m = camera.viewProj;

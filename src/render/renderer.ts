@@ -8,6 +8,8 @@ import type { Camera } from './camera.ts';
 import { Effects } from './effects.ts';
 import { GROUND_FS, GROUND_VS, UNIT_FS, UNIT_VS } from './shaders.ts';
 import { VERTEX_FLOATS, buildShapeMesh } from './shapes.ts';
+import { WallRenderer } from './walls.ts';
+import type { WallCell } from '../sim/walls.ts';
 
 interface KindDraw {
   vao: WebGLVertexArrayObject;
@@ -64,6 +66,8 @@ export class Renderer {
   private readonly clearColor = hexToRgb01(SCENE_COLORS.background);
   /** Projectiles, éclats et halos du Roi. */
   readonly effects: Effects;
+  /** Murs et portes (villes). */
+  readonly walls: WallRenderer;
   /** Nombre d'appels de dessin lors de la dernière image. */
   drawCalls = 0;
 
@@ -186,6 +190,12 @@ export class Renderer {
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
     gl.bindVertexArray(null);
     this.effects = new Effects(gl);
+    this.walls = new WallRenderer(gl, [l[0]! / ll, l[1]! / ll, l[2]! / ll]);
+  }
+
+  /** Plan des murs de la bataille affichée (liste vide : aucun mur). */
+  setWalls(cells: readonly WallCell[], owner = 1): void {
+    this.walls.setLayout(cells, owner);
   }
 
   setBounds(minX: number, minY: number, maxX: number, maxY: number): void {
@@ -219,6 +229,7 @@ export class Renderer {
     }
     if (count > 0) gl.bufferSubData(gl.ARRAY_BUFFER, 0, snapshot, HEADER_FLOATS, count * INSTANCE_FLOATS);
     this.effects.ingest(snapshot);
+    this.walls.ingest(snapshot);
   }
 
   /** Ajuste la taille du canevas à l'affichage (plafonné à 2x la densité de pixels). */
@@ -263,6 +274,7 @@ export class Renderer {
     this.drawCalls++;
     this.effects.prepare(alpha);
     this.drawCalls += this.effects.renderGround(camera);
+    this.drawCalls += this.walls.render(camera);
 
     // Unités.
     if (this.instanceCount > 0) {

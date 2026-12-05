@@ -15,6 +15,8 @@ export interface BattleResult {
   /** Valeur en or des survivants, puis au départ. */
   readonly value: readonly [number, number];
   readonly startValue: readonly [number, number];
+  /** Pertes (unités d'origine) par équipe et par forme : losses[team * KIND_COUNT + kind]. */
+  readonly losses: readonly number[];
 }
 
 export function winnerOf(phase: number): Winner {
@@ -45,5 +47,6 @@ export function runBattle(setup: BattleSetup, onTick?: (e: SimEngine) => void): 
     alive: [w.alive[0]!, w.alive[1]!],
     value: [w.value[0]!, w.value[1]!],
     startValue: [w.startValue[0]!, w.startValue[1]!],
+    losses: Array.from(w.losses),
   };
 }

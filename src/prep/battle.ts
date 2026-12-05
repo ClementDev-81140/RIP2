@@ -21,8 +21,8 @@ export function playerFormation(owned: readonly number[] = ownedArray(RESERVE_ES
   return new Formation(PREP.zoneJoueur, owned);
 }
 
-/** Armée ennemie d'une bataille d'essai, placée dans la zone magenta. */
-export function enemyFormation(battle: PracticeBattle): Formation {
+/** Armée ennemie (bataille d'essai ou niveau de campagne), placée dans la zone magenta. */
+export function enemyFormation(battle: Pick<PracticeBattle, 'blocs' | 'roi'>): Formation {
   const f = new Formation(PREP.zoneEnnemie, new Array<number>(KIND_COUNT).fill(Infinity));
   for (const b of battle.blocs) f.placeBlock(kindIndex(b.forme), b.x, b.y, b.profondeur, b.largeur);
   if (battle.roi) f.crownCentral();

@@ -40,6 +40,9 @@ export interface PrepCallbacks {
 
 const fr = (v: number): string => v.toLocaleString('fr-FR');
 
+/** Fenêtres de l'écran de préparation (une seule ouverte à la fois). */
+export const PANELS = ['niveaux', 'formations', 'armee', 'ameliorations'] as const;
+
 function $(id: string): HTMLElement {
   const e = document.getElementById(id);
   if (!e) throw new Error(`Élément manquant : #${id}`);
@@ -97,6 +100,12 @@ export class PrepScreen implements ToolHandler {
   readonly history = new History();
   readonly store = new FormationStore(browserStore());
   enabled = true;
+  /** Le Roi peut être couronné (campagne : compétence Général ; essai : toujours). */
+  kingAllowed = true;
+  /** Message affiché quand le Roi n'est pas encore disponible. */
+  kingRefusal = '';
+  /** Clé du brouillon de la formation (une par contexte : campagne, batailles d'essai). */
+  private draftKey: string = PREP.cleBrouillon;
 
   private readonly camera: Camera;
   private readonly cb: PrepCallbacks;
@@ -125,7 +134,7 @@ export class PrepScreen implements ToolHandler {
     this.player = playerFormation();
     this.battle = PRACTICE_BATTLES[0]!;
     this.enemy = enemyFormation(this.battle);
-    const draft = parsePattern(this.safeGet(PREP.cleBrouillon));
+    const draft = parsePattern(this.safeGet(this.draftKey));
     if (draft) this.player.load(draft);
     this.buildPalette();
     this.buildTools();
@@ -188,22 +197,7 @@ export class PrepScreen implements ToolHandler {
   }
 
   private buildLevels(): void {
-    const list = $('niveaux-liste');
-    list.replaceChildren();
-    for (const b of PRACTICE_BATTLES) {
-      const f = enemyFormation(b);
-      const item = make('button', 'niveau');
-      item.type = 'button';
-      item.dataset.niveau = b.id;
-      const head = make('span', 'niveau-tete');
-      head.append(make('span', 'niveau-nom', b.nom), make('span', 'niveau-valeur magenta', `${fr(f.count)} unités · ${fr(f.value())} or`));
-      item.append(head, make('span', 'niveau-desc', `${b.description} Ordre ennemi : ${ORDER_NAMES[b.ordre]}${b.roi ? ', avec Roi' : ''}.`));
-      item.addEventListener('click', () => {
-        this.setBattle(b.id);
-        this.showPanel('niveaux', false);
-      });
-      list.append(item);
-    }
+    // La liste (campagne et batailles d'essai) est construite par l'écran de campagne (ui/campaign.ts).
     $('btn-niveaux').addEventListener('click', () => this.showPanel('niveaux'));
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-fermer]')) {
       b.addEventListener('click', () => this.showPanel(b.dataset.fermer!, false));
@@ -227,7 +221,7 @@ export class PrepScreen implements ToolHandler {
   showPanel(id: string, show?: boolean): void {
     const el = $(id);
     const visible = show ?? el.hidden;
-    for (const other of ['niveaux', 'formations']) if (other !== id) $(other).hidden = true;
+    for (const other of PANELS) if (other !== id) $(other).hidden = true;
     el.hidden = !visible;
   }
 
@@ -298,9 +292,38 @@ export class PrepScreen implements ToolHandler {
   setBattle(id: string): void {
     const b = PRACTICE_BATTLES.find((p) => p.id === id);
     if (!b) return;
+    this.setEnemyBattle(b, `Bataille d'essai : ${b.nom}`);
+  }
+
+  /** Change l'armée ennemie (bataille d'essai ou niveau de campagne). */
+  setEnemyBattle(b: PracticeBattle, msg?: string): void {
     this.battle = b;
     this.enemy = enemyFormation(b);
-    this.cb.message(`Bataille d'essai : ${b.nom}`);
+    if (msg) this.cb.message(msg);
+    this.changed();
+  }
+
+  /**
+   * Change de contexte (campagne / batailles d'essai) : unités possédées, brouillon propre au
+   * contexte, Roi autorisé ou non. Le brouillon du contexte quitté est conservé.
+   */
+  setContext(owned: readonly number[], draftKey: string, kingAllowed: boolean, kingRefusal = ''): void {
+    if (draftKey !== this.draftKey) {
+      this.saveDraft();
+      this.draftKey = draftKey;
+      this.player.clear();
+      this.player.setOwned(owned);
+      const draft = parsePattern(this.safeGet(draftKey));
+      if (draft) this.player.load(draft);
+      this.history.clear();
+      this.selection = null;
+      this.pasting = false;
+    } else {
+      this.player.setOwned(owned);
+    }
+    this.kingAllowed = kingAllowed;
+    this.kingRefusal = kingRefusal;
+    if (!kingAllowed) this.player.king = -1;
     this.changed();
   }
 
@@ -441,7 +464,7 @@ export class PrepScreen implements ToolHandler {
           this.refresh();
           return true;
         }
-        for (const id of ['niveaux', 'formations']) $(id).hidden = true;
+        for (const id of PANELS) $(id).hidden = true;
         return true;
     }
     return false;
@@ -458,7 +481,7 @@ export class PrepScreen implements ToolHandler {
   /** Enregistre le brouillon (formation courante) pour le prochain chargement de la page. */
   private saveDraft(): void {
     try {
-      globalThis.localStorage?.setItem(PREP.cleBrouillon, JSON.stringify(this.player.toPattern()));
+      globalThis.localStorage?.setItem(this.draftKey, JSON.stringify(this.player.toPattern()));
     } catch {
       // stockage indisponible : sans conséquence
     }
@@ -527,13 +550,21 @@ export class PrepScreen implements ToolHandler {
     // Double-clic / double-tape sur un Cercle : Roi (sauf avec la gomme).
     const onUnit = f.unitAtWorld(wx, wy) >= 0;
     if (this.tool !== 'gomme' && !this.pasting && this.isDoubleTap(x, y, onUnit)) {
-      let res: 'roi' | 'retire' | null = null;
-      this.history.record(f, () => (res = f.toggleKing(wx, wy)));
-      if (res) {
-        this.cb.message(res === 'roi' ? 'Ce Cercle devient le Roi' : 'Le Roi redevient un simple Cercle');
-        this.changed();
-        this.drag = null;
-        return;
+      if (!this.kingAllowed) {
+        if (onUnit) {
+          this.cb.message(this.kingRefusal || 'Le Roi n\u2019est pas disponible');
+          this.drag = null;
+          return;
+        }
+      } else {
+        let res: 'roi' | 'retire' | null = null;
+        this.history.record(f, () => (res = f.toggleKing(wx, wy)));
+        if (res) {
+          this.cb.message(res === 'roi' ? 'Ce Cercle devient le Roi' : 'Le Roi redevient un simple Cercle');
+          this.changed();
+          this.drag = null;
+          return;
+        }
       }
     }
     const d: Drag = { kind: 'vue', startX: x, startY: y, lastX: x, lastY: y, wx, wy, pending: false, moved: false };

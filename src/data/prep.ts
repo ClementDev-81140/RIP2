@@ -40,6 +40,8 @@ export const PREP = {
   cleFormations: 'rip2.formations.v1',
   /** Dernière formation peinte, restaurée au rechargement. */
   cleBrouillon: 'rip2.preparation.v1',
+  /** Brouillon de la formation de campagne (séparé de celui des batailles d'essai). */
+  cleBrouillonCampagne: 'rip2.preparation.campagne.v1',
 } as const;
 
 /**

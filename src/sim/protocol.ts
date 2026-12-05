@@ -4,12 +4,13 @@
 //
 // Disposition d'un instantané (Float32Array) :
 //   [en-tête HEADER_FLOATS] [unités : capacité × 6] [projectiles : capacité × 6] [événements : capacité × 6]
+//   [murs : un flottant par bloc (PV restants / PV max, 0 = détruit)]
 
 import { KIND_COUNT } from '../data/units.ts';
 import type { BattleSetup } from './setup.ts';
 
 /** Nombre de flottants réservés à l'en-tête d'un instantané. */
-export const HEADER_FLOATS = 32;
+export const HEADER_FLOATS = 56;
 export const H_TICK = 0;
 export const H_COUNT = 1;
 /** Durée moyenne d'un tick (ms) depuis le dernier instantané. */
@@ -46,6 +47,14 @@ export const H_START_VALUE0 = 29;
 export const H_START_VALUE1 = 30;
 /** Morts depuis le début. */
 export const H_DEATHS = 31;
+/** Pertes (unités d'origine) par équipe et par forme : H_LOSSES + équipe × KIND_COUNT + forme. */
+export const H_LOSSES = 32;
+/** Début et nombre des blocs de mur. */
+export const H_WALL_OFFSET = 48;
+export const H_WALL_COUNT = 49;
+/** Réserve du joueur : unités encore disponibles, et secondes restantes pour la déployer. */
+export const H_RESERVE_LEFT = 50;
+export const H_RESERVE_TIME = 51;
 
 /** Unités : prevX, prevY, x, y, orientation (rad), drapeaux (équipe + 2 × Roi). */
 export const INSTANCE_FLOATS = 6;
@@ -60,18 +69,21 @@ export function projectileCapacity(units: number): number {
 }
 export const EVENT_CAPACITY = 4096;
 
-export function snapshotFloats(units: number): number {
-  return HEADER_FLOATS + units * INSTANCE_FLOATS + projectileCapacity(units) * PROJ_FLOATS + EVENT_CAPACITY * 6;
+export function snapshotFloats(units: number, walls = 0): number {
+  return HEADER_FLOATS + units * INSTANCE_FLOATS + projectileCapacity(units) * PROJ_FLOATS + EVENT_CAPACITY * 6 + walls;
 }
 
 if (H_KIND_COUNTS + KIND_COUNT > H_PROJ_OFFSET) throw new Error('En-tête trop petit');
+if (H_LOSSES + 2 * KIND_COUNT > H_WALL_OFFSET) throw new Error('En-tête trop petit (pertes)');
 
 /** Messages thread principal -> worker (hors ArrayBuffer rendus, envoyés seuls). */
 export type ToWorker =
   | { readonly type: 'init'; readonly setup: BattleSetup }
   | { readonly type: 'pause'; readonly paused: boolean }
   /** Vitesse de jeu (x1, x2, x4) : plus de ticks par seconde réelle, résultat identique. */
-  | { readonly type: 'speed'; readonly speed: number };
+  | { readonly type: 'speed'; readonly speed: number }
+  /** Déploie la réserve du joueur autour de (x, y) (compétence Réserves). */
+  | { readonly type: 'deploy'; readonly x: number; readonly y: number };
 
 /** Nombre d'instantanés en circulation entre les deux threads. */
 export const SNAPSHOT_POOL = 3;

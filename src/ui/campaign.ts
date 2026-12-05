@@ -1,0 +1,484 @@
+// Interface de la campagne : sauvegarde, liste des niveaux (et batailles d'essai), arbre des
+// améliorations, recrutement de l'armée, export / import de la sauvegarde.
+// La logique (achats, gains, validation) est dans src/progress/ ; ce module ne fait qu'afficher.
+import { CAMPAIGN, type CampaignLevel, ECONOMIE, levelById } from '../data/campaign.ts';
+import { ORDER_NAMES } from '../data/combat.ts';
+import { PRACTICE_BATTLES, PREP, RESERVE_ESSAI, type PracticeBattle } from '../data/prep.ts';
+import { BRANCH_NAMES, ROOT_SKILL, SKILLS, SKILL_COUNT, type SkillBranch, type SkillDef, skillById, skillChildren } from '../data/skills.ts';
+import { KIND_COUNT, UNITS } from '../data/units.ts';
+import { enemyFormation, ownedArray } from '../prep/battle.ts';
+import { type BattleOutcome, type Reward, applyBattle, buySkill, maxRecruit, perksOfSave, recruit, skillState } from '../progress/economy.ts';
+import type { Perks } from '../progress/perks.ts';
+import {
+  type KeyValueStore,
+  type SaveState,
+  exportSave,
+  isUnlocked,
+  levelRecord,
+  loadSave,
+  newSave,
+  parseSave,
+  stars,
+  writeSave,
+} from '../progress/save.ts';
+import { PANELS, type PrepScreen, shapeIcon } from './prep.ts';
+
+const fr = (v: number, d = 0): string => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+function $(id: string): HTMLElement {
+  const e = document.getElementById(id);
+  if (!e) throw new Error(`Élément manquant : #${id}`);
+  return e;
+}
+
+function make<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function button(text: string, cls = '', onClick?: () => void): HTMLButtonElement {
+  const b = make('button', cls, text);
+  b.type = 'button';
+  if (onClick) b.addEventListener('click', onClick);
+  return b;
+}
+
+function browserKeyValue(): KeyValueStore | null {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Étoiles d'un niveau, en texte (vérifications automatisées, lecteurs d'écran). */
+export function starText(n: number): string {
+  return `${n} / 3 étoiles`;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const STAR_POINTS = Array.from({ length: 10 }, (_, i) => {
+  const a = -Math.PI / 2 + (i * Math.PI) / 5;
+  const r = i % 2 === 0 ? 1 : 0.45;
+  return `${(r * Math.cos(a)).toFixed(3)},${(r * Math.sin(a)).toFixed(3)}`;
+}).join(' ');
+
+/** Trois étoiles dessinées (SVG : ne dépend d'aucune police), `n` pleines. */
+export function starIcons(n: number): HTMLSpanElement {
+  const span = make('span', `etoiles${n === 3 ? ' maitrise' : ''}`);
+  span.setAttribute('role', 'img');
+  span.setAttribute('aria-label', starText(n));
+  for (let i = 0; i < 3; i++) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '-1.1 -1.1 2.2 2.2');
+    svg.classList.add('etoile');
+    if (i < n) svg.classList.add('pleine');
+    const poly = document.createElementNS(SVG_NS, 'polygon');
+    poly.setAttribute('points', STAR_POINTS);
+    svg.append(poly);
+    span.append(svg);
+  }
+  return span;
+}
+
+const BRANCH_ORDER: readonly SkillBranch[] = ['economie', 'cercle', 'carre', 'triangle', 'losange'];
+
+/** Nœud de l'arbre qui débloque chaque forme (null pour le Cercle, disponible d'emblée). */
+function unlockSkill(kind: number): SkillDef | null {
+  const id = UNITS[kind]!.id;
+  return SKILLS.find((s) => s.effets.some((e) => e.type === 'debloque' && e.forme === id)) ?? null;
+}
+
+export interface CampaignCallbacks {
+  message(text: string): void;
+  /** La bataille sélectionnée a changé (murs, cadrage…). */
+  battleChanged(): void;
+  /** La sauvegarde a changé (achat, recrutement, import, bataille…). */
+  saveChanged(): void;
+}
+
+/**
+ * État de la campagne affiché à l'écran : sauvegarde courante et contexte de la préparation
+ * (niveau de campagne, ou bataille d'essai avec la réserve d'essai et sans or).
+ */
+export class CampaignScreen {
+  save: SaveState;
+  /** Niveau de campagne en préparation ; null = bataille d'essai. */
+  level: CampaignLevel | null = null;
+  /** Dernière récompense (affichée dans le résultat). */
+  lastReward: Reward | null = null;
+  private readonly store: KeyValueStore | null;
+  private readonly prep: PrepScreen;
+  private readonly cb: CampaignCallbacks;
+  private selectedSkill: string = ROOT_SKILL;
+
+  constructor(prep: PrepScreen, cb: CampaignCallbacks, startInPractice: boolean) {
+    this.prep = prep;
+    this.cb = cb;
+    this.store = browserKeyValue();
+    this.save = loadSave(this.store);
+    $('btn-ameliorations').addEventListener('click', () => {
+      this.renderSkills();
+      prep.showPanel('ameliorations');
+    });
+    $('btn-armee').addEventListener('click', () => {
+      this.renderArmy();
+      prep.showPanel('armee');
+    });
+    $('btn-niveaux').addEventListener('click', () => this.renderLevels());
+    $('save-exporter').addEventListener('click', () => this.exportFile());
+    $('save-importer').addEventListener('click', () => ($('save-fichier') as HTMLInputElement).click());
+    $('save-fichier').addEventListener('change', (e) => void this.importFile(e.target as HTMLInputElement));
+    $('save-nouvelle').addEventListener('click', () => this.resetSave());
+    $('arbre-acheter').addEventListener('click', () => this.buySelected());
+    if (startInPractice) this.selectPractice(PRACTICE_BATTLES[0]!.id, false);
+    else this.selectLevel(this.startLevel().id, false);
+    this.renderLevels();
+  }
+
+  get perks(): Perks {
+    return perksOfSave(this.save);
+  }
+
+  /** Niveau ouvert au chargement : le dernier choisi s'il est jouable, sinon le premier. */
+  private startLevel(): CampaignLevel {
+    const cur = levelById(this.save.niveauCourant);
+    return cur && isUnlocked(this.save, cur.id) ? cur : CAMPAIGN[0]!;
+  }
+
+  /** Remplace la sauvegarde (achat, gain, import) et met tout l'affichage à jour. */
+  private commit(s: SaveState): void {
+    this.save = s;
+    writeSave(this.store, s);
+    if (this.level) this.applyContext();
+    this.refreshHeader();
+    if (!$('niveaux').hidden) this.renderLevels();
+    if (!$('armee').hidden) this.renderArmy();
+    if (!$('ameliorations').hidden) this.renderSkills();
+    this.cb.saveChanged();
+  }
+
+  private applyContext(): void {
+    if (this.level) {
+      const general = skillById('c_general');
+      this.prep.setContext(
+        this.save.armee,
+        PREP.cleBrouillonCampagne,
+        this.perks.roi,
+        `Le Roi s\u2019obtient avec l\u2019amélioration « ${general?.nom ?? 'Général'} »`,
+      );
+    } else {
+      this.prep.setContext(ownedArray(RESERVE_ESSAI), PREP.cleBrouillon, true);
+    }
+  }
+
+  selectLevel(id: string, announce = true): void {
+    const l = levelById(id);
+    if (!l) return;
+    if (!isUnlocked(this.save, id)) {
+      this.cb.message('Gagnez le niveau précédent pour débloquer celui-ci');
+      return;
+    }
+    this.level = l;
+    if (this.save.niveauCourant !== id) {
+      this.save = { ...this.save, niveauCourant: id };
+      writeSave(this.store, this.save);
+    }
+    this.applyContext();
+    this.prep.setEnemyBattle(l, announce ? `Niveau ${l.numero} : ${l.nom}` : undefined);
+    this.refreshHeader();
+    this.cb.battleChanged();
+  }
+
+  selectPractice(id: string, announce = true): void {
+    const b = PRACTICE_BATTLES.find((p) => p.id === id);
+    if (!b) return;
+    this.level = null;
+    this.applyContext();
+    this.prep.setEnemyBattle(b, announce ? `Bataille d'essai : ${b.nom} (sans or)` : undefined);
+    this.refreshHeader();
+    this.cb.battleChanged();
+  }
+
+  /** Après une bataille de campagne : or, notes, fiche du niveau, sauvegarde. */
+  recordBattle(o: BattleOutcome): Reward | null {
+    if (!this.level) return null;
+    const { save, reward } = applyBattle(this.save, this.level, o);
+    this.lastReward = reward;
+    this.commit(save);
+    return reward;
+  }
+
+  /** Niveau suivant (s'il existe et est débloqué). */
+  nextLevel(): CampaignLevel | null {
+    if (!this.level) return null;
+    const n = CAMPAIGN[this.level.numero] ?? null;
+    return n && isUnlocked(this.save, n.id) ? n : null;
+  }
+
+  // ---------------------------------------------------------------- en-tête
+
+  refreshHeader(): void {
+    $('or-montant').textContent = fr(this.save.or);
+    $('or').title = `Or disponible · ${this.save.competences.length} / ${SKILL_COUNT} améliorations acquises`;
+    const campaign = this.level !== null;
+    $('or').classList.toggle('essai', !campaign);
+    ($('btn-armee') as HTMLButtonElement).disabled = false;
+    $('btn-niveaux').textContent = campaign ? `Niveau ${this.level!.numero}` : 'Essai';
+  }
+
+  // ---------------------------------------------------------------- niveaux
+
+  renderLevels(): void {
+    const list = $('niveaux-liste');
+    list.replaceChildren();
+    list.append(make('div', 'liste-titre', 'Campagne'));
+    for (const l of CAMPAIGN) {
+      const r = levelRecord(this.save, l.id);
+      const open = isUnlocked(this.save, l.id);
+      const item = make('button', `niveau${open ? '' : ' verrouille'}`);
+      item.type = 'button';
+      item.dataset.niveau = l.id;
+      item.disabled = !open;
+      item.classList.toggle('actif', this.level?.id === l.id);
+      const f = enemyFormation(l);
+      const head = make('span', 'niveau-tete');
+      const name = make('span', 'niveau-nom', `${l.numero}. ${l.nom}${l.murs ? ' · ville' : ''}`);
+      const st = starIcons(stars(r));
+      st.title = 'Victoire · DÉCISIVE · HÉROÏQUE (les trois : MAÎTRISÉ)';
+      head.append(name, st);
+      const info = make('span', 'niveau-valeur');
+      const gold = r.victoires > 0 ? `rejouer : ${fr(ECONOMIE.partRejoue * 100)} % des ennemis tués` : `prime ${fr(l.prime)} or`;
+      const best = r.meilleurTemps !== null ? ` · record ${fr(r.meilleurTemps, 1)} s` : '';
+      info.append(make('span', 'magenta', `${fr(f.count)} ennemis · ${fr(f.value())} or`), document.createTextNode(` · ${gold}${best}`));
+      item.append(head, info);
+      if (open) {
+        item.append(make('span', 'niveau-desc', `${l.description} Ordre ennemi : ${ORDER_NAMES[l.ordre]}${l.roi ? ', avec Roi' : ''}.`));
+      } else {
+        item.append(make('span', 'niveau-desc', 'Verrouillé : gagnez le niveau précédent.'));
+      }
+      item.addEventListener('click', () => {
+        this.selectLevel(l.id);
+        this.prep.showPanel('niveaux', false);
+      });
+      list.append(item);
+    }
+    list.append(make('div', 'liste-titre', 'Batailles d\u2019essai · sans or, réserve d\u2019essai'));
+    for (const b of PRACTICE_BATTLES) list.append(this.practiceItem(b));
+  }
+
+  private practiceItem(b: PracticeBattle): HTMLButtonElement {
+    const f = enemyFormation(b);
+    const item = make('button', 'niveau essai');
+    item.type = 'button';
+    item.dataset.niveau = b.id;
+    item.classList.toggle('actif', this.level === null && this.prep.battle.id === b.id);
+    const head = make('span', 'niveau-tete');
+    head.append(make('span', 'niveau-nom', b.nom), make('span', 'niveau-valeur magenta', `${fr(f.count)} unités · ${fr(f.value())} or`));
+    item.append(head, make('span', 'niveau-desc', `${b.description} Ordre ennemi : ${ORDER_NAMES[b.ordre]}${b.roi ? ', avec Roi' : ''}.`));
+    item.addEventListener('click', () => {
+      this.selectPractice(b.id);
+      this.prep.showPanel('niveaux', false);
+    });
+    return item;
+  }
+
+  // ---------------------------------------------------------------- armée (recrutement) et sauvegarde
+
+  renderArmy(): void {
+    $('armee-or').textContent = `${fr(this.save.or)} or`;
+    const list = $('armee-liste');
+    list.replaceChildren();
+    const p = this.perks;
+    for (let k = 0; k < KIND_COUNT; k++) {
+      const u = UNITS[k]!;
+      const row = make('div', 'recrue');
+      row.dataset.forme = u.id;
+      const icon = make('span', 'recrue-icone');
+      icon.append(shapeIcon(k));
+      const info = make('span', 'recrue-info');
+      info.append(make('span', 'recrue-nom', u.nom));
+      const owned = this.save.armee[k] ?? 0;
+      if (!p.debloque[k]) {
+        const sk = unlockSkill(k);
+        info.append(make('span', 'petit', `À débloquer : « ${sk?.nom ?? '?'} » (${fr(sk?.cout ?? 0)} or) dans les Améliorations`));
+        row.classList.add('verrouille');
+        row.append(icon, info);
+        list.append(row);
+        continue;
+      }
+      info.append(make('span', 'petit', `${fr(owned)} / ${fr(p.capacite[k]!)} · ${fr(u.or)} or l\u2019unité`));
+      const max = maxRecruit(this.save, k);
+      const actions = make('span', 'recrue-actions');
+      for (const n of [1, 10]) {
+        const b = button(`+${n}`, '', () => this.recruit(k, n));
+        b.disabled = max < n;
+        b.title = `Recruter ${n} ${u.nom} pour ${fr(n * u.or)} or`;
+        actions.append(b);
+      }
+      const bm = button('Max', '', () => this.recruit(k, maxRecruit(this.save, k)));
+      bm.disabled = max <= 0;
+      bm.title = max > 0 ? `Recruter ${fr(max)} ${u.nom} pour ${fr(max * u.or)} or` : 'Capacité atteinte ou or insuffisant';
+      actions.append(bm);
+      row.append(icon, info, actions);
+      list.append(row);
+    }
+    const won = CAMPAIGN.filter((l) => levelRecord(this.save, l.id).victoires > 0).length;
+    const st = CAMPAIGN.reduce((a, l) => a + stars(levelRecord(this.save, l.id)), 0);
+    $('save-resume').textContent =
+      `Campagne : ${won} / ${CAMPAIGN.length} niveaux gagnés · ${st} / ${3 * CAMPAIGN.length} étoiles · ` +
+      `${this.save.competences.length} / ${SKILL_COUNT} améliorations · sauvegarde automatique (version ${this.save.version})`;
+  }
+
+  private recruit(kind: number, n: number): void {
+    const r = recruit(this.save, kind, n);
+    if (!r.ok) {
+      this.cb.message(r.raison);
+      return;
+    }
+    this.commit(r.save);
+    this.cb.message(`${fr(n)} ${UNITS[kind]!.nom} recrutés`);
+  }
+
+  private exportFile(): void {
+    const blob = new Blob([exportSave(this.save)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rip2-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.cb.message('Sauvegarde exportée');
+  }
+
+  /** Import depuis un texte (fichier choisi ou tests). */
+  importText(text: string): boolean {
+    const r = parseSave(text);
+    if (!r.ok) {
+      this.cb.message(`Import impossible : ${r.erreur}`);
+      return false;
+    }
+    this.save = r.save;
+    writeSave(this.store, r.save);
+    if (this.level) this.selectLevel(this.startLevel().id, false);
+    this.commit(this.save);
+    this.cb.message(`Sauvegarde importée : ${fr(r.save.or)} or, ${r.save.competences.length} améliorations`);
+    return true;
+  }
+
+  private async importFile(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.importText(await file.text());
+  }
+
+  private resetSave(): void {
+    if (!window.confirm('Recommencer la campagne ? L\u2019or, l\u2019armée, les améliorations et les étoiles seront perdus (exportez la sauvegarde avant pour la garder).')) return;
+    this.save = newSave();
+    writeSave(this.store, this.save);
+    this.selectLevel(CAMPAIGN[0]!.id, false);
+    this.commit(this.save);
+    this.cb.message('Nouvelle campagne');
+  }
+
+  // ---------------------------------------------------------------- arbre des améliorations
+
+  renderSkills(): void {
+    $('arbre-or').textContent = `${fr(this.save.or)} or`;
+    $('arbre-compte').textContent = `${this.save.competences.length} / ${SKILL_COUNT} acquises`;
+    const root = $('arbre-racine');
+    root.replaceChildren(this.node(skillById(ROOT_SKILL)!));
+    const cols = $('arbre-branches');
+    cols.replaceChildren();
+    const firsts = skillChildren(ROOT_SKILL);
+    for (const br of BRANCH_ORDER) {
+      const col = make('section', 'branche');
+      col.dataset.branche = br;
+      col.append(make('h3', 'branche-titre', BRANCH_NAMES[br]));
+      const ul = make('ul', 'arbre');
+      for (const s of firsts.filter((f) => f.branche === br)) ul.append(this.subtree(s));
+      col.append(ul);
+      cols.append(col);
+    }
+    this.renderSkillDetail();
+  }
+
+  private subtree(s: SkillDef): HTMLLIElement {
+    const li = make('li');
+    li.append(this.node(s));
+    const kids = skillChildren(s.id);
+    if (kids.length > 0) {
+      const ul = make('ul');
+      for (const k of kids) ul.append(this.subtree(k));
+      li.append(ul);
+    }
+    return li;
+  }
+
+  private node(s: SkillDef): HTMLButtonElement {
+    const st = skillState(this.save, s.id);
+    const b = make('button', `noeud ${st}`);
+    b.type = 'button';
+    b.dataset.competence = s.id;
+    b.classList.toggle('choisi', s.id === this.selectedSkill);
+    b.title = `${s.nom} : ${s.effet}`;
+    b.append(make('span', 'noeud-nom', s.nom), make('span', 'noeud-cout', st === 'acquis' ? '✓' : `${fr(s.cout)} or`));
+    b.addEventListener('click', () => {
+      this.selectedSkill = s.id;
+      for (const n of document.querySelectorAll<HTMLButtonElement>('.noeud')) n.classList.toggle('choisi', n.dataset.competence === s.id);
+      this.renderSkillDetail();
+    });
+    b.addEventListener('dblclick', () => this.buySelected());
+    return b;
+  }
+
+  private renderSkillDetail(): void {
+    const s = skillById(this.selectedSkill) ?? skillById(ROOT_SKILL)!;
+    const st = skillState(this.save, s.id);
+    $('arbre-nom').textContent = s.nom;
+    $('arbre-effet').textContent = s.effet;
+    const pre = s.prerequis ? skillById(s.prerequis) : null;
+    const status: Record<typeof st, string> = {
+      acquis: 'Acquise',
+      achetable: `Coût : ${fr(s.cout)} or`,
+      'trop-cher': `Coût : ${fr(s.cout)} or · il manque ${fr(s.cout - this.save.or)} or`,
+      verrouille: `Coût : ${fr(s.cout)} or · nécessite « ${pre?.nom ?? '?'} »`,
+    };
+    $('arbre-etat').textContent = status[st];
+    const buy = $('arbre-acheter') as HTMLButtonElement;
+    buy.disabled = st !== 'achetable';
+    buy.textContent = st === 'acquis' ? 'Acquise' : 'Acheter';
+  }
+
+  private buySelected(): void {
+    const id = this.selectedSkill;
+    const r = buySkill(this.save, id);
+    if (!r.ok) {
+      this.cb.message(r.raison);
+      return;
+    }
+    this.commit(r.save);
+    this.cb.message(`Amélioration acquise : ${skillById(id)!.nom}`);
+  }
+
+  /** Vérifications automatisées : état résumé. */
+  summary(): { gold: number; skills: number; army: number[]; level: string | null; stars: number } {
+    return {
+      gold: this.save.or,
+      skills: this.save.competences.length,
+      army: [...this.save.armee],
+      level: this.level?.id ?? null,
+      stars: CAMPAIGN.reduce((a, l) => a + stars(levelRecord(this.save, l.id)), 0),
+    };
+  }
+
+  /** Les fenêtres de la campagne sont-elles ouvertes ? (raccourcis clavier) */
+  static anyPanelOpen(): boolean {
+    return PANELS.some((id) => !$(id).hidden);
+  }
+}

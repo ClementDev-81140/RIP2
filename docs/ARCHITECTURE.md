@@ -9,12 +9,17 @@ src/
             préparation : grille, pinceaux, zones, batailles d'essai, réserve (prep.ts)
   prep/     Logique pure de l'écran de préparation (sans DOM) : formation peinte, ANNULER,
             enregistrement, passage à la simulation, instantané immobile
-  render/   WebGL2 instancié, caméras, géométrie des formes
-  ui/       Écran de préparation (prep.ts), compteurs, contrôles souris/tactile/clavier,
+            campagne : économie et 10 niveaux (campaign.ts), améliorations et leurs effets
+            (skills.ts), murs et portes (terrain.ts)
+  progress/ Logique pure de la campagne (sans DOM) : sauvegarde versionnée, or et notes,
+            recrutement, achats, effets des améliorations -> TeamMods, bataille de campagne,
+            formations automatiques (script de progression, tests)
+  render/   WebGL2 instancié, caméras, géométrie des formes, murs
+  ui/       Écran de préparation (prep.ts), campagne : niveaux, armée, arbre (campaign.ts), compteurs, contrôles souris/tactile/clavier,
             panneau de duel, banc d'essai
   main.ts   Assemble le tout (thread principal)
 tests/      Vitest (simulation, grille, déterminisme, caméras, données, banc d'essai, préparation)
-scripts/    Outils Node (npm run sim, npm run bench:sim, npm run parcours = Playwright)
+scripts/    Outils Node (npm run sim, bench:sim, progression ; parcours et parcours:etape4 = Playwright)
 dist/       Version construite, commitée : servie telle quelle par le Raspberry Pi
 ```
 
@@ -98,6 +103,33 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
   `CameraInput` par l'interface `ToolHandler` (clic gauche / un doigt ; deux doigts = zoom).
 - `main.ts` gère les écrans : `preparation` → `combat` → résultat → `preparation` ; `duel` et
   `banc` restent accessibles par l'adresse.
+
+## Campagne (`src/progress`, `src/ui/campaign.ts`)
+- `SaveState` (`save.ts`) : `version`, or, armée par forme, améliorations, fiche par niveau
+  (victoires, défaites, DÉCISIVE, HÉROÏQUE, meilleur temps), niveau courant. Écrite dans
+  `localStorage` après chaque changement, relue par `parseSave` (validation et corrections).
+  Une future version ajoutera une migration dans `parseSave` (le numéro est vérifié).
+- `economy.ts` : fonctions pures qui renvoient une nouvelle sauvegarde (`recruit`, `buySkill`,
+  `applyBattle`) ; `battleReward` calcule l'or (part, prime, notes, améliorations).
+- `perks.ts` : `perksOf(améliorations)` → capacités, formes débloquées, Roi, bonus d'or, réserve,
+  et `TeamMods` (`src/sim/mods.ts`) : multiplicateurs par forme (PV, dégâts, cadence, portée,
+  zone…) et paramètres d'effets spéciaux. Ils sont envoyés au worker dans `BattleSetup.mods` et
+  appliqués par `World.applyMods` à la configuration ; les effets spéciaux sont lus dans
+  `combat.ts`, `projectiles` et `step.ts`. Valeurs neutres = comportement des étapes 1 à 3.
+- `battle.ts` : `campaignSetup` (formations peintes + niveau + ordre + améliorations + réserve,
+  graine fixe) et `outcomeFromResult`.
+- Réserve : `BattleSetup.armies[i].reserve` ; message `deploy` → `SimEngine.deployReserve` ;
+  l'en-tête de l'instantané porte la réserve restante et le temps restant.
+
+## Murs (`src/sim/walls.ts`, `src/render/walls.ts`)
+- Grille de blocs de `TERRAIN.case` = 2 sur le champ, tableaux typés (type, PV, propriétaire).
+- Chaque tick : collisions (les unités sont repoussées hors des blocs solides pour elles), ligne de
+  vue des tireurs (`lineClear`), et déplacement guidé par un **champ de navigation** par équipe
+  (Dijkstra multi-sources depuis les unités adverses ; un bloc debout coûte 1 + PV / coutParPv).
+  Le champ est recalculé tous les `ticksNavigation` ticks ou dès qu'un bloc tombe.
+- Une unité dont le prochain pas est un bloc ennemi le frappe (mêlée au contact, Pentagone à portée).
+- Les PV relatifs des blocs sont ajoutés à la fin de l'instantané ; `WallRenderer` les dessine en
+  instances (couleur selon l'intégrité).
 
 ## Règles à garder
 - Toute valeur d'équilibrage ou de couleur va dans `src/data/`.

@@ -14,6 +14,7 @@ sons, textes et niveaux originaux.
 | [`AGENTS.md`](AGENTS.md) | Règles permanentes pour l'agent |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Organisation du code (simulation, rendu, interface, données) |
 | [`docs/JOURNAL.md`](docs/JOURNAL.md) | Ce qui a été fait à chaque étape, choix, mesures, problèmes connus |
+| [`docs/PROGRESSION.md`](docs/PROGRESSION.md) | Progression simulée sur les niveaux 1 à 10 (`npm run progression`) |
 
 ## Commandes
 ```bash
@@ -26,26 +27,40 @@ npm run preview    # sert dist/ comme le Raspberry Pi
 npm run bench:sim  # coût de la simulation seule (combat compris), sans affichage
 npm run sim -- --cyan triangle:100 --magenta carre:100 --repetitions 3   # un duel sans affichage
 npm run sim -- --rapport --sortie docs/EQUILIBRE.md                     # équilibre à coût égal
+npm run progression                           # joueur simulé sur les niveaux 1 à 10 (erreur si un niveau est impossible ou gratuit)
 npm run parcours -- http://localhost:4173/   # parcours Playwright de l'écran de préparation (après npm run preview)
+npm run parcours:etape4 -- http://localhost:4173/   # parcours Playwright de la campagne
 ```
-Pour `npm run parcours`, installer une fois le navigateur : `npx playwright install chromium`.
+Pour les parcours, installer une fois le navigateur : `npx playwright install chromium`.
 
 ## Jouer
-La page s'ouvre sur l'**écran de préparation** :
+La page s'ouvre sur la **campagne** (niveau 1, 0 or et 5 Cercles), à l'écran de préparation :
+- en haut : NIVEAUX (les 10 niveaux, débloqués un à un, et les batailles d'essai), ARMÉE
+  (recruter avec l'or, exporter / importer / recommencer la sauvegarde), AMÉLIORATIONS (l'arbre des
+  62 améliorations : clic pour le détail, « Acheter » ou double-clic) et l'or disponible ;
+- l'or vient des batailles : 40 % de la valeur des ennemis tués tant que le niveau n'est pas gagné
+  (même en cas de défaite), une prime à la première victoire, 20 % sur un niveau rejoué ; notes
+  DÉCISIVE (+50 %), HÉROÏQUE, MAÎTRISÉ (+50 % de plus) et étoiles par niveau ;
+- la progression est enregistrée automatiquement dans le navigateur.
+
+Préparer l'armée :
 - choisir une forme dans la palette du bas (touches 1 à 8), puis **glisser** dans la zone cyan
   avec le pinceau petit (7×7 cases, touche P) ou grand (8×8, touche G) ; la gomme (X) retire une
   unité à la fois ; ANNULER (Ctrl+Z) défait le dernier coup de pinceau, EFFACER vide le champ ;
-- **double-clic** (ou double tape) sur un Cercle : il devient le **Roi** (un seul par armée) ;
+- **double-clic** (ou double tape) sur un Cercle : il devient le **Roi** (un seul par armée ; en
+  campagne, il faut l'amélioration « Le Roi ») ;
 - outil Sélection (V) : encadrer, puis glisser le cadre pour **déplacer**, Copier (Ctrl+C),
   Coller (Ctrl+V puis clic), Supprimer (Suppr) ;
 - Formations : enregistrer / charger des formations (dans le navigateur) ; la formation en cours
   est gardée d'une visite à l'autre ;
-- Niveaux : choisir la bataille d'essai ; MARCHE / TENIR (M) ; **COMBATTRE** (Entrée) ;
+- MARCHE / TENIR (M), puis **COMBATTRE** (Entrée) : l'ordre ne change plus pendant le combat ;
 - en combat : Pause (Espace), x1 / x2 / x4 (touches 1, 2, 3), caméras 2D / 3D / Survol (C),
   Cadrer (F), Infos (I). L'écran de résultat propose « Recommencer » (retour à la préparation,
-  formation conservée).
+  formation conservée) et « Niveau suivant ». Avec l'amélioration « Réserves », le bouton Renforts
+  permet, pendant les 15 premières secondes, de poser la réserve d'un clic sur le champ.
 
 Autres modes (adresse) :
+- `?essai` : ouvre une bataille d'essai (réserve d'essai, toutes les formes, sans or) ;
 - banc d'essai : ajouter `?bench=5000` ou `?bench=30000` à l'adresse (et `&camera=3d` pour la vue 3D) ;
 - duel de test : bouton « Duel » (touche T), ou une adresse comme
   `?duel=triangle:100/carre:100&ordres=marche,tenir&roi=0,0&graine=42` ;

@@ -6,8 +6,8 @@
     <meta name="color-scheme" content="dark" />
     <title>RIP2</title>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-D6C6DuWv.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Dhhj8iS8.css">
+    <script type="module" crossorigin src="./assets/index-Dr0C5UP8.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Deud1AOQ.css">
   </head>
   <body data-mode="preparation">
     <canvas id="scene" aria-label="Champ de bataille"></canvas>
@@ -16,10 +16,10 @@
     <header id="haut">
       <div class="haut-gauche">
         <div class="logo" aria-label="RIP2">RIP2</div>
-        <button id="btn-niveaux" type="button" class="seul-prep" title="Choisir la bataille d'essai">Niveaux</button>
-        <button id="btn-ameliorations" type="button" class="seul-prep" disabled title="Arbre des améliorations : étape 4 (progression)">
-          Améliorations
-        </button>
+        <button id="btn-niveaux" type="button" class="seul-prep" title="Choisir le niveau de campagne ou une bataille d'essai">Niveaux</button>
+        <button id="btn-armee" type="button" class="seul-prep" title="Recruter des unités, sauvegarde">Armée</button>
+        <button id="btn-ameliorations" type="button" class="seul-prep" title="Arbre des améliorations">Améliorations</button>
+        <div id="or" class="or seul-prep" aria-label="Or disponible"><span id="or-montant">0</span> or</div>
       </div>
 
       <div id="compteur" class="panel">
@@ -102,6 +102,7 @@
         <button type="button" data-vitesse="2" title="Vitesse double (2)">x2</button>
         <button type="button" data-vitesse="4" title="Vitesse quadruple (3)">x4</button>
       </div>
+      <button id="btn-renforts" type="button" class="renforts" hidden title="Déployer la réserve : cliquer ensuite sur le champ, dans la zone cyan">Renforts</button>
       <button id="btn-recommencer" type="button" title="Retour à la préparation, formation conservée (R)">Recommencer</button>
       <button id="btn-preparation" type="button" class="seul-duel" title="Revenir à l'écran de préparation">Préparation</button>
     </div>
@@ -112,6 +113,7 @@
         <div id="resultat-sous" class="resultat-sous"></div>
         <dl id="resultat-stats" class="resultat-stats"></dl>
         <div class="actions">
+          <button id="res-suivant" type="button" class="principal" hidden>Niveau suivant</button>
           <button id="res-recommencer" type="button" class="principal">Recommencer</button>
           <button id="res-rejouer" type="button">Rejouer le combat</button>
           <button id="res-voir" type="button">Voir le champ</button>
@@ -121,11 +123,47 @@
 
     <div id="niveaux" class="panel fenetre" hidden>
       <div class="titre-ligne">
-        <div class="titre">Batailles d'essai</div>
+        <div class="titre">Niveaux</div>
         <button type="button" class="fermer" data-fermer="niveaux" aria-label="Fermer">×</button>
       </div>
-      <p class="petit">La campagne et ses niveaux arrivent à l'étape 4. Vos unités : la réserve de départ.</p>
+      <p class="petit">Trois étoiles par niveau : victoire, DÉCISIVE (au moins la moitié de votre armée en vie), HÉROÏQUE (armée valant moins de 80 % de l'ennemie). Les trois : MAÎTRISÉ.</p>
       <div id="niveaux-liste" class="liste"></div>
+    </div>
+
+    <div id="armee" class="panel fenetre" hidden>
+      <div class="titre-ligne">
+        <div class="titre">Armée</div>
+        <span id="armee-or" class="or-texte"></span>
+        <button type="button" class="fermer" data-fermer="armee" aria-label="Fermer">×</button>
+      </div>
+      <p class="petit">Les unités recrutées sont à vous pour toute la campagne : les soldats tombés reviennent après chaque bataille.</p>
+      <div id="armee-liste" class="liste"></div>
+      <div class="titre sous-titre">Sauvegarde</div>
+      <p id="save-resume" class="petit"></p>
+      <div class="actions gauche">
+        <button id="save-exporter" type="button" title="Télécharger la sauvegarde dans un fichier">Exporter</button>
+        <button id="save-importer" type="button" title="Charger une sauvegarde depuis un fichier">Importer</button>
+        <button id="save-nouvelle" type="button" title="Recommencer la campagne depuis le début">Nouvelle campagne</button>
+        <input id="save-fichier" type="file" accept=".json,application/json" hidden />
+      </div>
+    </div>
+
+    <div id="ameliorations" class="panel arbre-ecran" hidden>
+      <div class="titre-ligne">
+        <div class="titre">Améliorations</div>
+        <span class="arbre-infos"><span id="arbre-or" class="or-texte"></span> · <span id="arbre-compte"></span></span>
+        <button type="button" class="fermer" data-fermer="ameliorations" aria-label="Fermer">×</button>
+      </div>
+      <div id="arbre-racine" class="arbre-racine"></div>
+      <div id="arbre-branches" class="arbre-branches"></div>
+      <div class="arbre-detail">
+        <div class="arbre-detail-texte">
+          <div id="arbre-nom" class="arbre-nom"></div>
+          <div id="arbre-effet"></div>
+          <div id="arbre-etat" class="petit"></div>
+        </div>
+        <button id="arbre-acheter" type="button" class="principal">Acheter</button>
+      </div>
     </div>
 
     <div id="formations" class="panel fenetre" hidden>

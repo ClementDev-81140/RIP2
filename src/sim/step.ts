@@ -1,22 +1,26 @@
 import { CHARGE, COMBAT, ORDER_MARCHE, ROI } from '../data/combat.ts';
 import { TEAM_COUNT } from '../data/colors.ts';
-import { MOVEMENT } from '../data/units.ts';
+import { EFFETS } from '../data/skills.ts';
+import { SIEGE_A_DISTANCE, TERRAIN } from '../data/terrain.ts';
+import { KIND_COUNT, MOVEMENT, UNITS, kindIndex } from '../data/units.ts';
 import {
   type CombatScratch,
+  EXPLOSIVE_KIND,
   K_CHARGE,
-  K_INTERVAL,
-  K_RANGE,
   K_RANGED,
   attack,
+  attackWall,
   findTarget,
   K_SPREAD_FIRE,
   updateProjectiles,
+  zoneDamage,
 } from './combat.ts';
 import type { EventBuffer } from './events.ts';
 import type { SpatialGrid } from './grid.ts';
 import type { Projectiles } from './projectiles.ts';
 import type { Rng } from './rng.ts';
 import type { TeamGrid } from './teamgrid.ts';
+import type { Walls } from './walls.ts';
 import {
   PHASE_EGALITE,
   PHASE_EN_COURS,
@@ -34,9 +38,18 @@ export interface StepContext {
   readonly events: EventBuffer;
   readonly scratch: CombatScratch;
   readonly rng: Rng;
+  readonly walls: Walls;
 }
 
+/** Formes qui bombardent les murs de loin (sinon : seulement le bloc voisin). */
+const K_SIEGE = Uint8Array.from(UNITS, (u) => (SIEGE_A_DISTANCE.includes(u.id) ? 1 : 0));
+const CIRCLE = kindIndex('cercle');
+const SRC_BASTION = 0;
+const SRC_EFFROI = 1;
+
 const kingX = new Float64Array(TEAM_COUNT);
+const aura2T = new Float64Array(TEAM_COUNT);
+const hasDread = new Uint8Array(TEAM_COUNT);
 const axisY = new Float64Array(TEAM_COUNT);
 const axisN = new Float64Array(TEAM_COUNT);
 const kingY = new Float64Array(TEAM_COUNT);
@@ -56,6 +69,9 @@ const kingY = new Float64Array(TEAM_COUNT);
  */
 export function stepWorld(ctx: StepContext, dt: number): void {
   const w = ctx.world;
+  // Cercles tombés au tick précédent (mitose, barils) : les naissances avant la grille.
+  const fallen = w.fallenCount;
+  if (fallen > 0) resolveFallen(ctx, fallen);
   const n = w.count;
   const posX = w.posX;
   const posY = w.posY;
@@ -72,6 +88,62 @@ export function stepWorld(ctx: StepContext, dt: number): void {
   const tg = ctx.teamGrid;
 
   tg.build(posX, posY, team, n);
+  if (fallen > 0) explodeKegs(ctx, fallen);
+  w.fallenCount = 0;
+
+  // Navigation autour des murs : champ recalculé périodiquement ou quand un bloc tombe.
+  const walls = ctx.walls;
+  const hasWalls = walls.any;
+  if (hasWalls) {
+    if (walls.dirty || walls.age >= TERRAIN.ticksNavigation) {
+      for (let t = 0; t < TEAM_COUNT; t++) walls.buildFlow(t, posX, posY, team, n);
+      walls.dirty = false;
+      walls.age = 0;
+    } else {
+      walls.age++;
+    }
+  }
+  const navCells = walls.cells;
+
+  // Sources d'auras (bastion, effroi) : quelques unités lourdes, listées une fois par tick.
+  const scratch = ctx.scratch;
+  let src = 0;
+  hasDread.fill(0);
+  let anyAura = false;
+  for (let t = 0; t < TEAM_COUNT; t++) {
+    for (let k = 0; k < KIND_COUNT; k++) {
+      if (w.tFx.bastion[t * KIND_COUNT + k]! > 0 || w.tFx.effroi[t * KIND_COUNT + k]! > 0) anyAura = true;
+    }
+  }
+  if (anyAura) {
+    for (let i = 0; i < n && src < scratch.srcX.length; i++) {
+      const o = team[i]! * KIND_COUNT + kind[i]!;
+      const b = w.tFx.bastion[o]!;
+      const d = w.tFx.effroi[o]!;
+      if (b > 0 && src < scratch.srcX.length) {
+        scratch.srcX[src] = posX[i]!;
+        scratch.srcY[src] = posY[i]!;
+        scratch.srcV[src] = b;
+        scratch.srcTeam[src] = team[i]!;
+        scratch.srcType[src] = SRC_BASTION;
+        scratch.srcUnit[src++] = i;
+      }
+      if (d > 0 && src < scratch.srcX.length) {
+        scratch.srcX[src] = posX[i]!;
+        scratch.srcY[src] = posY[i]!;
+        scratch.srcV[src] = d;
+        scratch.srcTeam[src] = team[i]!;
+        scratch.srcType[src] = SRC_EFFROI;
+        scratch.srcUnit[src++] = i;
+        hasDread[team[i]!] = 1;
+      }
+    }
+  }
+  const srcCount = src;
+  const bastion2 = EFFETS.bastion.rayon * EFFETS.bastion.rayon;
+  const dread2 = EFFETS.effroi.rayon * EFFETS.effroi.rayon;
+  const wallGap = EFFETS.murBoucliers.ecart;
+  const wallMax = EFFETS.murBoucliers.max;
 
   // Position des Rois (aura de vitesse).
   for (let t = 0; t < TEAM_COUNT; t++) {
@@ -90,7 +162,10 @@ export function stepWorld(ctx: StepContext, dt: number): void {
   for (let t = 0; t < TEAM_COUNT; t++) axisY[t] = axisN[t]! > 0 ? axisY[t]! / axisN[t]! : 0;
   const tighten = COMBAT.gainResserrement;
   const tightenMax = COMBAT.maxResserrement;
-  const aura2 = ROI.rayonAura * ROI.rayonAura;
+  for (let t = 0; t < TEAM_COUNT; t++) {
+    const r = ROI.rayonAura * w.auraMult[t]!;
+    aura2T[t] = r * r;
+  }
   const auraMult = 1 + ROI.bonusVitesse;
   const auraCombat = ROI.auraSeulementAuCombat;
 
@@ -109,8 +184,21 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     prevY[i] = y;
     const tm = team[i]!;
     const k = kind[i]!;
+    const o = tm * KIND_COUNT + k;
     const ranged = K_RANGED[k] === 1;
-    const range = K_RANGE[k]!;
+    const range = w.tRange[o]!;
+
+    // --- Effets en cours : brûlure, ralentissement, frénésie. ---
+    if (w.burnT[i]! > 0) {
+      w.hp[i] = w.hp[i]! - w.burnDps[i]! * dt;
+      w.burnT[i] = w.burnT[i]! - dt;
+    }
+    let slowMult = 1;
+    if (w.slowT[i]! > 0) {
+      slowMult = 1 - w.slowF[i]!;
+      w.slowT[i] = w.slowT[i]! - dt;
+    }
+    if (w.frenzyT[i]! > 0) w.frenzyT[i] = w.frenzyT[i]! - dt;
 
     // --- Cible. ---
     let t = target[i]!;
@@ -119,8 +207,39 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     if (t >= 0 && K_SPREAD_FIRE[k] === 1 && w.hp[t]! - w.incoming[t]! <= 0) t = -1;
     // Sans cible ni point d'approche (cible tuée, début de bataille) : recherche immédiate.
     // Une unité loin de l'ennemi garde son point d'approche jusqu'à son tour (échelonné).
-    if ((t < 0 && w.hasApproach[i] === 0) || (tick + i) % retarget === 0) t = findTarget(w, tg, i, ctx.scratch);
+    const periodic = (tick + i) % retarget === 0;
+    if ((t < 0 && w.hasApproach[i] === 0) || periodic) {
+      t = findTarget(w, tg, i, scratch);
+      // Un mur coupe-t-il le chemin direct vers la cible ?
+      if (hasWalls) w.blocked[i] = t >= 0 && !walls.lineClear(tm, x, y, posX[t]!, posY[t]!) ? 1 : 0;
+    }
     target[i] = t;
+
+    // --- Dégâts subis réduits (mur de boucliers, bastion), recalculés périodiquement. ---
+    if (periodic && w.needGuard[tm] === 1) {
+      let g = 1;
+      const per = w.tFx.mur[o]!;
+      if (per > 0) {
+        const m = tg.query(tm, x, y, 2 * radius[i]! + wallGap, posX, posY, w.hp, scratch.hits);
+        let near = 0;
+        for (let a = 0; a < m; a++) {
+          const j = scratch.hits[a]!;
+          if (j !== i && kind[j] === k) near++;
+        }
+        const red = near * per;
+        g *= 1 - (red < wallMax ? red : wallMax);
+      }
+      for (let s2 = 0; s2 < srcCount; s2++) {
+        if (scratch.srcType[s2] !== SRC_BASTION || scratch.srcTeam[s2] !== tm || scratch.srcUnit[s2] === i) continue;
+        const ddx = scratch.srcX[s2]! - x;
+        const ddy = scratch.srcY[s2]! - y;
+        if (ddx * ddx + ddy * ddy <= bastion2) {
+          g *= 1 - scratch.srcV[s2]!;
+          break;
+        }
+      }
+      w.guard[i] = g;
+    }
 
     let ux = 0;
     let uy = 0;
@@ -141,13 +260,13 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     const inRange = edge <= range;
 
     // --- Vitesse (aura du Roi, seulement pour un allié engagé si auraCombat). ---
-    let speed = maxSpeed[i]!;
+    let speed = maxSpeed[i]! * slowMult;
     if (w.king[i] === 0 && (t >= 0 || !auraCombat)) {
       const kx = kingX[tm]!;
       if (kx === kx) {
         const ddx = kx - x;
         const ddy = kingY[tm]! - y;
-        if (ddx * ddx + ddy * ddy <= aura2) speed *= auraMult;
+        if (ddx * ddx + ddy * ddy <= aura2T[tm]!) speed *= auraMult;
       }
     }
 
@@ -155,7 +274,41 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     let desX = 0;
     let desY = 0;
     let braced = 0;
-    if (w.order[tm] === ORDER_MARCHE) {
+    let wallHit = -1;
+    // Murs : sans cible, ou cible derrière un mur et hors de portée, on suit le champ de navigation.
+    const nav = hasWalls && w.order[tm] === ORDER_MARCHE && (t < 0 || (w.blocked[i] === 1 && !inRange));
+    let navNext = -1;
+    if (nav) {
+      const c = walls.cellAt(x, y);
+      navNext = walls.next[tm * navCells + c]!;
+      if (navNext >= 0) {
+        // Bloc solide sur le chemin et à portée : on le frappe.
+        const steps = K_SIEGE[k] === 1 ? Math.ceil(range / walls.size) + 1 : 1;
+        const reach = K_SIEGE[k] === 1 ? range : ranged ? walls.size : range + TERRAIN.allongeMur;
+        let probe = navNext;
+        for (let s2 = 0; s2 < steps && probe >= 0; s2++) {
+          if (walls.solidFor(tm, probe)) {
+            if (walls.attackableBy(tm, probe) && walls.edgeDistance(probe, x, y) - radius[i]! <= reach) wallHit = probe;
+            break;
+          }
+          probe = walls.next[tm * navCells + probe]!;
+        }
+      }
+    }
+    if (wallHit >= 0) {
+      braced = 1;
+    } else if (nav && navNext >= 0) {
+      // Vise le centre de la case suivante (ou celle d'après si elle est libre : trajet plus lisse).
+      const after = walls.next[tm * navCells + navNext]!;
+      const aim = after >= 0 && !walls.solidFor(tm, after) && !walls.solidFor(tm, navNext) ? after : navNext;
+      const ax = walls.centerX(aim) - x;
+      const ay = walls.centerY(aim) - y;
+      const al = Math.sqrt(ax * ax + ay * ay);
+      if (al > 1e-6) {
+        desX = (ax / al) * speed;
+        desY = (ay / al) * speed;
+      }
+    } else if (w.order[tm] === ORDER_MARCHE) {
       if (t >= 0) {
         if (ranged) {
           if (edge > range * stopFrac) {
@@ -230,11 +383,27 @@ export function stepWorld(ctx: StepContext, dt: number): void {
       }
     }
 
-    // --- Attaque. ---
+    // --- Attaque (un ennemi à portée d'abord, sinon le mur qui barre le chemin). ---
     let cd = cooldown[i]! - dt;
-    if (t >= 0 && inRange && cd <= 0) {
-      attack(w, tg, ctx.projectiles, ctx.rng, ctx.scratch, i, t, ux, uy, dist);
-      cd += K_INTERVAL[k]!;
+    const strike = t >= 0 && inRange;
+    if ((strike || wallHit >= 0) && cd <= 0) {
+      if (strike) attack(w, tg, ctx.projectiles, ctx.rng, scratch, i, t, ux, uy, dist);
+      else attackWall(w, walls, ctx.projectiles, ctx.events, i, wallHit);
+      let interval = w.tInterval[o]!;
+      if (w.frenzyT[i]! > 0) interval /= w.tFx.bapteme[o]!;
+      if (hasDread[1 - tm] === 1) {
+        // Effroi : près d'une source ennemie, on attaque moins vite.
+        for (let s2 = 0; s2 < srcCount; s2++) {
+          if (scratch.srcType[s2] !== SRC_EFFROI || scratch.srcTeam[s2] === tm) continue;
+          const ddx = scratch.srcX[s2]! - x;
+          const ddy = scratch.srcY[s2]! - y;
+          if (ddx * ddx + ddy * ddy <= dread2) {
+            interval /= 1 - scratch.srcV[s2]!;
+            break;
+          }
+        }
+      }
+      cd += interval;
       if (cd < 0) cd = 0;
     } else if (cd < 0) {
       cd = 0;
@@ -248,7 +417,7 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     posY[i] = y + vy * dt;
   }
 
-  updateProjectiles(w, tg, ctx.projectiles, ctx.events, ctx.scratch, dt);
+  updateProjectiles(w, tg, ctx.projectiles, ctx.events, scratch, dt, walls);
 
   // --- Séparation : plusieurs passes Jacobi sur une grille fine. ---
   const pushX = w.pushX;
@@ -261,6 +430,8 @@ export function stepWorld(ctx: StepContext, dt: number): void {
       posY[i] = posY[i]! + pushY[i]!;
     }
   }
+  // Les murs ne se traversent pas.
+  if (hasWalls) walls.resolve(posX, posY, radius, team, n);
 
   // --- Bornes, vitesse effective, reculs. ---
   const invDt = 1 / dt;
@@ -391,5 +562,44 @@ function separationPass(w: World, grid: SpatialGrid): void {
         pushY[i] = pushY[i]! + py;
       }
     }
+  }
+}
+
+/**
+ * Cercles tombés (tick précédent) : tirage des barils (mémorisé, explosion après la grille)
+ * puis de la mitose (deux Cercles naissent à la place du mort). Tirages dans l'ordre des morts.
+ */
+function resolveFallen(ctx: StepContext, fallen: number): void {
+  const w = ctx.world;
+  for (let f = 0; f < fallen; f++) {
+    const t = w.fallenTeam[f]!;
+    let flags = w.fallenSpawned[f]!;
+    if (w.kegs[t]! > 0 && ctx.rng.next() < w.kegs[t]!) flags |= 2;
+    w.fallenSpawned[f] = flags;
+    if (w.mitosis[t]! > 0 && (flags & 1) === 0 && ctx.rng.next() < w.mitosis[t]!) {
+      const x = w.fallenX[f]!;
+      const y = w.fallenY[f]!;
+      const off = UNITS[CIRCLE]!.rayon;
+      for (let side = -1; side <= 1; side += 2) {
+        if (w.count >= w.capacity) break;
+        const j = w.add(CIRCLE, t, x, y + side * off, true);
+        w.target[j] = -1;
+        w.cooldown[j] = w.tInterval[t * KIND_COUNT + CIRCLE]!;
+      }
+    }
+  }
+}
+
+/** Explosions des barils tirés dans resolveFallen (dégâts explosifs aux ennemis proches). */
+function explodeKegs(ctx: StepContext, fallen: number): void {
+  const w = ctx.world;
+  const r = EFFETS.barils.rayon;
+  for (let f = 0; f < fallen; f++) {
+    if ((w.fallenSpawned[f]! & 2) === 0) continue;
+    const t = w.fallenTeam[f]!;
+    const x = w.fallenX[f]!;
+    const y = w.fallenY[f]!;
+    zoneDamage(w, ctx.teamGrid, ctx.scratch, EXPLOSIVE_KIND, EFFETS.barils.degats, 1 - t, x, y, r);
+    ctx.events.explosion(x, y, t, r);
   }
 }

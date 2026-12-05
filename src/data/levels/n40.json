@@ -6,6 +6,7 @@
   "ordre": "tenir",
   "roi": true,
   "prime": 3100,
+  "plafondHeroique": 25103,
   "dureeMax": 600,
   "blocs": [
     {"forme": "carre", "x": 34, "y": 0, "profondeur": 16, "largeur": 140},

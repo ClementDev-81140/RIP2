@@ -176,9 +176,17 @@ try {
     const title = (await page.locator('#cpt-titre').textContent()) ?? '';
     ok(s.mode === 'combat' && s.wavesLeft === total && /vague dans \d+ s/.test(title), 'n21 : compte à rebours de la prochaine vague', title.trim());
     const t1 = level.vagues![0]!.temps;
-    await page.waitForFunction((t) => (globalThis as unknown as W).__RIP2__!.battleTime > t + 1, t1, { timeout: 120_000 });
+    // Attente sur la vague elle-même (l'instantané du combat peut arriver en retard sur une machine lente).
+    await page.waitForFunction(
+      ([t, n]) => {
+        const r = (globalThis as unknown as W).__RIP2__!;
+        return r.wavesLeft === n! - 1 || r.battleTime > t! + 5;
+      },
+      [t1, total],
+      { timeout: 120_000 },
+    );
     s = await st(page);
-    ok(s.wavesLeft === total - 1, 'n21 : la première vague est entrée', `${s.wavesLeft} à venir à ${fr(s.battleTime, 1)} s`);
+    ok(s.wavesLeft === total - 1 && s.battleTime >= t1, 'n21 : la première vague est entrée', `${s.wavesLeft} à venir à ${fr(s.battleTime, 1)} s`);
     await shot(page, 'vague-n21');
   }
 

@@ -18,6 +18,7 @@
     "parcours:retours": "node scripts/parcours-retours.ts",
     "parcours:etape5": "node scripts/parcours-etape5.ts",
     "parcours:equilibrage": "node scripts/parcours-equilibrage.ts",
+    "parcours:preparation": "node scripts/parcours-preparation.ts",
     "adroit": "node scripts/adroit.ts",
     "niveaux": "node scripts/generer-niveaux.ts",
     "niveaux:blocages": "node scripts/niveaux-blocages.ts",

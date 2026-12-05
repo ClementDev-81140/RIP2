@@ -156,6 +156,11 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
   capacité du monde (`setupCapacity`) inclut les vagues ; la bataille ne se termine pas tant qu'une
   vague reste à venir (`World.wavesPending`). L'en-tête de l'instantané porte les vagues restantes,
   le temps avant la suivante et les unités déjà entrées.
+- **Flèche d'un groupe** (RETOURS_PREPARATION) : `GroupDef.fleche` = [poignée x, y, pointe x, y]
+  en coordonnées du monde, courbe quadratique qui passe par la poignée à mi-parcours ;
+  `arrowPoints` (`src/prep/formation.ts`) l'échantillonne en 1 à 6 points de trajet (selon la
+  courbure) au moment de COMBATTRE, et la simulation suit ces points comme avant. Un groupe sans
+  `fleche` garde son ancien `trajet`, lu tel quel (formations et sauvegardes anciennes).
 - **Ordres ennemis par bloc** : `ordre` (TENIR), `attente` (s) et `trajet` d'un bloc deviennent des
   groupes d'ordres, comme ceux du joueur (`enemyArmy`, `src/prep/battle.ts`).
 - **Améliorations ennemies** : `CampaignLevel.ameliorations` (liste d'identifiants de compétences,

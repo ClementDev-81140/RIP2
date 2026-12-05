@@ -114,8 +114,20 @@ declare global {
     __RIP2_TEST__?: {
       worldToCss(x: number, y: number): [number, number] | null;
       importSave(text: string): boolean;
-      /** Ordres par groupe de la formation peinte (numéro, ordre, attente, trajet, nombre d'unités), ordre de l'armée. */
-      orders(): { army: string; groups: { g: number; ordre: string; attente: number; trajet: number[]; n: number }[] };
+      /**
+       * Ordres par groupe de la formation peinte (numéro, ordre, attente, ancien trajet, flèche
+       * [poignée, pointe], chemin suivi en combat, nombre d'unités), ordre de l'armée.
+       */
+      orders(): {
+        army: string;
+        groups: { g: number; ordre: string; attente: number; trajet: number[]; fleche: number[] | null; chemin: number[]; n: number }[];
+      };
+      /** Aperçu affiché sous le pointeur : unités qui seront posées (kind, c, r…), refusées, gommées. */
+      preview(): { ok: number[]; bad: number[]; gomme: number[] };
+      /** Cellules (kind, c, r…) de toutes les unités peintes. */
+      cells(): number[];
+      /** Centre (monde) d'un groupe et sa flèche [départ, poignée, pointe], pour viser au doigt. */
+      groupCenter(g: number): [number, number] | null;
     };
   }
 }
@@ -228,7 +240,7 @@ function start(): void {
     king: false,
     kingAt: null,
     enemy: 0,
-    tool: 'petit',
+    tool: 'pinceau',
     battle: '',
     result: '',
     gold: 0,
@@ -950,9 +962,38 @@ function start(): void {
       army: prep.order,
       groups: prep.player.activeGroups().map((g) => {
         const d = prep.player.groups[g]!;
-        return { g, ordre: d.ordre, attente: d.attente, trajet: [...d.trajet], n: prep.player.groupSize(g) };
+        return {
+          g,
+          ordre: d.ordre,
+          attente: d.attente,
+          trajet: [...d.trajet],
+          fleche: d.fleche ? [...d.fleche] : null,
+          chemin: prep.player.pathOf(g),
+          n: prep.player.groupSize(g),
+        };
       }),
     }),
+    preview: () => {
+      const p = prep.previewPlan();
+      return { ok: p ? [...p.ok] : [], bad: p ? [...p.bad] : [], gomme: prep.erasePreview() };
+    },
+    cells: () => {
+      const f = prep.player;
+      const out: number[] = [];
+      for (let id = 0; id < f.count; id++) out.push(f.kinds[id]!, f.col[id]!, f.row[id]!);
+      return out;
+    },
+    groupCenter: (g) => {
+      const ids = prep.player.groupIds(g);
+      if (ids.length === 0) return null;
+      let x = 0;
+      let y = 0;
+      for (const id of ids) {
+        x += prep.player.centerX(id);
+        y += prep.player.centerY(id);
+      }
+      return [x / ids.length, y / ids.length];
+    },
     importSave: (text) => {
       const ok = campaign?.importText(text) ?? false;
       syncCampaignState();

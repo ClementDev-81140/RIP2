@@ -41,20 +41,33 @@ La page s'ouvre sur la **campagne** (niveau 1, 0 or et 5 Cercles), à l'écran d
   62 améliorations : clic pour le détail, « Acheter » ou double-clic) et l'or disponible ;
 - l'or vient des batailles : 35 % de la valeur des ennemis tués tant que le niveau n'est pas gagné
   (même en cas de défaite), une prime à la première victoire, 10 % sur un niveau rejoué ; notes
-  DÉCISIVE (+25 %), HÉROÏQUE, MAÎTRISÉ (+25 % de plus) et étoiles par niveau ;
+  DÉCISIVE (+25 %), HÉROÏQUE, MAÎTRISÉ (+25 % de plus) et étoiles par niveau ; HÉROÏQUE = gagner
+  avec une armée placée de N or au plus (plafond affiché avant la bataille et dans NIVEAUX : on
+  peut laisser des unités de côté) ;
 - l'armée possédée doit tenir dans la zone de déploiement : « Places : occupées / disponibles » en
   bas (Cercle, Carré, Triangle, Losange : 1 case ; Pentagone, Cerf-volant, Chevron : 4 ;
   Hexagone : 9) ; TOUT PLACER pose toute la réserve ;
 - la progression est enregistrée automatiquement dans le navigateur.
 
 Préparer l'armée :
-- choisir une forme dans la palette du bas (touches 1 à 8), puis **glisser** dans la zone cyan
-  avec le pinceau petit (7×7 cases, touche P) ou grand (8×8, touche G) ; la gomme (X) retire une
-  unité à la fois ; ANNULER (Ctrl+Z) défait le dernier coup de pinceau, EFFACER vide le champ ;
+- choisir une forme dans la palette du bas (touches 1 à 8 ; chaque tuile montre « Armée
+  possédés / capacité » avec une jauge, « À placer : N » et le prix), puis **glisser** dans la zone
+  cyan avec le **Pinceau** (P) ; la **Gomme** (X) retire des unités. Chacun a sa taille, en unités
+  par coup, de 1 à 1 000 (curseur, saisie, boutons 1 / 10 / 50 / 100 / 500 / 1 000, touches [ et ]
+  ou Ctrl+molette), gardée d'une visite à l'autre ; un coup pose exactement ce nombre (en bloc à peu
+  près carré) si la place et la réserve le permettent ;
+- **aperçu avant de poser** : sous le curseur (ou au doigt, tant qu'il appuie) les unités exactes
+  qui seront posées, avec leur nombre ; les cases impossibles sont grises ; la gomme surligne les
+  unités qu'elle retirera ; même chose pour coller, déplacer et charger une formation (Entrée ou
+  toucher pour confirmer) ; ANNULER (Ctrl+Z) défait un coup entier, EFFACER vide le champ ;
 - **double-clic** (ou double tape) sur un Cercle : il devient le **Roi** (un seul par armée ; en
   campagne, il faut l'amélioration « Le Roi ») ;
-- outil Sélection (V) : encadrer, puis glisser le cadre pour **déplacer**, Copier (Ctrl+C),
-  Coller (Ctrl+V puis clic), Supprimer (Suppr) ;
+- outil **Ordres** (O) : encadrer des unités, ou toucher un groupe déjà commandé (ou sa flèche)
+  pour le resélectionner en entier ; le panneau montre et modifie ses ordres (MARCHE / TENIR,
+  ATTENDRE 0 à 60 s, FLÈCHE, « Supprimer l'ordre ») ; **FLÈCHE** : glisser du groupe vers sa
+  destination, puis courber avec la poignée du milieu (poignée et pointe restent déplaçables jusqu'à
+  COMBATTRE) ; aussi glisser le cadre pour **déplacer**, Copier (Ctrl+C), Coller (Ctrl+V puis clic),
+  Supprimer (Suppr) ;
 - Formations : enregistrer / charger des formations (dans le navigateur) ; la formation en cours
   est gardée d'une visite à l'autre ;
 - MARCHE / TENIR (M), puis **COMBATTRE** (Entrée) : l'ordre ne change plus pendant le combat ;

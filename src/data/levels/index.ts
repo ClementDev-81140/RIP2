@@ -160,6 +160,7 @@ export function parseLevel(raw: unknown): CampaignLevel {
     ordre: order(o.ordre, where),
     roi: o.roi === true,
     prime: num(o, 'prime', where, 0),
+    plafondHeroique: num(o, 'plafondHeroique', where, 1),
     dureeMax: num(o, 'dureeMax', where, 10, 3600),
     blocs: blocs.map((b, i) => block(b, `${where}, bloc ${i + 1}`)),
   };

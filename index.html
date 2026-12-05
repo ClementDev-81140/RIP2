@@ -69,7 +69,7 @@
           <button id="btn-survol" type="button" title="Survol cinématique, libre dès qu'on touche la vue (C)">Survol</button>
         </div>
         <div class="bas-cote droite">
-          <div id="jauge" class="jauge seul-prep" title="Valeur de votre armée peinte. La note HÉROÏQUE demande une armée valant moins de 80 % de l'armée ennemie.">
+          <div id="jauge" class="jauge seul-prep" title="Valeur de votre armée placée face au plafond HÉROÏQUE du niveau.">
             <span id="cpt-roi" class="cpt-roi"></span>
             <span class="jauge-piste" aria-hidden="true"><span id="jauge-remplie" class="jauge-remplie"></span><span id="jauge-seuil" class="jauge-seuil"></span></span>
             <span id="jauge-texte" class="jauge-texte"></span>
@@ -77,18 +77,33 @@
         </div>
       </div>
 
-      <!-- Ordres du groupe sélectionné (outil Sélection) -->
-      <div id="ordres" class="panel seul-prep" role="group" aria-label="Ordres de la sélection" hidden>
+      <!-- Taille du pinceau ou de la gomme (unités par coup) -->
+      <div id="taille" class="panel seul-prep" role="group" aria-label="Taille de l'outil" hidden>
+        <span id="taille-titre" class="ordres-titre">Pinceau</span>
+        <input id="taille-curseur" type="range" min="0" max="1000" step="1" value="566" aria-label="Taille : unités par coup (réglage logarithmique de 1 à 1 000)" title="Unités par coup, de 1 à 1 000 ([ et ], Ctrl+molette)" />
+        <label class="taille-saisie">
+          <input id="taille-valeur" type="number" min="1" max="1000" step="1" value="50" inputmode="numeric" aria-label="Taille : unités par coup" />
+          <span id="taille-unite" class="ordres-aide">unités par coup</span>
+        </label>
+        <div id="taille-rapides" class="groupe taille-rapides" role="group" aria-label="Tailles rapides"></div>
+      </div>
+
+      <!-- Ordres du groupe choisi (outil Ordres) -->
+      <div id="ordres" class="panel seul-prep" role="group" aria-label="Ordres du groupe" hidden>
         <span id="ordres-titre" class="ordres-titre"></span>
-        <span class="ordres-aide">MARCHE / TENIR s'appliquent à la sélection</span>
+        <span id="ordres-aide" class="ordres-aide">MARCHE / TENIR, attente et flèche pour ces unités</span>
+        <div class="groupe ordre" role="group" aria-label="Ordre du groupe">
+          <button id="ordres-marche" type="button" title="Le groupe avance (et suit sa flèche)">MARCHE</button>
+          <button id="ordres-tenir" type="button" title="Le groupe garde sa place tout le combat">TENIR</button>
+        </div>
         <label class="ordres-attente" title="Le groupe garde sa place (et frappe ce qui est à portée), puis marche">
           <span class="ordres-cle">ATTENDRE</span>
           <input id="ordres-attente" type="range" min="0" max="60" step="1" value="0" aria-label="Attente avant de marcher, en secondes" />
           <span id="ordres-attente-val" class="ordres-val">0 s</span>
         </label>
-        <button id="ordres-tracer" type="button" title="Tracer le trajet sur le champ : glisser, ou toucher jusqu'à 3 points de passage">TRAJET</button>
-        <button id="ordres-sans-trajet" type="button" title="Retirer le trajet du groupe">Sans trajet</button>
-        <button id="ordres-retirer" type="button" title="La sélection reprend l'ordre de l'armée">Ordre de l'armée</button>
+        <button id="ordres-fleche" type="button" title="Glisser du groupe vers sa destination, puis courber avec la poignée du milieu">FLÈCHE</button>
+        <button id="ordres-sans-fleche" type="button" title="Retirer la flèche du groupe">Sans flèche</button>
+        <button id="ordres-supprimer" type="button" title="Supprimer l'ordre : ces unités reprennent l'ordre de l'armée">Supprimer l'ordre</button>
       </div>
 
       <div id="dock" class="panel seul-prep">
@@ -96,10 +111,9 @@
         <nav id="outils" class="dock-groupe dock-outils" aria-label="Outils de préparation">
           <div class="dock-rang">
             <button type="button" class="carre" data-outil="vue" title="Déplacer la vue (H)"><span class="glyphe vue" aria-hidden="true"></span>Vue</button>
-            <button type="button" class="carre" data-outil="petit" title="Pinceau petit, 7×7 cases (P)"><span class="pastille petit" aria-hidden="true"></span>Petit</button>
-            <button type="button" class="carre" data-outil="grand" title="Pinceau grand, 8×8 cases (G)"><span class="pastille grand" aria-hidden="true"></span>Grand</button>
-            <button type="button" class="carre" data-outil="gomme" title="Gomme : une unité à la fois (X)"><span class="glyphe gomme" aria-hidden="true"></span>Gomme</button>
-            <button type="button" class="carre" data-outil="selection" title="Sélection : encadrer, déplacer, copier (V)"><span class="glyphe cadre" aria-hidden="true"></span>Sélection</button>
+            <button type="button" class="carre" data-outil="pinceau" title="Pinceau : taille réglable de 1 à 1 000 unités par coup (P)"><span class="pastille pinceau" aria-hidden="true"></span>Pinceau</button>
+            <button type="button" class="carre" data-outil="gomme" title="Gomme : taille réglable de 1 à 1 000 unités par coup (X)"><span class="glyphe gomme" aria-hidden="true"></span>Gomme</button>
+            <button type="button" class="carre" data-outil="ordres" title="Ordres : encadrer ou toucher un groupe ; ordres, flèche, copier, coller, déplacer (O)"><span class="glyphe cadre" aria-hidden="true"></span>Ordres</button>
           </div>
           <div class="dock-rang">
             <button id="btn-copier" type="button" title="Copier la sélection (Ctrl+C)">Copier</button>
@@ -108,7 +122,10 @@
           </div>
         </nav>
         <span class="dock-sep" aria-hidden="true"></span>
-        <div id="palette" class="dock-groupe" role="radiogroup" aria-label="Formes"></div>
+        <div class="dock-groupe dock-formes">
+          <div id="palette" role="radiogroup" aria-label="Formes"></div>
+          <p id="palette-legende" class="palette-legende">ARMÉE : possédées / capacité · or/u : prix d'une unité · +1, +10, Max : acheter</p>
+        </div>
         <span class="dock-sep" aria-hidden="true"></span>
         <div class="dock-groupe dock-actions">
           <div class="dock-rang">
@@ -171,7 +188,7 @@
         <div class="titre">Niveaux</div>
         <button type="button" class="fermer" data-fermer="niveaux" aria-label="Fermer">×</button>
       </div>
-      <p class="petit">Trois étoiles par niveau : victoire, DÉCISIVE (au moins la moitié de votre armée en vie), HÉROÏQUE (armée valant moins de 80 % de l'ennemie). Les trois : MAÎTRISÉ.</p>
+      <p class="petit">Trois étoiles par niveau : victoire, DÉCISIVE (au moins la moitié de votre armée en vie), HÉROÏQUE (gagner avec une armée placée sous le plafond en or du niveau, affiché pour chaque niveau : laissez des unités en réserve). Les trois : MAÎTRISÉ.</p>
       <div id="niveaux-liste" class="liste"></div>
     </div>
 

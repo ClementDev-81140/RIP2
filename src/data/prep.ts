@@ -14,9 +14,20 @@ export interface Zone {
 export const PREP = {
   /** Côté d'une case de peinture (unités de monde). Une case = un Cercle. [Choix] */
   case: 1,
-  /** Côté des pinceaux, en cases. [Fans : petit 7x7, grand 8x8] */
+  /** Carrés de peinture des tests et scripts (`Formation.paint`), en cases. [Fans : 7x7 et 8x8] */
   pinceauPetit: 7,
   pinceauGrand: 8,
+  /**
+   * Pinceau et gomme de l'écran de préparation : taille en unités par coup (les grosses formes
+   * comptent pour 1), réglage logarithmique de 1 à 1 000, raccourcis et tailles de départ. [Choix]
+   */
+  tailleMin: 1,
+  tailleMax: 1000,
+  taillesRapides: [1, 10, 50, 100, 500, 1000],
+  taillePinceau: 50,
+  tailleGomme: 10,
+  /** Mémoire des tailles du pinceau et de la gomme. */
+  cleOutils: 'rip2.outils.v1',
   /** Pas entre deux coups de pinceau quand on glisse, en fraction du côté du pinceau. */
   pasGlisse: 0.5,
   /** Nombre maximal de coups annulables. */

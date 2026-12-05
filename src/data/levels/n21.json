@@ -6,6 +6,7 @@
   "ordre": "marche",
   "roi": false,
   "prime": 1050,
+  "plafondHeroique": 10788,
   "dureeMax": 360,
   "blocs": [
     {"forme": "carre", "x": 17, "y": 0, "profondeur": 10, "largeur": 83},

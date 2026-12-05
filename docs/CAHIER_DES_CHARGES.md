@@ -42,14 +42,19 @@ Chevron [Choix] 1.
 - **MARCHE** : l'armée avance, continue après le contact, le front se resserre.
   **TENIR** : les unités gardent leur position peinte, largeur et profondeur conservées [Fans].
 - En Campagne, l'ordre est verrouillé après COMBATTRE [Fans].
-- **Ordres par groupe** [Choix, retours de l'étape 4 ; demandes de joueurs] : avec l'outil Sélection,
-  un groupe d'unités reçoit son propre ordre, qui remplace celui de l'armée pour lui :
+- **Ordres par groupe** [Choix, retours de l'étape 4 ; demandes de joueurs] : avec l'outil **Ordres**
+  (ex-« Sélection », RETOURS_PREPARATION), un groupe d'unités reçoit son propre ordre, qui remplace
+  celui de l'armée pour lui ; toucher un groupe commandé ou sa flèche le resélectionne en entier, ses
+  réglages s'affichent et se modifient, « Supprimer l'ordre » le rend à l'ordre de l'armée :
   - **MARCHE** ou **TENIR** (tout le combat) ; sans sélection, MARCHE/TENIR s'appliquent à toute l'armée ;
   - **ATTENDRE puis MARCHER** : le groupe tient sa place 1 à 60 s (frappe ce qui entre à portée,
     sans poursuivre), puis marche ;
-  - **TRAJET** : une flèche tracée de 1 à 3 points de passage ; le groupe la suit en contournant les
-    murs, se bat s'il croise l'ennemi en route, puis reprend le trajet ; au bout, il marche ;
-  - ATTENDRE et TRAJET se combinent ; 16 groupes au plus par armée ;
+  - **FLÈCHE** (remplace le trajet à 3 points) : glisser du groupe vers sa destination, puis courber
+    la flèche avec la poignée du milieu ; poignée et pointe restent déplaçables jusqu'à COMBATTRE.
+    Le groupe suit la courbe échantillonnée (1 à 6 points selon la courbure) en contournant les
+    murs, se bat s'il croise l'ennemi en route, puis reprend ; au bout, il marche. Les anciens
+    trajets enregistrés (formations, sauvegardes) se chargent et se suivent tels quels ;
+  - ATTENDRE et FLÈCHE se combinent ; 16 groupes au plus par armée ;
   - le numéro du groupe, sa flèche et son attente sont dessinés sur le terrain ; en combat, un compte
     à rebours s'affiche jusqu'au départ ;
   - les ordres suivent copier, coller, déplacer, ANNULER, les formations enregistrées et la sauvegarde ;
@@ -61,17 +66,34 @@ Chevron [Choix] 1.
 - Fin : une armée détruite. Limite de temps sur certains niveaux [Fans].
 
 ## 5. Préparation [Fans]
-Palette des formes en bas ; pinceau petit (7x7 cases) et grand (8x8) ; glisser pour peindre dans sa
-zone, dans la limite des unités possédées ; ANNULER (dernier coup de pinceau) ; EFFACER ;
-boutons AMÉLIORATIONS, NIVEAUX, MARCHE/TENIR, COMBATTRE.
+Palette des formes en bas ; glisser pour peindre dans sa zone, dans la limite des unités possédées ;
+ANNULER (un coup entier) ; EFFACER ; boutons AMÉLIORATIONS, NIVEAUX, MARCHE/TENIR, COMBATTRE.
 Outils de formation : copier, coller, déplacer, enregistrer [Officiel/Fans].
+
+[Choix, RETOURS_PREPARATION] **Pinceau et gomme** (remplacent les pinceaux 7x7 / 8x8) :
+- deux outils, **Pinceau** (P) et **Gomme** (X), chacun avec sa taille en **unités par coup**, de 1
+  à 1 000 : curseur logarithmique, saisie directe, raccourcis 1 / 10 / 50 / 100 / 500 / 1 000,
+  touches [ et ] (ou - et +) et Ctrl+molette ; tailles retenues dans le navigateur (pinceau 50 et
+  gomme 10 au départ) ;
+- un coup pose exactement N unités (bloc à peu près carré autour du curseur) quand la place et la
+  réserve le permettent, sinon ce qui tient ; une grosse forme compte pour 1 ; la gomme retire les
+  N unités les plus proches ; un coup s'annule d'un seul ANNULER.
+
+[Choix, RETOURS_PREPARATION] **Aperçu avant de poser** : pinceau, collage, formation chargée et
+déplacement montrent les unités exactes qui seront posées (forme et nombre affiché) ; les cases
+impossibles (hors zone, occupées, au-delà de la réserve) sont grises ; la gomme surligne les unités
+qu'elle retirera. Ce qui est posé est identique à l'aperçu. Au doigt : appuyer montre l'aperçu,
+glisser le déplace, relâcher pose. Une formation chargée attend une confirmation (Entrée ou toucher).
 
 [Choix, retours de l'étape 4] **Barre du bas = recrutement** (plus de panneau Armée ni de colonne
 RECRUTEMENT) :
 - l'or est affiché en grand dans la barre du bas, à côté de COMBATTRE, et se met à jour partout
   dès un achat ;
-- chaque tuile de forme montre placées / possédées, la capacité et le prix unitaire, avec
-  **+1**, **+10** et **Max** ; un bouton impossible reste visible, grisé, et dit pourquoi (or,
+- chaque tuile de forme montre en grand « **Armée** possédés / capacité » (ex. 50 / 100) avec une
+  jauge, puis à part « À placer : N » ou « Tout est placé », et le prix « N or/u » ; boutons
+  **+1**, **+10** et **Max** dont le nom complet (bulle et lecteur d'écran) dit l'achat et son prix
+  (« +1 : acheter 1 Triangle pour 3 or ») ; légende des tuiles en bulle ; lisible aux 4 tailles du
+  test de chevauchement ; un bouton impossible reste visible, grisé, et dit pourquoi (or,
   capacité, « Plus de place sur le champ ») ; « Max » respecte l'or, la capacité et la place ;
   acheter ne déclenche pas de peinture ;
 - « **Places : occupées / disponibles** » (cases de toute l'armée possédée / place du §6) dans la
@@ -82,7 +104,8 @@ RECRUTEMENT) :
 - un achat est définitif : ANNULER ne l'annule pas ;
 - pas d'achat en Essai ni en Duel (tuiles sans boutons) ;
 - bouton **SAUVEGARDE** : exporter, importer, nouvelle campagne ;
-- sélection active : une ligne d'ordres apparaît au-dessus de la barre (voir §4, ordres par groupe).
+- outil Ordres avec une sélection : un panneau d'ordres apparaît au-dessus de la barre (voir §4,
+  ordres par groupe) ; outil Pinceau ou Gomme : le panneau de taille.
 
 **Écrans** : aucun texte coupé ni bloc qui en recouvre un autre de 390x844 à 3840x2160. Sur petit
 écran, les boutons secondaires passent dans un menu et la barre du bas défile horizontalement,
@@ -106,7 +129,13 @@ l'or, l'ordre et COMBATTRE restant visibles. Un test automatique le vérifie à 
   au-dessus de la limite perd l'excédent (le moins d'or par case d'abord), remboursé au prix d'achat.
 - Aucune perte définitive de troupes.
 - [Choix] DÉCISIVE = victoire avec au moins 50 % de la valeur de son armée en vie.
-  HÉROÏQUE = victoire avec une armée valant moins que 80 % de l'armée ennemie.
+  HÉROÏQUE [Choix, RETOURS_PREPARATION ; remplace « moins de 80 % de l'armée ennemie »] = victoire
+  avec une armée **placée** valant au plus le **plafond en or du niveau** (`plafondHeroique`,
+  donnée de niveau), affiché avant la bataille (« HÉROÏQUE : gagner avec une armée de N or au
+  maximum ») sur la jauge et dans l'écran des niveaux. Les unités laissées en réserve ne comptent
+  pas. Niveaux 1 à 10 : plafond tiré d'une armée gagnante réelle, avec les seules améliorations
+  disponibles alors, plus une marge (`docs/PROGRESSION.md`, `tests/heroique.test.ts`) ; niveau 1 :
+  4 or, on gagne en laissant un Cercle de côté. Niveaux 11 à 50 : l'ancienne règle convertie en or.
   MAÎTRISÉ = DÉCISIVE et HÉROÏQUE obtenues sur le même niveau.
 
 ## 7. Arbre de compétences [Fans, démo]

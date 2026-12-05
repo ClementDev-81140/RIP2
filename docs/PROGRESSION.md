@@ -20,11 +20,38 @@ est impossible ou gratuit (394 batailles, 1 h 45 sur la machine de test).
 aucune formation ni aucun ordre (au-delà de 3 000 unités ennemies : dans la formation et l'ordre
 gagnants seulement).
 **Armée minimale gagnante** : recherche par dichotomie (3 batailles, formation et ordre gagnants)
-de la plus petite part de l'armée qui gagne encore. **HÉROÏQUE possible** (information) : elle
-vaut moins de 80 % de la valeur ennemie et la victoire obtient la note.
+de la plus petite part de l'armée qui gagne encore. La colonne « HÉROÏQUE possible » de ce tableau
+date de l'ancienne règle (armée sous 80 % de l'ennemie) ; la note HÉROÏQUE suit désormais un
+**plafond en or par niveau** (section suivante).
 
 **Le joueur adroit** (`npm run adroit -- <journal>`) gagne chaque niveau au premier essai avec
 DÉCISIVE : son or cumulé est comparé au prix de tout l'arbre et de l'armée maximale.
+
+## HÉROÏQUE : plafond en or par niveau
+
+La note HÉROÏQUE demande de gagner avec une **armée placée valant au plus le plafond du niveau**
+(affiché avant la bataille sur la jauge et dans l'écran des niveaux). Seules les unités placées
+comptent : on peut laisser des unités en réserve. Pour les niveaux 1 à 10, le plafond vient d'une
+armée qui gagne vraiment avec les seules améliorations que le joueur simulé possède à ce niveau
+(`scripts/plafonds.ts`, plafond ≈ 1,25 × sa valeur, arrondi) ; `tests/heroique.test.ts` rejoue
+chacune de ces batailles. Les niveaux 11 à 50 gardent pour l'instant l'ancienne règle convertie en
+or (80 % de la valeur ennemie).
+
+| Niveau | Valeur ennemie | Plafond HÉROÏQUE | Armée gagnante (rejouée par le test) | Valeur | Disposition |
+|---|---|---|---|---|---|
+| 1 | 5 | 4 | 3 Cercles (sur les 5 possédés : en laisser de côté) | 3 | rangs / MARCHE |
+| 2 | 56 | 60 | 15 Triangles | 45 | rangs / TENIR |
+| 3 | 158 | 100 | 26 Triangles | 78 | rangs / MARCHE |
+| 4 | 324 | 305 | 94 Cercles, 19 Carrés, 22 Triangles, 5 Losanges | 242 | colonne / TENIR |
+| 5 | 508 | 700 | 202 Cercles, 44 Carrés, 52 Triangles, 13 Losanges | 555 | ligne / MARCHE |
+| 6 | 642 | 650 | 179 Cercles, 41 Carrés, 49 Triangles, 13 Losanges | 514 | rangs / TENIR |
+| 7 | 846 | 365 | 97 Triangles | 291 | ligne / MARCHE |
+| 8 | 1 104 | 425 | 113 Triangles | 339 | ligne / MARCHE |
+| 9 | 1 334 | 830 | 162 Cercles, 60 Carrés, 60 Triangles, 28 Losanges | 662 | rangs / TENIR |
+| 10 | 1 738 | 1 130 | 300 Triangles | 900 | rangs / MARCHE |
+
+Au niveau 5, aucune armée moins chère que l'ennemi n'a été trouvée (la meilleure vaut 555 or pour
+508 en face) : le plafond y est donc au-dessus de la valeur ennemie.
 
 ## Après équilibrage
 

@@ -49,6 +49,25 @@ function interp(points: readonly [number, number][], n: number, geometric: boole
 export const valeurCible = (n: number): number => Math.round(interp(VALEURS, n, n <= 25));
 export const primeNiveau = (n: number): number => Math.round(interp(PRIMES, n, false) / 10) * 10;
 
+/**
+ * Plafonds HÉROÏQUE (or) des niveaux 11 à 50 : l'ancienne règle (armée valant moins de 80 % de la
+ * valeur ennemie, vagues comprises) convertie en or, en attendant une recherche niveau par niveau.
+ * Les niveaux 1 à 10 sont réglés dans leur JSON d'après une armée gagnante (scripts/plafonds.ts,
+ * vérifiés par tests/heroique.test.ts).
+ */
+export const PLAFONDS_HEROIQUES: Readonly<Record<number, number>> = {
+  11: 1679, 12: 1967, 13: 2569, 14: 3150, 15: 3748, 16: 4471, 17: 5327, 18: 6374, 19: 7535, 20: 9244,
+  21: 10788, 22: 12527, 23: 14567, 24: 20127, 25: 19295, 26: 19623, 27: 19847, 28: 25503, 29: 20975, 30: 21319,
+  31: 21375, 32: 22076, 33: 22115, 34: 22655, 35: 22963, 36: 23094, 37: 23759, 38: 24303, 39: 24271, 40: 25103,
+  41: 24859, 42: 25590, 43: 26215, 44: 26399, 45: 26303, 46: 26982, 47: 27295, 48: 28079, 49: 28527, 50: 28668,
+};
+
+export function plafondNiveau(n: number): number {
+  const v = PLAFONDS_HEROIQUES[n];
+  if (v === undefined) throw new Error(`niveau ${n} : plafond HÉROÏQUE manquant (PLAFONDS_HEROIQUES)`);
+  return v;
+}
+
 // ---------------------------------------------------------------- description compacte
 /** Un bloc : forme, part de la valeur (ou effectif fixe `n`), centre en y, largeur (unités sur le front). */
 interface E {
@@ -686,6 +705,7 @@ function build(num: number, raw: Spec): CampaignLevel {
     ordre: spec.ordre,
     roi: spec.roi === true,
     prime: primeNiveau(num),
+    plafondHeroique: plafondNiveau(num),
     dureeMax: spec.duree,
     blocs: main.blocs,
   };

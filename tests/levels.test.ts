@@ -161,16 +161,17 @@ describe('Campagne : 50 niveaux décrits en JSON (cahier §9)', () => {
   });
 
   it('un fichier de niveau incorrect est refusé avec un message clair', () => {
-    expect(() => parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'charger', prime: 1, dureeMax: 60, blocs: [] })).toThrow(/au moins un bloc/);
+    expect(() => parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'marche', prime: 1, dureeMax: 60, blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1, largeur: 1 }] })).toThrow(/plafondHeroique/);
+    expect(() => parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'charger', prime: 1, plafondHeroique: 1, dureeMax: 60, blocs: [] })).toThrow(/au moins un bloc/);
     expect(() =>
-      parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'charger', prime: 1, dureeMax: 60, blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1, largeur: 1 }] }),
+      parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'charger', prime: 1, plafondHeroique: 1, dureeMax: 60, blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1, largeur: 1 }] }),
     ).toThrow(/ordre inconnu/);
     expect(() =>
-      parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'marche', prime: 1, dureeMax: 60, blocs: [{ forme: 'etoile', x: 0, y: 0, profondeur: 1, largeur: 1 }] }),
+      parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'marche', prime: 1, plafondHeroique: 1, dureeMax: 60, blocs: [{ forme: 'etoile', x: 0, y: 0, profondeur: 1, largeur: 1 }] }),
     ).toThrow(/forme inconnue/);
     expect(() =>
       parseLevel({
-        numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'marche', prime: 1, dureeMax: 60,
+        numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'marche', prime: 1, plafondHeroique: 1, dureeMax: 60,
         blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1, largeur: 1 }], terrain: [{ type: 'lave', x0: 0, y0: 0, x1: 1, y1: 1 }],
       }),
     ).toThrow(/terrain inconnu/);
@@ -193,7 +194,7 @@ describe('Terrain : rivières, ponts, bâtiments', () => {
     const s = campaignSetup(autoFormation([50, 0, 0, 0, 0, 0, 0, 0], 'rangs', false, levelLayout(lvl).zoneJoueur), enemyFormation(lvl), lvl, 'marche', perks, []);
     expect(s.mods?.[1]).not.toBeNull();
     expect(s.mods?.[1]?.forme.cadence[kindIndex('triangle')]).toBeGreaterThan(1);
-    const base = { numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'marche', prime: 1, dureeMax: 60, blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1, largeur: 1 }] };
+    const base = { numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'marche', prime: 1, plafondHeroique: 1, dureeMax: 60, blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1, largeur: 1 }] };
     expect(() => parseLevel({ ...base, ameliorations: ['inconnue'] })).toThrow(/amélioration inconnue/);
     expect(() => parseLevel({ ...base, ameliorations: ['ccap1'] })).toThrow(/sans objet/);
     expect(() => parseLevel({ ...base, ameliorations: ['c_mitosis'] })).toThrow(/sans objet/);

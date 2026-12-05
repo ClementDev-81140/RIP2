@@ -1,5 +1,50 @@
 # Journal de construction de RIP2
 
+## Retours sur la préparation : pinceau, ordres, tuiles, aperçu, HÉROÏQUE (2026-12-05)
+
+Demande (RETOURS_PREPARATION) : taille de pinceau et de gomme en unités, outil Ordres avec flèche
+courbe, tuiles lisibles, aperçu exact avant de poser, HÉROÏQUE atteignable avec un plafond en or.
+
+### Fait
+- **Pinceau / Gomme** (`src/prep/formation.ts` `brushPlan`, `erasePlan` ; `src/ui/prep.ts`) : taille
+  1 à 1 000 unités par coup (curseur logarithmique, saisie, 1 / 10 / 50 / 100 / 500 / 1 000, [ et ],
+  Ctrl+molette), une par outil, retenue (`PREP.cleOutils`) ; nombre exact quand place et réserve le
+  permettent, bloc à peu près carré, grosse forme = 1 ; un coup = un ANNULER. Les pinceaux 7x7 / 8x8
+  et les touches G / P (grand / petit) disparaissent (P = Pinceau).
+- **Ordres** (ex-Sélection, touche O ou V) : toucher un groupe commandé ou sa flèche le resélectionne
+  en entier ; panneau MARCHE / TENIR, ATTENDRE, FLÈCHE, Sans flèche, « Supprimer l'ordre ». Une
+  **flèche** unique (glisser du groupe à la destination, poignée du milieu pour courber, poignée et
+  pointe déplaçables jusqu'à COMBATTRE) remplace le trajet à 3 points ; échantillonnée en 1 à 6
+  points, suivie en combattant en route et en contournant les murs. Anciens trajets lus tels quels.
+- **Tuiles** : « Armée 50 / 100 » en grand avec jauge, « À placer : N » / « Tout est placé », prix
+  « N or/u », boutons nommés (« +1 : acheter 1 Triangle pour 3 or »), légende en bulle.
+- **Aperçu** : pinceau, gomme, collage, formation chargée (à confirmer) et déplacement montrent les
+  unités exactes et leur nombre, cases impossibles en gris ; au doigt : appuyer, glisser, relâcher.
+- **HÉROÏQUE** : `seuilHeroique` (80 %) remplacé par `plafondHeroique` (or, donnée de niveau),
+  affiché sur la jauge et dans NIVEAUX. Plafonds 1 à 10 tirés d'armées gagnantes réelles avec les
+  améliorations du moment (`scripts/plafonds.ts`) : 4, 60, 100, 305, 700, 650, 365, 425, 830, 1 130 ;
+  `tests/heroique.test.ts` rejoue les 10 batailles (marge 1,25 à 1,33) et vérifie qu'au niveau 1, 5
+  Cercles (5 or) ne donnent pas HÉROÏQUE mais 4 Cercles oui. Tableau dans `docs/PROGRESSION.md`.
+- **Double tape du Roi** (`src/ui/input.ts`) : `setPointerCapture` protégé (un pointeur déjà
+  relâché ne casse plus le geste) ; `isDoubleTap` mesuré avec l'heure des événements.
+- Parcours mis à jour pour la nouvelle interface (etape3, etape4, retours, chevauchements) ;
+  nouveau `npm run parcours:preparation`.
+- Vérifications : `npm run typecheck`, `npm test` (264 tests, 14 fichiers), `npm run build` ;
+  dans le navigateur, console propre : parcours:preparation 47, chevauchements 77,
+  parcours:retours 58, parcours (étape 3) 41, parcours:etape4 49, parcours:etape5 29,
+  parcours:equilibrage 20 ; captures `docs/captures/preparation-*.png`.
+
+### Choix
+- Plafonds des niveaux 11 à 50 : l'ancienne règle (80 % de la valeur ennemie) convertie en or, en
+  attendant la même recherche d'armée gagnante (trop longue à simuler ici).
+- Niveau 5 : le plafond (700) dépasse la valeur ennemie (508) : aucune armée moins chère n'a gagné
+  avec les améliorations disponibles à ce niveau.
+- Parcours de l'étape 3 : sans GPU, chaque événement tactile envoyé par DevTools attend une image
+  (plus d'une seconde), au-delà du délai du double clic ; la double tape y est envoyée depuis la page.
+
+### Problèmes connus
+- Images par seconde basses dans le navigateur sur les plus grands niveaux (sans changement).
+
 ## Retours d'équilibrage : tableau final 1 à 50 (2026-12-05)
 
 - `npm run progression` relancé sur les 50 niveaux après l'équilibrage (394 batailles, 1 h 45) :

@@ -13,6 +13,17 @@
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
 
+/** Outil de préparation (pinceau, gomme, ordres, vue), avec sa taille en unités par coup. */
+async function outil(page: Page, id: 'vue' | 'pinceau' | 'gomme' | 'ordres', taille?: number): Promise<void> {
+  await page.locator(`[data-outil="${id}"]`).click();
+  if (taille !== undefined) {
+    await page.locator('#taille-valeur').fill(String(taille));
+    await page.locator('#taille-valeur').press('Enter');
+    await page.waitForTimeout(50);
+  }
+}
+
+
 const base = process.argv[2] ?? 'http://localhost:4173/';
 const outDir = process.argv[3] ?? 'docs/captures';
 const SIZES: readonly (readonly [number, number])[] = [
@@ -181,7 +192,7 @@ try {
     await page.locator('#palette .tuile[data-forme="cercle"] .tuile-choix').click();
     const [ax, ay] = await css(page, -16, 0);
     await page.mouse.click(ax, ay);
-    await page.locator('[data-outil="selection"]').click();
+    await outil(page, 'ordres');
     const [sx, sy] = await css(page, -12.4, -4.4);
     const [ex, ey] = await css(page, -19.6, 4.4);
     await page.mouse.move(sx, sy);
@@ -212,7 +223,7 @@ try {
     ok(jauge.w > 0 && jauge.t.includes('HÉROÏQUE'), `${label} · texte de la jauge HÉROÏQUE affiché`, `« ${jauge.t} », ${Math.round(jauge.w)} px`);
     bad = await clipped(page, ['#haut', '#bas']);
     ok(bad.length === 0, `${label} · préparation : aucun texte coupé`, bad.slice(0, 6).join(' ; '));
-    await page.screenshot({ path: `${outDir}/retours-${label}-preparation.png` });
+    await page.screenshot({ path: `${outDir}/retours-${label}-preparation.png`, timeout: 180_000 });
     console.log(`     capture ${outDir}/retours-${label}-preparation.png`);
 
     // Petits écrans : boutons secondaires repliés dans un menu.
@@ -252,7 +263,7 @@ try {
     ok(bad.length === 0, `${label} · combat : tous les blocs dans l’écran`, bad.join(' ; '));
     bad = await clipped(page, ['#haut', '#bas', '#controle']);
     ok(bad.length === 0, `${label} · combat : aucun texte coupé`, bad.slice(0, 6).join(' ; '));
-    await page.screenshot({ path: `${outDir}/retours-${label}-combat.png` });
+    await page.screenshot({ path: `${outDir}/retours-${label}-combat.png`, timeout: 180_000 });
     console.log(`     capture ${outDir}/retours-${label}-combat.png`);
     await page.close();
     await ctx.close();

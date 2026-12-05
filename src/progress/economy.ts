@@ -152,10 +152,14 @@ export interface BattleNotes {
   readonly maitrise: boolean;
 }
 
-export function notesOf(o: BattleOutcome): BattleNotes {
+/**
+ * Notes d'une victoire. DÉCISIVE : au moins `seuilDecisive` de la valeur de son armée en vie.
+ * HÉROÏQUE : armée placée valant au plus `plafond` or (plafond HÉROÏQUE du niveau).
+ */
+export function notesOf(o: BattleOutcome, plafond: number): BattleNotes {
   if (!o.victoire) return { decisive: false, heroique: false, maitrise: false };
   const decisive = o.valeurDepart > 0 && o.valeurFin >= ECONOMIE.seuilDecisive * o.valeurDepart;
-  const heroique = o.valeurDepart < ECONOMIE.seuilHeroique * o.valeurEnnemie;
+  const heroique = o.valeurDepart > 0 && o.valeurDepart <= plafond;
   return { decisive, heroique, maitrise: decisive && heroique };
 }
 
@@ -185,7 +189,7 @@ export interface Reward {
  * Part : `partPremiere` tant que le niveau n'a jamais été gagné (victoire ou défaite), `partRejoue` ensuite.
  */
 export function battleReward(record: LevelRecord, level: CampaignLevel, o: BattleOutcome, perks: Perks): Reward {
-  const notes = notesOf(o);
+  const notes = notesOf(o, level.plafondHeroique);
   const wonBefore = record.victoires > 0;
   const premiereVictoire = o.victoire && !wonBefore;
   let valeurTuee = 0;

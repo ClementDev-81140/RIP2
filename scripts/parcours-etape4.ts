@@ -14,6 +14,17 @@
 import { readFileSync } from 'node:fs';
 import { chromium, type Browser, type Page } from '@playwright/test';
 
+/** Outil de préparation (pinceau, gomme, ordres, vue), avec sa taille en unités par coup. */
+async function outil(page: Page, id: 'vue' | 'pinceau' | 'gomme' | 'ordres', taille?: number): Promise<void> {
+  await page.locator(`[data-outil="${id}"]`).click();
+  if (taille !== undefined) {
+    await page.locator('#taille-valeur').fill(String(taille));
+    await page.locator('#taille-valeur').press('Enter');
+    await page.waitForTimeout(50);
+  }
+}
+
+
 const base = process.argv[2] ?? 'http://localhost:4173/';
 const outDir = process.argv[3] ?? 'docs/captures';
 
@@ -100,7 +111,7 @@ async function drag(page: Page, x0: number, y0: number, x1: number, y1: number, 
 
 async function shot(page: Page, name: string): Promise<void> {
   await page.waitForTimeout(250);
-  await page.screenshot({ path: `${outDir}/etape4-${name}.png` });
+  await page.screenshot({ path: `${outDir}/etape4-${name}.png`, timeout: 180_000 });
   console.log(`     capture ${outDir}/etape4-${name}.png`);
 }
 
@@ -229,10 +240,14 @@ try {
   // ---------------------------------------------------------------- recrutement depuis la barre du bas
   const cercles = page.locator('#palette .tuile[data-forme="cercle"]');
   ok((await cercles.getByRole('button', { name: '+10' }).getAttribute('aria-disabled')) === 'true', '+10 indisponible quand l’or manque', `${s.gold} or`);
-  for (let i = 0; i < 5; i++) await cercles.getByRole('button', { name: '+1', exact: true }).click();
+  // Équilibrage : après le niveau 1 et « Effectifs I », il ne reste plus d'or (le recrutement payant
+  // est vérifié par parcours-retours, avec 5 000 or) : +1 refuse et dit pourquoi.
+  const plus1 = cercles.locator('.tuile-achat button').first();
+  ok(s.gold === goldAfter1 - 40 && (await plus1.getAttribute('aria-disabled')) === 'true', '+1 indisponible aussi, sans or', `${s.gold} or`);
+  await plus1.click({ force: true });
   await page.waitForTimeout(100);
   s = await st(page);
-  ok(s.army[0] === 10 && s.gold === goldAfter1 - 45, 'recruter 5 Cercles coûte 5 or', `${s.army[0]} Cercles, ${s.gold} or`);
+  ok(s.army[0] === 5 && ((await page.locator('#message').textContent()) ?? '').includes('Il manque'), 'toucher +1 sans or affiche la raison, rien n’est acheté', `${s.army[0]} Cercles`);
   ok((await page.locator('#palette .tuile.verrouille').count()) === 7, 'les formes non débloquées montrent leur déblocage');
 
   // ---------------------------------------------------------------- export / import (Sauvegarde)
@@ -241,7 +256,7 @@ try {
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save-exporter').click()]);
   const exported = JSON.parse(readFileSync((await download.path())!, 'utf8')) as { jeu: string; version: number; or: number; armee: number[] };
   ok(
-    exported.jeu === 'RIP2' && exported.version === 1 && exported.or === s.gold && exported.armee[0] === 10,
+    exported.jeu === 'RIP2' && exported.version === 1 && exported.or === s.gold && exported.armee[0] === 5,
     'Exporter télécharge la sauvegarde versionnée',
     download.suggestedFilename(),
   );
@@ -259,7 +274,7 @@ try {
 
   // ---------------------------------------------------------------- niveau 10 : ville, Roi, renforts
   ok(s.walls > 20, 'le rempart et la porte sont affichés', `${s.walls} blocs`);
-  await page.locator('[data-outil="grand"]').click();
+  await outil(page, 'pinceau', 64);
   for (const [k, x, y0, y1] of [
     [2, -16, -20, 20], // Carrés devant
     [3, -22, -26, 26], // Triangles
@@ -270,7 +285,7 @@ try {
     await drag(page, x, y0, x, y1);
   }
   await page.keyboard.press('Digit1');
-  await page.locator('[data-outil="petit"]').click();
+  await outil(page, 'pinceau', 49);
   await click(page, -30, 0);
   s = await st(page);
   ok(s.placed[0]! > 0 && s.placed[0]! < 300, 'armée peinte, une partie des Cercles gardée en réserve', s.placed.join(' '));

@@ -12,8 +12,8 @@
 // nulle part (toutes les formations et les deux ordres jusqu'à SEUIL_GROS unités ennemies ; au-delà,
 // pour gagner du temps de calcul, dans la formation et l'ordre gagnants seulement).
 // Armée minimale gagnante : recherche par dichotomie (ESSAIS_MIN batailles, formation et ordre
-// gagnants) de la plus petite part de l'armée qui gagne encore ; HÉROÏQUE possible si elle vaut
-// moins de 80 % de la valeur ennemie et que la victoire obtient la note.
+// gagnants) de la plus petite part de l'armée qui gagne encore ; HÉROÏQUE possible si elle tient
+// sous le plafond HÉROÏQUE du niveau (`plafondHeroique`) et gagne.
 //
 // --de N : commence au niveau N, avec l'état enregistré par --etat (sinon une nouvelle partie).
 // --a M : s'arrête après le niveau M. --etat : fichier où l'état est écrit après chaque niveau.
@@ -217,7 +217,7 @@ for (const level of CAMPAIGN) {
   if (won && !gratuit) {
     let lo = Math.min(1, (SEUIL_GRATUIT * enemyValue) / Math.max(1, own)); // perd (contrôle « gratuit »)
     let hi = 1;
-    let heroWin = notesOf(won.o).heroique;
+    let heroWin = notesOf(won.o, level.plafondHeroique).heroique;
     for (let i = 0; i < ESSAIS_MIN && hi - lo > 0.02; i++) {
       const mid = (lo + hi) / 2;
       const c = scaleCounts(save.armee, mid);
@@ -225,7 +225,7 @@ for (const level of CAMPAIGN) {
       if (o.victoire) {
         hi = mid;
         minArmy = Math.min(minArmy, o.valeurDepart);
-        if (notesOf(o).heroique) heroWin = true;
+        if (notesOf(o, level.plafondHeroique).heroique) heroWin = true;
       } else {
         lo = mid;
       }
@@ -241,7 +241,7 @@ for (const level of CAMPAIGN) {
     verdict = `GRATUIT (${gratuit})`;
     problemes++;
   }
-  const n = won ? notesOf(won.o) : null;
+  const n = won ? notesOf(won.o, level.plafondHeroique) : null;
   const notes = n ? [n.decisive ? 'DÉCISIVE' : '', n.heroique ? 'HÉROÏQUE' : ''].filter(Boolean).join('+') || '-' : '-';
   console.log(
     [
@@ -277,7 +277,7 @@ for (const level of CAMPAIGN) {
   if (!won) break;
 }
 console.log(`\nCompétences acquises : ${save.competences.length} / 62 · or restant : ${fr(save.or)} · armée : ${fr(armyGold(save.armee))} or`);
-console.log(`HÉROÏQUE atteignable (armée minimale trouvée sous 80 % de l'ennemie) : ${heroiques} niveaux.`);
+console.log(`HÉROÏQUE atteignable (armée minimale trouvée sous le plafond du niveau) : ${heroiques} niveaux.`);
 console.log(`${battles} batailles simulées en ${fr(simSeconds, 0)} s (total ${fr((performance.now() - t0) / 1000, 0)} s).`);
 console.log(problemes === 0 ? 'Aucun niveau impossible ni gratuit.' : `${problemes} niveau(x) à revoir.`);
 process.exitCode = problemes === 0 ? 0 : 1;

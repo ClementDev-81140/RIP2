@@ -13,6 +13,17 @@
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
 
+/** Outil de préparation (pinceau, gomme, ordres, vue), avec sa taille en unités par coup. */
+async function outil(page: Page, id: 'vue' | 'pinceau' | 'gomme' | 'ordres', taille?: number): Promise<void> {
+  await page.locator(`[data-outil="${id}"]`).click();
+  if (taille !== undefined) {
+    await page.locator('#taille-valeur').fill(String(taille));
+    await page.locator('#taille-valeur').press('Enter');
+    await page.waitForTimeout(50);
+  }
+}
+
+
 const base = process.argv[2] ?? 'http://localhost:4173/';
 const outDir = process.argv[3] ?? 'docs/captures';
 
@@ -31,7 +42,7 @@ interface State {
 
 interface Orders {
   army: string;
-  groups: { g: number; ordre: string; attente: number; trajet: number[]; n: number }[];
+  groups: { g: number; ordre: string; attente: number; trajet: number[]; fleche: number[] | null; chemin: number[]; n: number }[];
 }
 
 interface W {
@@ -114,6 +125,7 @@ async function setWait(page: Page, s: number): Promise<void> {
   // Curseur ATTENDRE : on règle la valeur puis on envoie les événements du navigateur (pas de DOM côté Node).
   await page.locator('#ordres-attente').fill(String(s));
   await page.locator('#ordres-attente').dispatchEvent('change');
+  await page.locator('#ordres-attente').blur(); // comme un clic ailleurs : les raccourcis reviennent au jeu
   await page.waitForTimeout(80);
 }
 
@@ -144,10 +156,10 @@ try {
   ok(plain(await page.locator('#dock #or-montant').textContent()) === '5000or', 'l’or est affiché en grand dans la barre du bas', (await page.locator('#or-montant').textContent()) ?? '');
   ok((await page.locator('#haut #or').count()) === 0, 'plus d’or dans la barre du haut');
   ok(
-    plain(await tile('cercle').locator('.tuile-compte').textContent()) === '0/400' &&
-      plain(await tile('cercle').locator('.tuile-cap').textContent()) === 'max400' &&
-      plain(await tile('cercle').locator('.tuile-prix').textContent()) === '1or',
-    'case : placées / possédées, capacité, prix',
+    plain(await tile('cercle').locator('.tuile-compte').textContent()) === '400/400' &&
+      plain(await tile('cercle').locator('.tuile-placer').textContent()) === 'Àplacer:400' &&
+      plain(await tile('cercle').locator('.tuile-prix').textContent()) === '1or/u',
+    'case : possédées / capacité, à placer, prix à l’unité',
   );
   await tile('triangle').locator('.tuile-choix').click();
   const placedBefore = sum(s.placed);
@@ -158,7 +170,7 @@ try {
   const prixCarre = (goldBefore - s.gold) / 10;
   ok(s.army[1] === 50 && prixCarre > 0, '+10 Carrés achetés depuis leur case', `${s.army[1]} Carrés, -${goldBefore - s.gold} or`);
   ok(
-    (await page.locator('#palette .tuile.actif').getAttribute('data-forme')) === 'triangle' && sum(s.placed) === placedBefore && s.tool === 'petit',
+    (await page.locator('#palette .tuile.actif').getAttribute('data-forme')) === 'triangle' && sum(s.placed) === placedBefore && s.tool === 'pinceau',
     'acheter ne change pas la forme choisie et ne peint rien',
   );
   ok(plain(await page.locator('#or-montant').textContent()) === `${s.gold}or`, 'l’or de la barre se met à jour aussitôt', `${s.gold} or`);
@@ -169,7 +181,7 @@ try {
   s = await st(page);
   ok(s.army[1] === 50, 'aucun achat au-delà de la capacité');
   // Triangles : Max = tout ce que la capacité permet (l'or suffit).
-  const capTri = Number(plain(await tile('triangle').locator('.tuile-cap').textContent()).replace('max', ''));
+  const capTri = Number(plain(await tile('triangle').locator('.tuile-compte').textContent()).split('/')[1]);
   await tile('triangle').getByRole('button', { name: 'Max' }).click();
   await page.waitForTimeout(100);
   s = await st(page);
@@ -202,7 +214,7 @@ try {
   s = await st(page);
   const tri = s.placed[2]!;
   const pentaBefore = s.army[4]!;
-  await tile('pentagone').getByRole('button', { name: '+1', exact: true }).click();
+  await tile('pentagone').locator('.tuile-achat button').first().click();
   await page.waitForTimeout(100);
   const armyAfterBuy = (await st(page)).army.join();
   ok((await st(page)).army[4] === pentaBefore + 1, '+1 Pentagone acheté');
@@ -220,30 +232,62 @@ try {
   s = await st(page);
   ok(s.placed[0]! > 60 && s.placed[2]! > 10, 'armée peinte : Cercles devant, Triangles derrière', s.placed.join(' '));
   ok(await page.locator('#ordres').isHidden(), 'pas de panneau d’ordres sans sélection');
-  await page.locator('[data-outil="selection"]').click();
+  await outil(page, 'ordres');
   await dragPath(page, [[-12.4, -14.4], [-19.6, 14.4]], 6);
-  ok(await page.locator('#ordres').isVisible(), 'outil Sélection : le panneau des ordres apparaît');
+  ok(await page.locator('#ordres').isVisible(), 'outil Ordres : le panneau des ordres apparaît');
   ok(((await page.locator('#ordres-titre').textContent()) ?? '').includes(`${s.placed[0]}`), 'la sélection compte les Cercles du front', (await page.locator('#ordres-titre').textContent()) ?? '');
   await setWait(page, 5);
   let o = await orders(page);
   ok(o.groups.length === 1 && o.groups[0]!.attente === 5 && o.groups[0]!.ordre === 'marche' && o.groups[0]!.n === s.placed[0], 'ATTENDRE 5 s : groupe 1 créé', JSON.stringify(o.groups[0]));
-  await page.locator('#ordres-tracer').click();
-  ok(await page.locator('#ordres-tracer').evaluate((e) => e.classList.contains('actif')), 'TRAJET : mode tracé');
-  await dragPath(page, [[-16, 0], [-2, -24], [26, -24]]);
+  // Flèche : glisser du groupe jusqu'à la destination.
+  await page.locator('#ordres-fleche').click();
+  ok(await page.locator('#ordres-fleche').evaluate((e) => e.classList.contains('actif')), 'FLÈCHE : mode flèche');
+  await dragPath(page, [[-16, 0], [26, -24]]);
   o = await orders(page);
-  const tr = o.groups[0]!.trajet;
-  ok(tr.length === 4 && tr[0]! > -8 && tr[0]! < 4 && tr[1]! < -18 && tr[2]! > 20, 'le tracé à main levée donne 2 points de passage (coin + arrivée)', tr.map((v) => v.toFixed(1)).join(' '));
-  ok(o.groups[0]!.attente === 5, 'attente et trajet combinés');
-  ok(plain(await page.locator('#ordres-tracer').textContent()).includes('2pts'), 'le bouton TRAJET indique les points');
+  const fl = o.groups[0]!.fleche;
+  ok(!!fl && Math.abs(fl[2]! - 26) < 2 && Math.abs(fl[3]! + 24) < 2 && o.groups[0]!.trajet.length === 0, 'glisser du groupe à la destination pose une flèche (pointe sous le relâchement)', JSON.stringify(fl));
+  ok(o.groups[0]!.attente === 5, 'attente et flèche combinées');
+  ok(plain(await page.locator('#ordres-fleche').textContent()).includes('NOUVELLE'), 'le bouton indique que le groupe a une flèche');
+  // Courber : la poignée du milieu ; puis déplacer la pointe.
+  const [mx, my] = [fl![0]!, fl![1]!];
+  await dragPath(page, [[mx, my], [mx - 4, my - 12]], 8);
+  o = await orders(page);
+  const fl2 = o.groups[0]!.fleche!;
+  ok(Math.hypot(fl2[0]! - (mx - 4), fl2[1]! - (my - 12)) < 1.5 && fl2[2] === fl![2] && fl2[3] === fl![3], 'la poignée du milieu courbe la flèche, la pointe ne bouge pas', JSON.stringify(fl2));
+  ok(o.groups[0]!.chemin.length >= 6, 'flèche courbée : la courbe échantillonnée sera suivie en combat', `${o.groups[0]!.chemin.length / 2} points`);
+  await page.mouse.move(0, 0);
+  await shot(page, 'ordres-fleche-courbe-1280x720');
+  await dragPath(page, [[fl2[2]!, fl2[3]!], [30, -14]], 8);
+  o = await orders(page);
+  const fl3 = o.groups[0]!.fleche!;
+  ok(Math.abs(fl3[2]! - 30) < 1.5 && Math.abs(fl3[3]! + 14) < 1.5 && fl3[0] === fl2[0], 'la pointe se déplace (destination), la courbure reste', JSON.stringify(fl3));
+  await page.locator('#btn-annuler').click();
+  await page.waitForTimeout(100);
+  ok(JSON.stringify((await orders(page)).groups[0]!.fleche) === JSON.stringify(fl2), 'ANNULER rend la flèche d’avant');
+  await page.locator('#btn-annuler').click();
   await page.locator('#btn-annuler').click();
   await page.waitForTimeout(100);
   o = await orders(page);
-  ok(o.groups.length === 1 && o.groups[0]!.trajet.length === 0 && o.groups[0]!.attente === 5, 'ANNULER retire le trajet, garde l’attente');
-  await page.locator('#ordres-tracer').click();
-  for (const [x, y] of [[-2, -24], [26, -24]] as const) await click(page, x, y);
-  await page.keyboard.press('Escape');
+  ok(o.groups.length === 1 && o.groups[0]!.fleche === null && o.groups[0]!.attente === 5, 'ANNULER retire la flèche, garde l’attente');
+  // Au doigt ou d'un clic : FLÈCHE puis toucher la destination.
+  await page.locator('#ordres-fleche').click();
+  await click(page, 26, -24);
   o = await orders(page);
-  ok(o.groups[0]!.trajet.length === 4, 'trajet par appuis successifs (2 points)', o.groups[0]!.trajet.map((v) => v.toFixed(0)).join(' '));
+  ok(!!o.groups[0]!.fleche && Math.abs(o.groups[0]!.fleche[2]! - 26) < 2, 'FLÈCHE puis un appui sur la destination', JSON.stringify(o.groups[0]!.fleche));
+  // Re-sélection : un clic sur une unité du groupe le choisit en entier ; ses réglages sont modifiables.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(80);
+  ok(await page.locator('#ordres').isHidden(), 'Échap : plus de sélection');
+  await click(page, -16, -10);
+  ok(await page.locator('#ordres').isVisible() && plain(await page.locator('#ordres-titre').textContent()).startsWith('Groupe1'), 'un clic sur une unité du groupe le re-sélectionne en entier', (await page.locator('#ordres-titre').textContent()) ?? '');
+  ok(Number(await page.locator('#ordres-attente').inputValue()) === 5 && (await page.locator('#ordres-marche').evaluate((e) => e.classList.contains('actif'))), 'ses réglages sont affichés (MARCHE, 5 s)');
+  await page.locator('#ordres-tenir').click();
+  o = await orders(page);
+  ok(o.groups.length === 1 && o.groups[0]!.ordre === 'tenir' && o.groups[0]!.n === s.placed[0], 'modifier : le même groupe passe en TENIR (pas de nouveau groupe)');
+  await page.locator('#ordres-marche').click();
+  await setWait(page, 5);
+  o = await orders(page);
+  ok(o.groups[0]!.ordre === 'marche' && !!o.groups[0]!.fleche, 'MARCHE à nouveau : la flèche est gardée', JSON.stringify(o.groups[0]));
   // Sans sélection : MARCHE / TENIR pour toute l'armée.
   await page.keyboard.press('Escape');
   await page.waitForTimeout(80);
@@ -258,14 +302,14 @@ try {
   ok(o.groups.length === 2 && o.groups[1]!.ordre === 'tenir' && o.army === 'marche', 'avec une sélection, TENIR crée le groupe 2', JSON.stringify(o.groups.map((g) => g.ordre)));
   ok(await page.locator('#ordres-attente').isDisabled(), 'ATTENDRE indisponible pour un groupe en TENIR');
   // Copier / coller le groupe 1 : le collage garde l'ordre et décale le trajet.
-  const tr1 = o.groups[0]!.trajet;
-  await dragPath(page, [[-12.4, -14.4], [-19.6, 14.4]], 6);
+  const fl1 = o.groups[0]!.fleche!;
+  await click(page, -16, -10); // choisit le groupe 1 entier
   await page.locator('#btn-copier').click();
   await page.locator('#btn-coller').click();
   await click(page, -39, 0);
   o = await orders(page);
   const g3 = o.groups.find((g) => g.g === 2);
-  ok(o.groups.length === 3 && !!g3 && g3.attente === 5 && g3.trajet.length === 4 && Math.abs(g3.trajet[0]! - tr1[0]! + 23) < 3, 'copier / coller garde l’ordre (trajet décalé)', JSON.stringify(g3));
+  ok(o.groups.length === 3 && !!g3 && g3.attente === 5 && !!g3.fleche && Math.abs(g3.fleche[2]! - fl1[2]! + 23) < 3, 'copier / coller garde l’ordre (flèche décalée)', JSON.stringify(g3));
   await page.keyboard.press('Escape');
   await shot(page, 'ordres-preparation-1280x720');
 
@@ -278,8 +322,10 @@ try {
   ok((await orders(page)).groups.length === 0, 'EFFACER retire aussi les ordres');
   await page.locator('#btn-formations').click();
   await page.locator('#formations-liste .formation', { hasText: 'Ordres' }).getByRole('button', { name: 'Charger' }).click();
+  await page.keyboard.press('Enter'); // la formation s'affiche en aperçu : Entrée (ou un appui) la pose
+  await page.waitForTimeout(150);
   o = await orders(page);
-  ok(o.groups.length === 3 && o.groups.some((g) => g.ordre === 'tenir') && o.groups.filter((g) => g.trajet.length === 4).length === 2, 'une formation enregistrée garde ses ordres');
+  ok(o.groups.length === 3 && o.groups.some((g) => g.ordre === 'tenir') && o.groups.filter((g) => g.fleche !== null).length === 2, 'une formation enregistrée garde ses ordres');
 
   await page.reload();
   await ready(page);
@@ -293,6 +339,8 @@ try {
   });
   await page.locator('#btn-formations').click();
   await page.locator('#formations-liste .formation', { hasText: 'Ancienne' }).getByRole('button', { name: 'Charger' }).click();
+  await page.keyboard.press('Enter'); // la formation s'affiche en aperçu : Entrée (ou un appui) la pose
+  await page.waitForTimeout(150);
   s = await st(page);
   o = await orders(page);
   ok(s.placed[0] === 4 && o.groups.length === 0, 'une formation enregistrée avant les ordres se charge encore', s.placed.join(' '));

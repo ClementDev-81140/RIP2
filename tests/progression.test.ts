@@ -136,16 +136,19 @@ describe('Or et notes (cahier §6)', () => {
     expect(r.total).toBe(10);
   });
 
-  it('DÉCISIVE (≥ 50 % de son armée en vie) : +25 % ; HÉROÏQUE (armée < 80 % de l’ennemie) ; MAÎTRISÉ : +25 % de plus', () => {
-    expect(notesOf(outcome({ valeurFin: 50 })).decisive).toBe(true);
-    expect(notesOf(outcome({ valeurFin: 49 })).decisive).toBe(false);
-    expect(notesOf(outcome({ valeurDepart: 159, valeurFin: 0 })).heroique).toBe(true);
-    expect(notesOf(outcome({ valeurDepart: 160, valeurFin: 0 })).heroique).toBe(false);
-    expect(notesOf(outcome({ victoire: false, valeurFin: 100 }))).toEqual({ decisive: false, heroique: false, maitrise: false });
-    const dec = battleReward(EMPTY_RECORD, lvl, outcome({ valeurDepart: 300, valeurFin: 200 }), none);
+  it('DÉCISIVE (≥ 50 % de son armée en vie) : +25 % ; HÉROÏQUE (armée ≤ plafond du niveau) ; MAÎTRISÉ : +25 % de plus', () => {
+    const cap = lvl.plafondHeroique;
+    expect(notesOf(outcome({ valeurFin: 50 }), cap).decisive).toBe(true);
+    expect(notesOf(outcome({ valeurFin: 49 }), cap).decisive).toBe(false);
+    expect(notesOf(outcome({ valeurDepart: cap, valeurFin: 0 }), cap).heroique).toBe(true);
+    expect(notesOf(outcome({ valeurDepart: cap + 1, valeurFin: 0 }), cap).heroique).toBe(false);
+    // Le plafond ne dépend plus de la valeur ennemie.
+    expect(notesOf(outcome({ valeurDepart: cap, valeurFin: 0, valeurEnnemie: 1 }), cap).heroique).toBe(true);
+    expect(notesOf(outcome({ victoire: false, valeurFin: 100 }), cap)).toEqual({ decisive: false, heroique: false, maitrise: false });
+    const dec = battleReward(EMPTY_RECORD, lvl, outcome({ valeurDepart: cap + 100, valeurFin: cap }), none);
     expect(dec.multNotes).toBe(1.25);
     expect(dec.total).toBe(Math.round((35 + lvl.prime) * 1.25));
-    const both = battleReward(EMPTY_RECORD, lvl, outcome({ valeurDepart: 100, valeurFin: 80 }), none);
+    const both = battleReward(EMPTY_RECORD, lvl, outcome({ valeurDepart: cap, valeurFin: cap }), none);
     expect(both.notes.maitrise).toBe(true);
     expect(both.multNotes).toBe(1.5);
     expect(both.niveauMaitrise).toBe(true);
@@ -158,7 +161,7 @@ describe('Or et notes (cahier §6)', () => {
     expect(levelRecord(s, l.id).defaites).toBe(1);
     expect(stars(levelRecord(s, l.id))).toBe(0);
     ({ save: s } = applyBattle(s, l, outcome({ valeurDepart: 300, valeurFin: 200, temps: 50 })));
-    ({ save: s } = applyBattle(s, l, outcome({ valeurDepart: 100, valeurFin: 10, temps: 30 })));
+    ({ save: s } = applyBattle(s, l, outcome({ valeurDepart: l.plafondHeroique, valeurFin: 0, temps: 30 })));
     const r = levelRecord(s, l.id);
     expect(r.victoires).toBe(2);
     expect(r.decisive && r.heroique).toBe(true);

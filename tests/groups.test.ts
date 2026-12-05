@@ -56,12 +56,13 @@ describe('ordres par groupe dans la formation', () => {
     expect(groupsOf(f).map((g) => g.g)).toEqual([0]);
   });
 
-  it('bornes : attente 1-60 s (0 = aucune), 3 points au plus, 16 groupes au plus', () => {
+  it('bornes : attente 1-60 s (0 = aucune), pointsMax points au plus, 16 groupes au plus', () => {
     expect([clampWait(-3), clampWait(0), clampWait(0.4), clampWait(7.6), clampWait(600)]).toEqual([0, 0, 1, 8, ORDRES_GROUPE.attenteMax]);
     const f = army();
-    f.setGroupOrder(f.idsInRect(front), { ordre: 'marche', attente: 99, trajet: [1, 1, 2, 2, 3, 3, 4, 4] });
+    const long = Array.from({ length: 2 * ORDRES_GROUPE.pointsMax + 4 }, (_, i) => i);
+    f.setGroupOrder(f.idsInRect(front), { ordre: 'marche', attente: 99, trajet: long });
     expect(f.groups[0]!.attente).toBe(60);
-    expect(f.groups[0]!.trajet).toEqual([1, 1, 2, 2, 3, 3]);
+    expect(f.groups[0]!.trajet).toEqual(long.slice(0, 2 * ORDRES_GROUPE.pointsMax));
     let made = 0;
     for (let r = 20; r < 40; r++) if (f.setGroupOrder(f.idsInRect(rectFromCorners(10, r, 13, r)), { ordre: 'tenir', attente: 0, trajet: [] }) >= 0) made++;
     expect(made).toBe(ORDRES_GROUPE.groupesMax - 1);

@@ -1,35 +1,93 @@
-// Écran de préparation : cases de forme (sélection et achats), pinceaux, gomme, sélection (copier,
-// coller, déplacer, ordres par groupe), annulation, formations enregistrées, choix de la bataille,
+// Écran de préparation : cases de forme (sélection et achats), pinceau et gomme à taille réglable
+// (unités par coup), outil Ordres (encadrer, copier, coller, déplacer, ordres par groupe et flèche
+// courbe), aperçu exact avant chaque pose, annulation, formations enregistrées, choix de la bataille,
 // ordre MARCHE/TENIR et bouton COMBATTRE.
-import { type CampaignLevel, ECONOMIE, levelLayout } from '../data/campaign.ts';
+import { type CampaignLevel, levelLayout } from '../data/campaign.ts';
 import { ORDER_NAMES, ORDRES_GROUPE, type OrderId } from '../data/combat.ts';
 import { PREP_COLORS } from '../data/colors.ts';
 import { type BattleLayout, PRACTICE_BATTLES, PREP, type PracticeBattle, type Zone } from '../data/prep.ts';
 import { KIND_COUNT, UNITS } from '../data/units.ts';
 import { enemyFormation, playerFormation } from '../prep/battle.ts';
-import { type CellRect, Formation, type GroupDef, History, type Pattern, clampWait, rectFromCorners, simplifyTrace } from '../prep/formation.ts';
+import {
+  type CellRect,
+  Formation,
+  type GroupDef,
+  History,
+  type Pattern,
+  type PlacePlan,
+  arrowAt,
+  arrowBend,
+  arrowFromTrajet,
+  clampWait,
+  rectFromCorners,
+} from '../prep/formation.ts';
 import { FormationStore, browserStore, parsePattern } from '../prep/storage.ts';
 import type { Camera } from '../render/camera.ts';
 import { shapeOutline } from '../render/shapes.ts';
 import type { ToolHandler } from './input.ts';
 
-export type ToolId = 'vue' | 'petit' | 'grand' | 'gomme' | 'selection';
+export type ToolId = 'vue' | 'pinceau' | 'gomme' | 'ordres';
 
 export const TOOL_NAMES: Readonly<Record<ToolId, string>> = {
   vue: 'Vue',
-  petit: 'Pinceau petit',
-  grand: 'Pinceau grand',
+  pinceau: 'Pinceau',
   gomme: 'Gomme',
-  selection: 'Sélection',
+  ordres: 'Ordres',
 };
 
 const TOOL_HINTS: Readonly<Record<ToolId, string>> = {
   vue: 'Glisser : déplacer la vue · double-clic sur un Cercle : Roi',
-  petit: `Glisser pour peindre (${PREP.pinceauPetit}×${PREP.pinceauPetit} cases) · double-clic sur un Cercle : Roi`,
-  grand: `Glisser pour peindre (${PREP.pinceauGrand}×${PREP.pinceauGrand} cases) · double-clic sur un Cercle : Roi`,
-  gomme: 'Cliquer ou glisser sur les unités pour les retirer une par une',
-  selection: 'Encadrer des unités : les déplacer, les copier, ou leur donner un ordre (MARCHE, TENIR, ATTENDRE, TRAJET)',
+  pinceau: 'Glisser pour peindre · taille : [ et ] ou Ctrl+molette · double-clic sur un Cercle : Roi',
+  gomme: 'Cliquer ou glisser sur les unités pour les retirer · taille : [ et ] ou Ctrl+molette',
+  ordres:
+    'Encadrer des unités, ou toucher un groupe ou sa flèche · tirer l\u2019étiquette d\u2019un groupe pour sa flèche · poignées : courber, déplacer la pointe',
 };
+
+/** Outils dont la taille se règle (unités par coup). */
+type SizedTool = 'pinceau' | 'gomme';
+
+/** Taille bornée et entière (1 à 1 000). */
+export function clampSize(n: number): number {
+  if (!Number.isFinite(n)) return PREP.tailleMin;
+  return Math.min(PREP.tailleMax, Math.max(PREP.tailleMin, Math.round(n)));
+}
+
+/** Curseur logarithmique (0 à 1 000) -> taille, et inverse. */
+export function sizeFromSlider(v: number): number {
+  const pos = Math.round(Math.min(1000, Math.max(0, v)));
+  // Les tailles rapides tombent juste (le curseur s'y arrête au lieu de 499 ou 501).
+  for (const q of PREP.taillesRapides) if (rawSlider(q) === pos) return q;
+  const t = pos / 1000;
+  return clampSize(Math.exp(Math.log(PREP.tailleMin) + t * (Math.log(PREP.tailleMax) - Math.log(PREP.tailleMin))));
+}
+
+function rawSlider(n: number): number {
+  const lo = Math.log(PREP.tailleMin);
+  return Math.round((1000 * (Math.log(clampSize(n)) - lo)) / (Math.log(PREP.tailleMax) - lo));
+}
+
+export function sliderFromSize(n: number): number {
+  return rawSlider(n);
+}
+
+/**
+ * Textes d'une case de forme : grand « possédées / capacité » (sans capacité en bataille d'essai),
+ * « À placer : N » ou « Tout est placé » (« Aucune » sans unité), et le résumé lu au lecteur d'écran.
+ */
+export function tileTexts(nom: string, owned: number, cap: number | null, placed: number): { count: string; toPlace: string; label: string } {
+  const left = Math.max(0, owned - placed);
+  const count = cap !== null ? `${fr(owned)} / ${fr(cap)}` : fr(owned);
+  const toPlace = owned <= 0 ? 'Aucune' : left > 0 ? `À placer : ${fr(left)}` : 'Tout est placé';
+  const army = cap !== null ? `armée ${fr(owned)} sur ${fr(cap)} au plus (capacité)` : `${fr(owned)} en réserve d\u2019essai`;
+  return { count, toPlace, label: `${nom} : ${army} · ${toPlace}` };
+}
+
+/** Taille suivante ou précédente parmi les raccourcis (touches [ et ], Ctrl+molette). */
+export function stepSize(n: number, dir: 1 | -1): number {
+  const q = PREP.taillesRapides;
+  if (dir > 0) return q.find((v) => v > n) ?? PREP.tailleMax;
+  return [...q].reverse().find((v) => v < n) ?? PREP.tailleMin;
+}
 
 /** État d'achat d'une forme, affiché dans sa case (campagne seulement). */
 export interface ShopTile {
@@ -55,9 +113,15 @@ export interface TileShop {
 interface Tile {
   root: HTMLElement;
   choice: HTMLButtonElement;
+  /** « Armée » : possédées / capacité (campagne) ou possédées (essai). */
+  word: HTMLElement;
   count: HTMLElement;
-  cap: HTMLElement;
+  gauge: HTMLElement;
+  gaugeFill: HTMLElement;
+  /** « À placer : N » ou « Tout est placé ». */
+  toPlace: HTMLElement;
   price: HTMLElement;
+  infos: HTMLElement;
   buyRow: HTMLElement;
   buy: HTMLButtonElement[];
   unlock: HTMLButtonElement;
@@ -68,7 +132,8 @@ function setAvailable(b: HTMLButtonElement, ok: boolean, title: string, reason: 
   b.classList.toggle('indispo', !ok);
   b.setAttribute('aria-disabled', String(!ok));
   b.dataset.raison = ok ? '' : reason;
-  b.title = ok ? title : reason;
+  // L'infobulle dit toujours ce que fait le bouton, puis pourquoi c'est impossible.
+  b.title = ok || !reason || reason === title ? title : `${title} · ${reason}`;
 }
 
 export interface PrepCallbacks {
@@ -115,7 +180,7 @@ export function shapeIcon(kind: number): SVGSVGElement {
 }
 
 interface Drag {
-  kind: 'peinture' | 'gomme' | 'vue' | 'cadre' | 'deplacement' | 'collage' | 'trajet';
+  kind: 'peinture' | 'gomme' | 'vue' | 'cadre' | 'deplacement' | 'collage' | 'formation' | 'fleche' | 'poignee' | 'pointe' | 'groupe';
   startX: number;
   startY: number;
   lastX: number;
@@ -126,23 +191,41 @@ interface Drag {
   /** Peinture différée (appui sur une case occupée : on attend un glissement). */
   pending: boolean;
   moved: boolean;
-  /** Tracé du trajet (monde). */
-  pts: number[];
+  /** Tactile : pinceau, gomme, collage… ne posent qu'au relâchement (l'appui montre l'aperçu). */
+  touch: boolean;
+  /** Groupe visé (flèche, poignées, appui sur un groupe). */
+  group: number;
+}
+
+/** Formation enregistrée en attente de pose (aperçu, puis appui sur le champ ou Entrée). */
+interface PendingFormation {
+  readonly pattern: Pattern;
+  readonly name: string;
+  readonly c: number;
+  readonly r: number;
 }
 
 export class PrepScreen implements ToolHandler {
   player: Formation;
   enemy: Formation;
   battle: PracticeBattle | CampaignLevel;
-  tool: ToolId = 'petit';
+  tool: ToolId = 'pinceau';
+  /** Tailles du pinceau et de la gomme (unités par coup), mémorisées. */
+  readonly sizes: Record<SizedTool, number> = { pinceau: PREP.taillePinceau, gomme: PREP.tailleGomme };
   kind = 0;
   order: OrderId = 'marche';
   selection: CellRect | null = null;
   clipboard: Pattern | null = null;
   /** Mode collage : le prochain appui pose le presse-papiers. */
   pasting = false;
-  /** Mode tracé : les appuis sur le champ dessinent le trajet du groupe sélectionné. */
+  /** Mode flèche : le prochain glisser (ou appui) sur le champ donne sa flèche à la sélection. */
   tracing = false;
+  /** Groupe choisi en entier (appui sur le groupe ou sa flèche) ; -1 : sélection rectangulaire. */
+  selGroup = -1;
+  /** Formation enregistrée montrée en aperçu, posée au prochain appui sur le champ. */
+  pendingFormation: PendingFormation | null = null;
+  /** Flèche en cours de modification (monde : départ, poignée, pointe) pour l'aperçu. */
+  private dragArrow: number[] | null = null;
   /** Achats depuis les cases (campagne) ; null = pas d'achat. */
   shop: TileShop | null = null;
   readonly history = new History();
@@ -191,13 +274,15 @@ export class PrepScreen implements ToolHandler {
     this.enemy = enemyFormation(this.battle);
     const draft = parsePattern(this.safeGet(this.draftKey));
     if (draft) this.player.load(draft);
+    this.loadSizes();
     this.buildPalette();
     this.buildTools();
     this.buildLaunch();
     this.buildLevels();
     this.buildFormations();
     this.buildGroups();
-    this.setTool('petit');
+    this.buildSizes();
+    this.setTool('pinceau');
     this.selectKind(0);
     this.refresh();
   }
@@ -217,22 +302,32 @@ export class PrepScreen implements ToolHandler {
     root.replaceChildren();
     for (let k = 0; k < KIND_COUNT; k++) {
       const u = UNITS[k]!;
-      // Case : bouton de choix (icône, placées / possédées), capacité et prix, achats +1 / +10 / Max
-      // ou déblocage. Les achats sont des boutons séparés : ils ne choisissent pas la forme et ne peignent pas.
+      // Case : bouton de choix (icône, « Armée » possédées / capacité, jauge), « À placer : N », prix
+      // à l'unité et achats +1 / +10 / Max (ou déblocage). Les achats sont des boutons séparés : ils ne
+      // choisissent pas la forme et ne peignent pas.
       const tile = make('div', 'tuile');
       tile.dataset.forme = u.id;
       const choice = make('button', 'tuile-choix');
       choice.type = 'button';
       choice.setAttribute('role', 'radio');
       choice.setAttribute('aria-label', u.nom);
+      const armee = make('span', 'tuile-armee');
+      const word = make('span', 'tuile-mot', 'Armée');
       const count = make('span', 'tuile-compte', '0 / 0');
-      choice.append(shapeIcon(k), count);
+      armee.append(word, count);
+      choice.append(shapeIcon(k), armee);
       choice.addEventListener('click', () => this.selectKind(k));
+      const gauge = make('span', 'tuile-jauge');
+      gauge.setAttribute('aria-hidden', 'true');
+      const gaugeFill = make('span', 'tuile-jauge-remplie');
+      gauge.append(gaugeFill);
       const infos = make('div', 'tuile-infos');
-      const cap = make('span', 'tuile-cap');
-      const price = make('span', 'tuile-prix', `${fr(u.or)} or`);
-      infos.append(cap, price);
+      const toPlace = make('span', 'tuile-placer');
+      const price = make('span', 'tuile-prix', `${fr(u.or)} or/u`);
+      infos.append(toPlace, price);
       const buyRow = make('div', 'tuile-achat');
+      buyRow.setAttribute('role', 'group');
+      buyRow.setAttribute('aria-label', `Acheter des ${u.nom}s`);
       const buy: HTMLButtonElement[] = [];
       for (const n of [1, 10, 0]) {
         const b = make('button', '', n > 0 ? `+${n}` : 'Max');
@@ -251,9 +346,9 @@ export class PrepScreen implements ToolHandler {
         if (unlock.dataset.raison) this.cb.message(unlock.dataset.raison);
         else this.shop?.unlock(k);
       });
-      tile.append(choice, infos, buyRow, unlock);
+      tile.append(choice, gauge, infos, buyRow, unlock);
       root.append(tile);
-      this.tiles.push({ root: tile, choice, count, cap, price, buyRow, buy, unlock });
+      this.tiles.push({ root: tile, choice, word, count, gauge, gaugeFill, toPlace, price, infos, buyRow, buy, unlock });
     }
   }
 
@@ -267,7 +362,7 @@ export class PrepScreen implements ToolHandler {
     this.shop.buy(k, n > 0 ? n : max);
   }
 
-  /** Panneau des ordres du groupe (outil Sélection). */
+  /** Panneau des ordres du groupe (outil Ordres). */
   private buildGroups(): void {
     const range = $('ordres-attente') as HTMLInputElement;
     range.max = String(ORDRES_GROUPE.attenteMax);
@@ -278,26 +373,118 @@ export class PrepScreen implements ToolHandler {
       if (range.getAttribute('aria-disabled') === 'true') return;
       this.applyGroup({ attente: clampWait(Number(range.value)) });
     });
-    $('ordres-tracer').addEventListener('click', () => {
-      const b = $('ordres-tracer') as HTMLButtonElement;
+    $('ordres-marche').addEventListener('click', () => this.setOrder('marche'));
+    $('ordres-tenir').addEventListener('click', () => this.setOrder('tenir'));
+    $('ordres-fleche').addEventListener('click', () => {
+      const b = $('ordres-fleche') as HTMLButtonElement;
       if (b.dataset.raison) {
         this.cb.message(b.dataset.raison);
         return;
       }
       this.tracing = !this.tracing;
-      if (this.tracing) this.cb.message(`Tracez le trajet sur le champ : glisser, ou toucher jusqu\u2019à ${ORDRES_GROUPE.pointsMax} points`);
+      if (this.tracing) this.cb.message('Glissez du groupe vers sa destination (ou touchez la destination) · Échap : annuler');
       this.overlayDirty = true;
       this.refresh();
     });
-    $('ordres-sans-trajet').addEventListener('click', () => this.applyGroup({ trajet: [] }));
-    $('ordres-retirer').addEventListener('click', () => {
+    $('ordres-sans-fleche').addEventListener('click', () => this.applyGroup({ trajet: [], fleche: undefined }));
+    $('ordres-supprimer').addEventListener('click', () => {
       const ids = this.selectionIds();
       if (ids.length === 0) return;
       this.history.record(this.player, () => this.player.clearGroupOrder(ids));
       this.tracing = false;
-      this.cb.message('La sélection reprend l\u2019ordre de l\u2019armée');
+      this.selGroup = -1;
+      this.cb.message('Ordre supprimé : ces unités reprennent l\u2019ordre de l\u2019armée');
       this.changed();
     });
+  }
+
+  // ---------------------------------------------------------------- taille du pinceau et de la gomme
+
+  private loadSizes(): void {
+    try {
+      const raw: unknown = JSON.parse(this.safeGet(PREP.cleOutils) ?? 'null');
+      if (raw && typeof raw === 'object') {
+        const o = raw as Record<string, unknown>;
+        if (typeof o.pinceau === 'number') this.sizes.pinceau = clampSize(o.pinceau);
+        if (typeof o.gomme === 'number') this.sizes.gomme = clampSize(o.gomme);
+      }
+    } catch {
+      // mémoire abîmée : tailles par défaut
+    }
+  }
+
+  private saveSizes(): void {
+    try {
+      globalThis.localStorage?.setItem(PREP.cleOutils, JSON.stringify(this.sizes));
+    } catch {
+      // stockage indisponible : sans conséquence
+    }
+  }
+
+  /** Outil dont la taille est affichée (pinceau ou gomme), ou null. */
+  private sizedTool(): SizedTool | null {
+    return this.tool === 'pinceau' || this.tool === 'gomme' ? this.tool : null;
+  }
+
+  /** Change la taille de l'outil courant (ou de `tool`) : 1 à 1 000 unités par coup, mémorisée. */
+  setSize(n: number, tool: SizedTool | null = this.sizedTool()): void {
+    if (!tool) return;
+    this.sizes[tool] = clampSize(n);
+    this.saveSizes();
+    this.overlayDirty = true;
+    this.refreshSizes();
+  }
+
+  private buildSizes(): void {
+    const slider = $('taille-curseur') as HTMLInputElement;
+    const input = $('taille-valeur') as HTMLInputElement;
+    slider.min = '0';
+    slider.max = '1000';
+    input.min = String(PREP.tailleMin);
+    input.max = String(PREP.tailleMax);
+    slider.addEventListener('input', () => this.setSize(sizeFromSlider(Number(slider.value))));
+    input.addEventListener('change', () => this.setSize(Number(input.value)));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') input.blur();
+      e.stopPropagation();
+    });
+    const quick = $('taille-rapides');
+    quick.replaceChildren();
+    for (const v of PREP.taillesRapides) {
+      const b = make('button', '', fr(v));
+      b.type = 'button';
+      b.dataset.taille = String(v);
+      b.title = `${fr(v)} unité${v > 1 ? 's' : ''} par coup`;
+      b.addEventListener('click', () => this.setSize(v));
+      quick.append(b);
+    }
+  }
+
+  private refreshSizes(): void {
+    const tool = this.sizedTool();
+    const panel = $('taille');
+    const show = this.enabled && tool !== null && !this.pasting && !this.pendingFormation;
+    if (panel.hidden === show) panel.hidden = !show;
+    if (!tool) return;
+    const n = this.sizes[tool];
+    $('taille-titre').textContent = tool === 'pinceau' ? 'Pinceau' : 'Gomme';
+    $('taille-unite').textContent = n > 1 ? 'unités par coup' : 'unité par coup';
+    const slider = $('taille-curseur') as HTMLInputElement;
+    const input = $('taille-valeur') as HTMLInputElement;
+    if (document.activeElement !== slider) slider.value = String(sliderFromSize(n));
+    if (document.activeElement !== input) input.value = String(n);
+    for (const b of $('taille-rapides').querySelectorAll<HTMLButtonElement>('button')) {
+      const on = Number(b.dataset.taille) === n;
+      b.classList.toggle('actif', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+  }
+
+  /** Ctrl+molette sur le champ : taille suivante / précédente. Renvoie vrai si la molette est prise. */
+  wheel(deltaY: number, ctrl: boolean): boolean {
+    if (!this.enabled || !ctrl || !this.sizedTool()) return false;
+    if (deltaY !== 0) this.setSize(stepSize(this.sizes[this.sizedTool()!], deltaY < 0 ? 1 : -1));
+    return true;
   }
 
   private waitText(s: number): string {
@@ -392,7 +579,11 @@ export class PrepScreen implements ToolHandler {
     this.tool = t;
     this.pasting = false;
     this.tracing = false;
-    if (t !== 'selection') this.selection = null;
+    this.pendingFormation = null;
+    if (t !== 'ordres') {
+      this.selection = null;
+      this.selGroup = -1;
+    }
     for (const [id, b] of this.toolButtons) {
       b.classList.toggle('actif', id === t);
       b.setAttribute('aria-pressed', String(id === t));
@@ -407,7 +598,7 @@ export class PrepScreen implements ToolHandler {
       t.root.classList.toggle('actif', i === k);
       t.choice.setAttribute('aria-checked', String(i === k));
     });
-    if (this.tool !== 'petit' && this.tool !== 'grand') this.setTool('petit');
+    if (this.tool !== 'pinceau') this.setTool('pinceau');
   }
 
   /**
@@ -442,13 +633,40 @@ export class PrepScreen implements ToolHandler {
       b.title = v === 'marche' ? `MARCHE pour ${scope} : avancer et pousser au contact (M)` : `TENIR pour ${scope} : garder sa place tout le combat (M)`;
     }
     $('lancement').classList.toggle('pour-selection', ids.length > 0);
+    for (const [id, v] of [['ordres-marche', 'marche'], ['ordres-tenir', 'tenir']] as const) {
+      const b = $(id);
+      b.classList.toggle('actif', o === v);
+      b.setAttribute('aria-pressed', String(o === v));
+    }
   }
 
   // ---------------------------------------------------------------- ordres par groupe
 
-  /** Unités dans la sélection courante. */
+  /** Unités dans la sélection courante (le groupe choisi en entier, ou le rectangle encadré). */
   selectionIds(): number[] {
-    return this.selection && !this.pasting ? this.player.idsInRect(this.selection) : [];
+    if (this.pasting || this.pendingFormation) return [];
+    if (this.selGroup >= 0) return this.player.groupIds(this.selGroup);
+    return this.selection ? this.player.idsInRect(this.selection) : [];
+  }
+
+  /** Choisit tout le groupe g (appui sur le groupe, son étiquette ou sa flèche). */
+  selectGroup(g: number): void {
+    this.selGroup = g;
+    this.syncSelection();
+    this.overlayDirty = true;
+    this.refresh();
+  }
+
+  /** Recalcule le cadre d'un groupe choisi (après déplacement, annulation…) ; l'oublie s'il est vide. */
+  private syncSelection(): void {
+    if (this.selGroup < 0) return;
+    const ids = this.player.groupIds(this.selGroup);
+    if (ids.length === 0 || !this.player.groups[this.selGroup]) {
+      this.selGroup = -1;
+      this.selection = null;
+      return;
+    }
+    this.selection = this.player.boundsOf(ids);
   }
 
   /** Ordre de départ pour modifier la sélection : celui de son groupe commun, sinon l'ordre de l'armée. */
@@ -462,13 +680,18 @@ export class PrepScreen implements ToolHandler {
   applyGroup(patch: Partial<GroupDef>): void {
     const ids = this.selectionIds();
     if (ids.length === 0) {
-      this.cb.message('Sélectionnez d\u2019abord des unités (outil Sélection)');
+      this.cb.message('Sélectionnez d\u2019abord des unités (outil Ordres)');
       return;
     }
     const def: GroupDef = { ...this.baseDef(ids), ...patch };
     let g = -1;
     this.history.record(this.player, () => (g = this.player.setGroupOrder(ids, def)));
-    if (g < 0) this.cb.message(`${ORDRES_GROUPE.groupesMax} groupes au plus : retirez l\u2019ordre d\u2019un groupe d\u2019abord`);
+    if (g < 0) this.cb.message(`${ORDRES_GROUPE.groupesMax} groupes au plus : supprimez l\u2019ordre d\u2019un groupe d\u2019abord`);
+    else {
+      // Le groupe reste choisi : on voit et on règle ses ordres tout de suite.
+      this.selGroup = g;
+      this.syncSelection();
+    }
     this.changed();
   }
 
@@ -510,9 +733,17 @@ export class PrepScreen implements ToolHandler {
     this.draftKey = this.draftKeyFor(z);
     this.player.loadAligned(parsePattern(this.safeGet(this.draftKey)) ?? pattern);
     this.history.clear();
+    this.resetModes();
+  }
+
+  /** Oublie sélection, collage, flèche et formation en attente (changement de zone ou de contexte). */
+  private resetModes(): void {
     this.selection = null;
+    this.selGroup = -1;
     this.pasting = false;
     this.tracing = false;
+    this.pendingFormation = null;
+    this.dragArrow = null;
   }
 
   /**
@@ -529,9 +760,7 @@ export class PrepScreen implements ToolHandler {
       const draft = parsePattern(this.safeGet(this.draftKey));
       if (draft) this.player.loadAligned(draft);
       this.history.clear();
-      this.selection = null;
-      this.pasting = false;
-      this.tracing = false;
+      this.resetModes();
     } else {
       this.player.setOwned(owned);
     }
@@ -545,7 +774,8 @@ export class PrepScreen implements ToolHandler {
     if (this.history.undo(this.player)) {
       // La sélection reste (on peut corriger un ordre de suite), sauf si elle ne contient plus rien.
       this.tracing = false;
-      if (this.selection && this.player.idsInRect(this.selection).length === 0) this.selection = null;
+      this.syncSelection();
+      if (this.selGroup < 0 && this.selection && this.player.idsInRect(this.selection).length === 0) this.selection = null;
       this.changed();
     } else {
       this.cb.message('Rien à annuler');
@@ -563,6 +793,7 @@ export class PrepScreen implements ToolHandler {
     let res: 'pose' | 'repose' | 'impossible' = 'pose';
     this.history.record(f, () => (res = f.placeAll()));
     this.selection = null;
+    this.selGroup = -1;
     this.changed();
     const r = res as 'pose' | 'repose' | 'impossible';
     if (r === 'pose') this.cb.message(`${fr(f.count - before)} unités posées (ANNULER pour revenir)`);
@@ -574,16 +805,17 @@ export class PrepScreen implements ToolHandler {
     if (this.player.count === 0) return;
     this.history.record(this.player, () => this.player.clear());
     this.selection = null;
+    this.selGroup = -1;
     this.changed();
     this.cb.message('Formation effacée (ANNULER pour revenir)');
   }
 
   copy(): void {
     if (!this.selection) {
-      this.cb.message('Sélectionnez d’abord des unités (outil Sélection)');
+      this.cb.message('Sélectionnez d’abord des unités (outil Ordres)');
       return;
     }
-    const p = this.player.copy(this.selection);
+    const p = this.selGroup >= 0 ? this.player.copyIds(this.selectionIds()) : this.player.copy(this.selection);
     if (!p) {
       this.cb.message('La sélection est vide');
       return;
@@ -598,7 +830,8 @@ export class PrepScreen implements ToolHandler {
       this.cb.message('Rien à coller : copiez d’abord une sélection');
       return;
     }
-    if (this.tool !== 'selection') this.setTool('selection');
+    if (this.tool !== 'ordres') this.setTool('ordres');
+    this.pendingFormation = null;
     this.pasting = true;
     this.overlayDirty = true;
     this.cb.message('Cliquez sur le champ pour coller (Échap pour annuler)');
@@ -608,9 +841,11 @@ export class PrepScreen implements ToolHandler {
   deleteSelection(): void {
     const sel = this.selection;
     if (!sel) return;
+    const ids = this.selectionIds();
     let n = 0;
-    this.history.record(this.player, () => (n = this.player.deleteRect(sel)));
+    this.history.record(this.player, () => (n = this.player.deleteIds(ids)));
     this.selection = null;
+    this.selGroup = -1;
     if (n > 0) this.cb.message(`${fr(n)} unités retirées`);
     this.changed();
   }
@@ -626,17 +861,51 @@ export class PrepScreen implements ToolHandler {
     this.renderFormations();
   }
 
+  /**
+   * Formation enregistrée : d'abord en aperçu à sa place exacte (gris : unités qui manquent ou hors de
+   * la zone), posée au prochain appui sur le champ (ou Entrée) ; Échap annule.
+   */
   loadFormation(p: Pattern, name: string): void {
+    const f = this.player;
+    const c = f.cols - p.width;
+    const r = Math.round((f.rows - p.height) / 2);
+    this.pasting = false;
+    this.tracing = false;
+    this.pendingFormation = { pattern: p, name, c: p.width === f.cols && p.height === f.rows ? 0 : c, r: p.width === f.cols && p.height === f.rows ? 0 : r };
+    this.showPanel('formations', false);
+    const plan = this.formationPlan()!;
+    const missing = plan.bad.length / 3;
+    this.cb.message(
+      `Aperçu de « ${name} » : ${fr(plan.ok.length / 3)} unités${missing > 0 ? `, ${fr(missing)} manquantes (en gris)` : ''} · touchez le champ ou Entrée pour la poser, Échap pour annuler`,
+    );
+    this.overlayDirty = true;
+    this.refresh();
+  }
+
+  /** Plan de la formation en attente (pose exacte, la formation actuelle étant d'abord vidée). */
+  formationPlan(): (PlacePlan & { idx: number[] }) | null {
+    const pf = this.pendingFormation;
+    return pf ? this.player.pastePlan(pf.pattern, pf.c, pf.r, true) : null;
+  }
+
+  /** Pose la formation en attente (annulable d'un coup). */
+  confirmFormation(): void {
+    const pf = this.pendingFormation;
+    if (!pf) return;
+    this.pendingFormation = null;
     let res = { placed: 0, skipped: 0 };
-    this.history.record(this.player, () => (res = this.player.load(p)));
+    this.history.record(this.player, () => {
+      this.player.clear();
+      res = this.player.paste(pf.pattern, pf.c, pf.r, true);
+    });
     this.selection = null;
+    this.selGroup = -1;
     this.changed();
     this.cb.message(
       res.skipped > 0
-        ? `« ${name} » chargée : ${fr(res.placed)} unités, ${fr(res.skipped)} manquantes (réserve insuffisante)`
-        : `« ${name} » chargée : ${fr(res.placed)} unités`,
+        ? `« ${pf.name} » chargée : ${fr(res.placed)} unités, ${fr(res.skipped)} manquantes (réserve insuffisante)`
+        : `« ${pf.name} » chargée : ${fr(res.placed)} unités`,
     );
-    this.showPanel('formations', false);
   }
 
   fight(): void {
@@ -658,7 +927,14 @@ export class PrepScreen implements ToolHandler {
       else return false;
       return true;
     }
-    if (e.altKey || e.repeat) return false;
+    if (e.altKey) return false;
+    // Taille du pinceau / de la gomme : [ et ] (ou - et +), répétables.
+    if (this.sizedTool() && (e.key === '[' || e.key === ']' || e.key === '-' || e.key === '+' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract')) {
+      const up = e.key === ']' || e.key === '+' || e.code === 'NumpadAdd';
+      this.setSize(stepSize(this.sizes[this.sizedTool()!], up ? 1 : -1));
+      return true;
+    }
+    if (e.repeat) return false;
     const digit = /^Digit([1-8])$/.exec(e.code);
     if (digit) {
       this.selectKind(Number(digit[1]) - 1);
@@ -669,16 +945,16 @@ export class PrepScreen implements ToolHandler {
         this.setTool('vue');
         return true;
       case 'KeyP':
-        this.setTool('petit');
-        return true;
-      case 'KeyG':
-        this.setTool('grand');
+      case 'KeyB':
+        this.setTool('pinceau');
         return true;
       case 'KeyX':
+      case 'KeyE':
         this.setTool('gomme');
         return true;
+      case 'KeyO':
       case 'KeyV':
-        this.setTool('selection');
+        this.setTool('ordres');
         return true;
       case 'KeyM': {
         const ids = this.selectionIds();
@@ -687,13 +963,21 @@ export class PrepScreen implements ToolHandler {
         return true;
       }
       case 'Enter':
-        this.fight();
+        if (this.pendingFormation) this.confirmFormation();
+        else this.fight();
         return true;
       case 'Delete':
       case 'Backspace':
         this.deleteSelection();
         return true;
       case 'Escape':
+        if (this.pendingFormation) {
+          this.pendingFormation = null;
+          this.cb.message('Formation non chargée');
+          this.overlayDirty = true;
+          this.refresh();
+          return true;
+        }
         if (this.tracing) {
           this.tracing = false;
           this.overlayDirty = true;
@@ -703,6 +987,7 @@ export class PrepScreen implements ToolHandler {
         if (this.pasting || this.selection) {
           this.pasting = false;
           this.selection = null;
+          this.selGroup = -1;
           this.overlayDirty = true;
           this.refresh();
           return true;
@@ -742,19 +1027,24 @@ export class PrepScreen implements ToolHandler {
     $('cpt-titre').textContent = `${this.battle.nom} · ennemi en ${ORDER_NAMES[this.battle.ordre]}`;
     $('cpt-roi').textContent = f.king >= 0 ? 'Roi couronné' : 'Pas de Roi';
     $('cpt-roi').classList.toggle('actif', f.king >= 0);
-    // Jauge au-dessus du bandeau : valeur de l'armée peinte face au plafond HÉROÏQUE.
+    // Jauge au-dessus du bandeau : valeur de l'armée peinte face au plafond HÉROÏQUE du niveau
+    // (seules les unités placées comptent : on peut en laisser en réserve).
     const mine = f.value();
     const theirs = this.enemy.value();
-    const ceiling = theirs * ECONOMIE.seuilHeroique;
-    const scale = Math.max(1, theirs * 1.25, mine);
-    const ok = mine > 0 && mine < ceiling;
+    const ceiling = 'plafondHeroique' in this.battle ? this.battle.plafondHeroique : null;
+    const scale = Math.max(1, (ceiling ?? theirs) * 1.6, mine);
+    const ok = ceiling !== null && mine > 0 && mine <= ceiling;
     $('jauge-remplie').style.width = `${(100 * mine) / scale}%`;
-    $('jauge-seuil').style.left = `${(100 * ceiling) / scale}%`;
+    $('jauge-seuil').hidden = ceiling === null;
+    if (ceiling !== null) $('jauge-seuil').style.left = `${(100 * ceiling) / scale}%`;
     $('jauge').classList.toggle('heroique', ok);
-    $('jauge-texte').textContent = `${fr(mine)} / ${fr(Math.ceil(ceiling) - 1)} or HÉROÏQUE${ok ? ' ✓' : ''}`;
+    $('jauge').classList.toggle('depasse', ceiling !== null && mine > ceiling);
+    $('jauge-texte').textContent = ceiling !== null ? `${fr(mine)} / ${fr(ceiling)} or HÉROÏQUE${ok ? ' ✓' : ''}` : `Armée : ${fr(mine)} or`;
     $('jauge').title =
-      `Armée peinte : ${fr(mine)} or · plafond HÉROÏQUE : ${fr(Math.ceil(ceiling) - 1)} or (moins de ${Math.round(ECONOMIE.seuilHeroique * 100)} % ` +
-      `des ${fr(theirs)} or de l'ennemi). Repère doré : le plafond.`;
+      ceiling !== null
+        ? `HÉROÏQUE : gagner avec une armée de ${fr(ceiling)} or au maximum (seules les unités placées comptent : ` +
+          `laissez-en en réserve). Armée placée : ${fr(mine)} or. Repère doré : le plafond.`
+        : `Armée placée : ${fr(mine)} or (bataille d\u2019essai : pas de note).`;
     ($('btn-annuler') as HTMLButtonElement).disabled = this.history.size === 0;
     ($('btn-effacer') as HTMLButtonElement).disabled = f.count === 0;
     ($('btn-tout-placer') as HTMLButtonElement).disabled = f.allPlaced();
@@ -766,16 +1056,19 @@ export class PrepScreen implements ToolHandler {
     }
     ($('btn-copier') as HTMLButtonElement).disabled = !this.selection;
     ($('btn-supprimer') as HTMLButtonElement).disabled = !this.selection;
+    this.refreshSizes();
     ($('btn-coller') as HTMLButtonElement).disabled = !this.clipboard;
     $('btn-coller').classList.toggle('actif', this.pasting);
     ($('btn-combattre') as HTMLButtonElement).disabled = f.count === 0;
     this.refreshOrderButtons();
     this.refreshGroupPanel();
-    $('astuce').textContent = this.pasting
-      ? 'Cliquez pour coller la copie · Échap : annuler'
-      : this.tracing
-        ? `Trajet : glisser, ou toucher jusqu\u2019à ${ORDRES_GROUPE.pointsMax} points · Échap : terminer`
-        : TOOL_HINTS[this.tool];
+    $('astuce').textContent = this.pendingFormation
+      ? `Aperçu de « ${this.pendingFormation.name} » · toucher le champ ou Entrée : poser · Échap : annuler`
+      : this.pasting
+        ? 'Aperçu de la copie sous le curseur (gris : sans place ou sans réserve) · cliquer pour coller · Échap : annuler'
+        : this.tracing
+          ? 'Flèche : glisser du groupe vers sa destination, ou toucher la destination · Échap : annuler'
+          : TOOL_HINTS[this.tool];
     for (const b of document.querySelectorAll<HTMLButtonElement>('.niveau')) b.classList.toggle('actif', b.dataset.niveau === this.battle.id);
   }
 
@@ -785,31 +1078,46 @@ export class PrepScreen implements ToolHandler {
     const u = UNITS[k]!;
     const owned = f.owned[k]!;
     const info = this.shop?.shopTile(k) ?? null;
-    t.count.textContent = `${fr(f.placed[k]!)} / ${fr(owned)}`;
-    t.choice.title = `${u.nom} : ${u.role} · ${fr(f.placed[k]!)} placées sur ${fr(owned)} possédées (touche ${k + 1})`;
-    t.root.classList.toggle('epuise', f.remaining(k) <= 0);
+    const left = Math.max(0, f.remaining(k));
+    // « Armée » : possédées / capacité (campagne) ; en bataille d'essai, la réserve d'essai.
+    const cap = info && info.unlocked ? info.cap : 0;
+    const txt = tileTexts(u.nom, owned, info ? cap : null, f.placed[k]!);
+    t.count.textContent = txt.count;
+    t.word.textContent = 'Armée';
+    t.gauge.hidden = !info || !info.unlocked;
+    t.gaugeFill.style.width = cap > 0 ? `${Math.min(100, (100 * owned) / cap)}%` : '0%';
+    t.toPlace.textContent = txt.toPlace;
+    t.choice.setAttribute('aria-label', txt.label);
+    t.toPlace.classList.toggle('reste', left > 0);
+    t.choice.title = info
+      ? `${u.nom} : ${u.role} · armée ${fr(owned)} sur ${fr(cap)} au plus (capacité) · ${fr(f.placed[k]!)} placées, ${fr(left)} à placer (touche ${k + 1})`
+      : `${u.nom} : ${u.role} · ${fr(owned)} en réserve d\u2019essai · ${fr(f.placed[k]!)} placées, ${fr(left)} à placer (touche ${k + 1})`;
+    t.root.classList.toggle('epuise', left <= 0);
     t.root.classList.toggle('verrouille', info !== null && !info.unlocked);
     t.choice.disabled = owned <= 0;
-    t.cap.textContent = info ? (info.unlocked ? `max ${fr(info.cap)}` : 'verrouillée') : 'essai';
-    t.cap.title = info ? (info.unlocked ? `Capacité : ${fr(info.cap)} au plus` : info.reason) : 'Bataille d\u2019essai : réserve d\u2019essai, pas d\u2019achat';
-    t.price.title = `${fr(u.or)} or l\u2019unité`;
+    t.price.textContent = `${fr(u.or)} or/u`;
+    t.price.title = `Prix : ${fr(u.or)} or par unité`;
+    t.infos.title = info ? '' : 'Bataille d\u2019essai : réserve d\u2019essai, pas d\u2019achat';
+    t.price.hidden = !info;
     t.buyRow.hidden = !info || !info.unlocked;
     t.unlock.hidden = !info || info.unlocked;
     if (info && info.unlocked) {
       const max = info.max;
       const why = (n: number): string => (max >= n ? '' : info.reason || 'Or, capacité ou place insuffisants');
-      setAvailable(t.buy[0]!, max >= 1, `Recruter 1 ${u.nom} pour ${fr(u.or)} or`, why(1));
-      setAvailable(t.buy[1]!, max >= 10, `Recruter 10 ${u.nom} pour ${fr(10 * u.or)} or`, why(10));
-      setAvailable(t.buy[2]!, max >= 1, `Recruter ${fr(max)} ${u.nom} pour ${fr(max * u.or)} or`, why(1));
+      // Le nom accessible commence par le texte visible (+1, +10, Max), puis explique l'achat.
+      setAvailable(t.buy[0]!, max >= 1, `+1 : acheter 1 ${u.nom} pour ${fr(u.or)} or`, why(1));
+      setAvailable(t.buy[1]!, max >= 10, `+10 : acheter 10 ${u.nom}s pour ${fr(10 * u.or)} or`, why(10));
+      setAvailable(t.buy[2]!, max >= 1, `Max : acheter le maximum, ${fr(max)} ${u.nom}${max > 1 ? 's' : ''} pour ${fr(max * u.or)} or`, why(1));
+      for (const b of t.buy) b.setAttribute('aria-label', b.title);
     } else if (info) {
       t.unlock.replaceChildren(make('span', '', 'Débloquer'), make('span', 'tuile-prix', `${fr(info.unlockCost)} or`));
       setAvailable(t.unlock, info.unlockOk, info.reason, info.reason);
     }
   }
 
-  /** Panneau des ordres : visible avec l'outil Sélection quand des unités sont sélectionnées. */
+  /** Panneau des ordres : visible avec l'outil Ordres quand des unités sont choisies. */
   private refreshGroupPanel(): void {
-    const ids = this.tool === 'selection' ? this.selectionIds() : [];
+    const ids = this.tool === 'ordres' ? this.selectionIds() : [];
     const panel = $('ordres');
     const show = this.enabled && ids.length > 0;
     // Pas de recadrage quand la ligne d'ordres apparaît : le terrain bougerait sous la sélection.
@@ -831,14 +1139,16 @@ export class PrepScreen implements ToolHandler {
     range.disabled = tenir;
     range.setAttribute('aria-disabled', String(tenir));
     range.title = tenir ? noMove : 'Attente avant de marcher (1 à 60 s ; tout à gauche : pas d\u2019attente)';
-    const tracer = $('ordres-tracer') as HTMLButtonElement;
-    setAvailable(tracer, !tenir, `Tracer le trajet sur le champ : glisser, ou toucher jusqu\u2019à ${ORDRES_GROUPE.pointsMax} points`, noMove);
+    const arrow = $('ordres-fleche') as HTMLButtonElement;
+    const has = !!def.fleche || def.trajet.length > 0;
+    setAvailable(arrow, !tenir, 'Donner une flèche au groupe : glisser du groupe vers sa destination, puis la courber avec la poignée du milieu', noMove);
     if (tenir) this.tracing = false;
-    tracer.classList.toggle('actif', this.tracing);
-    const pts = def.trajet.length / 2;
-    tracer.textContent = this.tracing ? `TRAJET · ${pts} / ${ORDRES_GROUPE.pointsMax}` : pts > 0 ? `TRAJET · ${pts} pt${pts > 1 ? 's' : ''}` : 'TRAJET';
-    ($('ordres-sans-trajet') as HTMLButtonElement).disabled = pts === 0 || tenir;
-    ($('ordres-retirer') as HTMLButtonElement).disabled = !ids.some((id) => f.grp[id]! >= 0);
+    arrow.classList.toggle('actif', this.tracing);
+    arrow.setAttribute('aria-pressed', String(this.tracing));
+    arrow.textContent = this.tracing ? 'FLÈCHE…' : has ? 'NOUVELLE FLÈCHE' : 'FLÈCHE';
+    ($('ordres-sans-fleche') as HTMLButtonElement).disabled = !has || tenir;
+    ($('ordres-supprimer') as HTMLButtonElement).disabled = !ids.some((id) => f.grp[id]! >= 0);
+    $('ordres-aide').textContent = has && !tenir ? 'Poignées sur le champ : courber (milieu), destination (pointe)' : 'MARCHE / TENIR, attente et flèche pour ces unités';
   }
 
   // ---------------------------------------------------------------- outil (pointeur sur le champ)
@@ -856,8 +1166,12 @@ export class PrepScreen implements ToolHandler {
    * Double-clic : deux appuis proches dans le temps et l'espace, tous deux sur une unité déjà en place
    * (un double-clic sur une case vide peint d'abord, il ne doit pas couronner l'unité qu'il vient de poser).
    */
-  private isDoubleTap(x: number, y: number, onUnit: boolean): boolean {
-    const now = performance.now();
+  /**
+   * Double clic / double tape : mesuré avec l'heure des événements (pas celle du traitement), pour
+   * qu'une image lente entre les deux appuis (téléphone modeste) ne fasse pas manquer le geste.
+   */
+  private isDoubleTap(x: number, y: number, onUnit: boolean, at: number = performance.now()): boolean {
+    const now = at;
     const px = PREP.doubleClicPx * (window.devicePixelRatio || 1);
     const dbl =
       onUnit && this.lastTapOnUnit && now - this.lastTapAt < PREP.doubleClicMs && Math.hypot(x - this.lastTapX, y - this.lastTapY) < px;
@@ -868,24 +1182,168 @@ export class PrepScreen implements ToolHandler {
     return dbl;
   }
 
+  /** Rayon (pixels de l'écran) des poignées et étiquettes sous le doigt ou la souris. */
+  private hitRadius(touch: boolean): number {
+    return (touch ? 22 : 12) * (window.devicePixelRatio || 1);
+  }
+
+  /** Centre (monde) des unités `ids`. */
+  private centerOf(ids: readonly number[]): [number, number] | null {
+    if (ids.length === 0) return null;
+    let sx = 0;
+    let sy = 0;
+    for (const id of ids) {
+      sx += this.player.centerX(id);
+      sy += this.player.centerY(id);
+    }
+    return [sx / ids.length, sy / ids.length];
+  }
+
+  /**
+   * Flèche du groupe g en monde : [départ x, y, poignée x, y, pointe x, y] (null sans flèche, ou en
+   * TENIR). Un ancien trajet est montré par sa flèche équivalente (poignées) ; pendant qu'on modifie
+   * la flèche, c'est l'aperçu.
+   */
+  private arrowOf(g: number): number[] | null {
+    const def = this.player.groups[g];
+    if (!def || def.ordre !== 'marche') return null;
+    this.refreshCenters();
+    if (this.centers[3 * g + 2]! <= 0) return null;
+    const sx = this.centers[3 * g]!;
+    const sy = this.centers[3 * g + 1]!;
+    if (this.dragArrow && this.drag && this.drag.group === g && this.drag.kind !== 'fleche') return this.dragArrow;
+    if (def.fleche && def.fleche.length === 4) return [sx, sy, ...def.fleche];
+    if (def.trajet.length >= 2) return [sx, sy, ...arrowFromTrajet(sx, sy, def.trajet)];
+    return null;
+  }
+
+  /** Poignée (milieu) ou pointe d'une flèche sous (x, y) écran ; le groupe choisi passe en premier. */
+  private handleHit(x: number, y: number, touch: boolean): { g: number; which: 'poignee' | 'pointe' } | null {
+    const r = this.hitRadius(touch);
+    let best: { g: number; which: 'poignee' | 'pointe' } | null = null;
+    let bestD = r;
+    const order = [this.selGroup, ...this.player.groups.map((_, g) => g).filter((g) => g !== this.selGroup)];
+    for (const g of order) {
+      if (g < 0) continue;
+      const a = this.arrowOf(g);
+      if (!a) continue;
+      for (const [which, ax, ay] of [['pointe', a[4]!, a[5]!], ['poignee', a[2]!, a[3]!]] as const) {
+        if (!this.project(ax, ay)) continue;
+        const d = Math.hypot(this.pt.x - x, this.pt.y - y);
+        if (d < bestD - (g === this.selGroup ? 0 : 1e-3)) {
+          bestD = d;
+          best = { g, which };
+        }
+      }
+      if (best && g === this.selGroup) return best;
+    }
+    return best;
+  }
+
+  /** Étiquette d'un groupe sous (x, y) écran (dessinée par drawGroups), ou -1. */
+  private labelHit(x: number, y: number, touch: boolean): number {
+    const pad = touch ? 6 * (window.devicePixelRatio || 1) : 0;
+    for (let g = 0; g < this.labelRects.length; g++) {
+      const b = this.labelRects[g];
+      if (b && x >= b[0]! - pad && x <= b[0]! + b[2]! + pad && y >= b[1]! - pad && y <= b[1]! + b[3]! + pad) return g;
+    }
+    return -1;
+  }
+
+  /** Flèche d'un groupe passant près de (x, y) écran, ou -1. */
+  private curveHit(x: number, y: number, touch: boolean): number {
+    const r = this.hitRadius(touch) * 0.7;
+    const pt = [0, 0];
+    for (let g = 0; g < this.player.groups.length; g++) {
+      const a = this.arrowOf(g);
+      if (!a) continue;
+      const fl = a.slice(2);
+      let px = NaN;
+      let py = NaN;
+      for (let i = 0; i <= 24; i++) {
+        arrowAt(a[0]!, a[1]!, fl, i / 24, pt);
+        if (!this.project(pt[0]!, pt[1]!)) continue;
+        const qx = this.pt.x;
+        const qy = this.pt.y;
+        if (Number.isFinite(px)) {
+          const dx = qx - px;
+          const dy = qy - py;
+          const len2 = dx * dx + dy * dy;
+          const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - px) * dx + (y - py) * dy) / len2)) : 0;
+          if (Math.hypot(x - px - t * dx, y - py - t * dy) <= r) return g;
+        }
+        px = qx;
+        py = qy;
+      }
+    }
+    return -1;
+  }
+
+  /** Point du champ (borné) sous (wx, wy). */
+  private clampField(wx: number, wy: number): [number, number] {
+    const c = this.layout.champ;
+    return [Math.min(c.maxX, Math.max(c.minX, wx)), Math.min(c.maxY, Math.max(c.minY, wy))];
+  }
+
   down(x: number, y: number, e: PointerEvent): void {
     if (!this.toGround(x, y)) return;
     const wx = this.ground[0]!;
     const wy = this.ground[1]!;
     const f = this.player;
-    // Double-clic / double-tape sur un Cercle : Roi (sauf avec la gomme).
+    const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
     const onUnit = f.unitAtWorld(wx, wy) >= 0;
-    if (this.tracing) {
-      const c = this.layout.champ;
-      const px = Math.min(c.maxX, Math.max(c.minX, wx));
-      const py = Math.min(c.maxY, Math.max(c.minY, wy));
-      this.drag = { kind: 'trajet', startX: x, startY: y, lastX: x, lastY: y, wx: px, wy: py, pending: false, moved: false, pts: [px, py] };
-      this.hoverX = x;
-      this.hoverY = y;
-      this.overlayDirty = true;
+    const d: Drag = { kind: 'vue', startX: x, startY: y, lastX: x, lastY: y, wx, wy, pending: false, moved: false, touch, group: -1 };
+    this.drag = d;
+    this.hoverX = x;
+    this.hoverY = y;
+    this.overlayDirty = true;
+    // Formation en attente, collage : l'appui montre l'aperçu, le relâchement pose.
+    if (this.pendingFormation) {
+      d.kind = 'formation';
       return;
     }
-    if (this.tool !== 'gomme' && !this.pasting && this.isDoubleTap(x, y, onUnit)) {
+    if (this.pasting) {
+      d.kind = 'collage';
+      return;
+    }
+    if (this.tool === 'ordres') {
+      // Mode flèche : glisser (ou toucher) donne sa flèche à la sélection.
+      const ids = this.selectionIds();
+      if (this.tracing && ids.length > 0) {
+        d.kind = 'fleche';
+        d.group = this.selGroup;
+        const c = this.centerOf(ids)!;
+        const [ex, ey] = this.clampField(wx, wy);
+        this.dragArrow = [c[0], c[1], (c[0] + ex) / 2, (c[1] + ey) / 2, ex, ey];
+        return;
+      }
+      // Poignée (courber) ou pointe (destination) d'une flèche.
+      const h = this.handleHit(x, y, touch);
+      if (h) {
+        if (this.selGroup !== h.g) this.selectGroup(h.g);
+        d.kind = h.which;
+        d.group = h.g;
+        this.dragArrow = this.arrowOf(h.g);
+        return;
+      }
+      // Étiquette d'un groupe : le choisir ; glisser depuis elle trace sa flèche.
+      const lg = this.labelHit(x, y, touch);
+      if (lg >= 0) {
+        this.selectGroup(lg);
+        const def = f.groups[lg];
+        if (def && def.ordre === 'marche') {
+          d.kind = 'fleche';
+          d.group = lg;
+          const c = this.centerOf(f.groupIds(lg))!;
+          this.dragArrow = [c[0], c[1], c[0], c[1], c[0], c[1]];
+        } else {
+          d.kind = 'groupe';
+        }
+        return;
+      }
+    }
+    // Double-clic / double-tape sur un Cercle : Roi (sauf avec la gomme).
+    if (this.tool !== 'gomme' && this.isDoubleTap(x, y, onUnit, e.timeStamp)) {
       if (!this.kingAllowed) {
         if (onUnit) {
           this.cb.message(this.kingRefusal || 'Le Roi n\u2019est pas disponible');
@@ -903,45 +1361,52 @@ export class PrepScreen implements ToolHandler {
         }
       }
     }
-    const d: Drag = { kind: 'vue', startX: x, startY: y, lastX: x, lastY: y, wx, wy, pending: false, moved: false, pts: [] };
-    if (this.pasting) {
-      d.kind = 'collage';
-    } else if (this.tool === 'vue') {
+    if (this.tool === 'vue') {
       d.kind = 'vue';
-    } else if (this.tool === 'petit' || this.tool === 'grand') {
+    } else if (this.tool === 'pinceau') {
       d.kind = 'peinture';
       this.history.begin(f);
-      if (f.unitAtWorld(wx, wy) >= 0) d.pending = true;
-      else this.paintAt(wx, wy);
+      // Souris : on peint dès l'appui (sauf sur une case occupée : on attend un glissement).
+      // Tactile : l'appui montre l'aperçu, le glisser le déplace, le relâchement pose.
+      // `pending` : l'appui était sur une unité (peut-être la 1re moitié d'un double-tape du Roi).
+      if (onUnit) d.pending = true;
+      else if (!touch) this.paintAt(wx, wy);
     } else if (this.tool === 'gomme') {
       d.kind = 'gomme';
+      d.pending = onUnit;
       this.history.begin(f);
-      if (f.eraseAt(wx, wy)) this.cb.changed();
+      if (!touch && f.eraseN(wx, wy, this.sizes.gomme) > 0) this.cb.changed();
     } else {
       const c = f.cellX(wx);
       const r = f.cellY(wy);
       const s = this.selection;
-      if (s && c >= s.c0 && c < s.c1 && r >= s.r0 && r < s.r1) {
+      const id = f.unitAt(c, r);
+      const g = id >= 0 ? f.grp[id]! : -1;
+      if (s && c >= s.c0 && c < s.c1 && r >= s.r0 && r < s.r1 && (this.selGroup < 0 || g === this.selGroup || id < 0)) {
+        d.kind = 'deplacement';
+        this.moveOffset = [0, 0];
+      } else if (g >= 0 && f.groups[g]) {
+        // Appui sur une unité d'un groupe qui a un ordre : tout le groupe (glisser le déplace).
+        this.selectGroup(g);
         d.kind = 'deplacement';
         this.moveOffset = [0, 0];
       } else {
-        d.kind = 'cadre';
-        this.selection = rectFromCorners(c, r, c, r);
+        const cg = this.curveHit(x, y, touch);
+        if (cg >= 0) {
+          this.selectGroup(cg);
+          d.kind = 'groupe';
+        } else {
+          d.kind = 'cadre';
+          this.selGroup = -1;
+          this.selection = rectFromCorners(c, r, c, r);
+        }
       }
     }
-    void e;
-    this.drag = d;
-    this.hoverX = x;
-    this.hoverY = y;
-    this.overlayDirty = true;
   }
 
-  private brushSize(): number {
-    return this.tool === 'grand' ? PREP.pinceauGrand : PREP.pinceauPetit;
-  }
-
+  /** Coup de pinceau de la taille choisie en (wx, wy). */
   private paintAt(wx: number, wy: number): void {
-    const n = this.player.paint(this.kind, wx, wy, this.brushSize());
+    const n = this.player.stamp(this.kind, wx, wy, this.sizes.pinceau);
     if (n > 0) this.cb.changed();
     else if (this.player.remaining(this.kind) <= 0) this.warnEmpty();
   }
@@ -975,16 +1440,18 @@ export class PrepScreen implements ToolHandler {
     const f = this.player;
     switch (d.kind) {
       case 'peinture':
+        if (d.touch) return; // l'aperçu suit le doigt ; pose au relâchement
         if (d.pending) {
           if (!d.moved) return;
           d.pending = false;
           this.paintAt(d.wx, d.wy);
         }
-        if (f.paintLine(this.kind, d.wx, d.wy, wx, wy, this.brushSize()) > 0) this.cb.changed();
+        if (f.stampLine(this.kind, d.wx, d.wy, wx, wy, this.sizes.pinceau) > 0) this.cb.changed();
         else if (f.remaining(this.kind) <= 0) this.warnEmpty();
         break;
       case 'gomme':
-        if (f.eraseLine(d.wx, d.wy, wx, wy) > 0) this.cb.changed();
+        if (d.touch) return;
+        if (f.eraseNLine(d.wx, d.wy, wx, wy, this.sizes.gomme) > 0) this.cb.changed();
         break;
       case 'cadre': {
         const c0 = f.cellX(d.wx);
@@ -995,34 +1462,63 @@ export class PrepScreen implements ToolHandler {
       case 'deplacement':
         this.moveOffset = [f.cellX(wx) - f.cellX(d.wx), f.cellY(wy) - f.cellY(d.wy)];
         return;
-      case 'collage':
-        return;
-      case 'trajet': {
-        const c = this.layout.champ;
-        const px = Math.min(c.maxX, Math.max(c.minX, wx));
-        const py = Math.min(c.maxY, Math.max(c.minY, wy));
-        // Un point tous les ~1 case : assez pour simplifier le tracé, sans en garder des milliers.
-        if (Math.hypot(px - d.wx, py - d.wy) >= f.cell) d.pts.push(px, py);
-        else return;
-        d.wx = px;
-        d.wy = py;
+      case 'fleche': {
+        const a = this.dragArrow;
+        if (!a) return;
+        const [ex, ey] = this.clampField(wx, wy);
+        this.dragArrow = [a[0]!, a[1]!, (a[0]! + ex) / 2, (a[1]! + ey) / 2, ex, ey];
         return;
       }
+      case 'poignee': {
+        const a = this.dragArrow;
+        if (!a) return;
+        const [mx, my] = this.clampField(wx, wy);
+        this.dragArrow = [a[0]!, a[1]!, mx, my, a[4]!, a[5]!];
+        return;
+      }
+      case 'pointe': {
+        const a = this.dragArrow;
+        if (!a) return;
+        const [ex, ey] = this.clampField(wx, wy);
+        // Une flèche droite le reste (poignée au milieu) ; une flèche courbée garde sa poignée.
+        const straight = arrowBend(a[0]!, a[1]!, a.slice(2)) < 0.5 * f.cell;
+        this.dragArrow = straight ? [a[0]!, a[1]!, (a[0]! + ex) / 2, (a[1]! + ey) / 2, ex, ey] : [a[0]!, a[1]!, a[2]!, a[3]!, ex, ey];
+        return;
+      }
+      case 'collage':
+      case 'formation':
+      case 'groupe':
+        return;
     }
     d.wx = wx;
     d.wy = wy;
   }
 
-  up(x: number, y: number): void {
+  up(upX: number, upY: number): void {
     const d = this.drag;
     this.drag = null;
     this.overlayDirty = true;
+    const arrow = this.dragArrow;
+    this.dragArrow = null;
     if (!d) return;
+    // On pose là où l'aperçu était dessiné (dernière position suivie), pas au point du relâchement
+    // que certains écrans tactiles décalent : ce qui est posé est exactement ce qui était montré.
+    const x = d.touch ? d.lastX : upX;
+    const y = d.touch ? d.lastY : upY;
     const f = this.player;
     switch (d.kind) {
       case 'peinture':
       case 'gomme':
+        // Tactile : un seul coup, là où le doigt est relevé (c'est l'aperçu qu'il voyait).
+        // Un simple appui sur une unité au pinceau ne pose rien (double-tape du Roi).
+        if (d.touch && !(d.kind === 'peinture' && d.pending && !d.moved) && this.toGround(x, y)) {
+          const wx = this.ground[0]!;
+          const wy = this.ground[1]!;
+          if (d.kind === 'peinture') this.paintAt(wx, wy);
+          else f.eraseN(wx, wy, this.sizes.gomme);
+        }
         this.history.end(f);
+        this.cb.changed();
         this.refresh();
         this.saveDraft();
         break;
@@ -1037,12 +1533,15 @@ export class PrepScreen implements ToolHandler {
         const [dc, dr] = this.moveOffset;
         this.moveOffset = [0, 0];
         if (s && (dc !== 0 || dr !== 0)) {
+          const ids = this.selectionIds();
           let res = { moved: 0, kept: 0, dropped: 0 };
-          this.history.record(f, () => (res = f.move(s, dc, dr)));
-          this.selection = { c0: s.c0 + dc, r0: s.r0 + dr, c1: s.c1 + dc, r1: s.r1 + dr };
+          this.history.record(f, () => (res = f.moveIds(ids, dc, dr)));
+          if (this.selGroup >= 0) this.syncSelection();
+          else this.selection = { c0: s.c0 + dc, r0: s.r0 + dr, c1: s.c1 + dc, r1: s.r1 + dr };
           if (res.kept + res.dropped > 0) this.cb.message(`${fr(res.kept + res.dropped)} unités n’ont pas trouvé de place`);
           this.changed();
-          this.saveDraft();
+        } else {
+          this.refresh();
         }
         break;
       }
@@ -1053,34 +1552,49 @@ export class PrepScreen implements ToolHandler {
         let res = { placed: 0, skipped: 0 };
         this.history.record(f, () => (res = f.paste(p, c, r)));
         this.pasting = false;
+        this.selGroup = -1;
         this.selection = { c0: c, r0: r, c1: c + p.width, r1: r + p.height };
         this.cb.message(
           res.skipped > 0 ? `${fr(res.placed)} unités collées, ${fr(res.skipped)} sans place ou sans réserve` : `${fr(res.placed)} unités collées`,
         );
         this.changed();
-        this.saveDraft();
         break;
       }
-      case 'trajet': {
-        const ids = this.selectionIds();
-        if (ids.length === 0) {
-          this.tracing = false;
+      case 'formation':
+        this.confirmFormation();
+        break;
+      case 'fleche': {
+        // Depuis l'étiquette sans glisser : le groupe est seulement choisi.
+        if (!arrow || (!d.moved && !this.tracing)) {
+          this.refresh();
           break;
         }
-        const max = ORDRES_GROUPE.pointsMax;
-        let pts: number[];
-        if (d.moved && d.pts.length >= 4) {
-          // Tracé à main levée : arrivée + points les plus marqués ; le départ est la place du groupe.
-          pts = simplifyTrace(d.pts, max, 3 * f.cell);
-          this.tracing = false;
-        } else {
-          // Appui simple : ajoute un point de passage.
-          pts = [...this.baseDef(ids).trajet, d.pts[0]!, d.pts[1]!].slice(-2 * max);
-          if (pts.length >= 2 * max) this.tracing = false;
+        this.tracing = false;
+        const ids = this.selectionIds();
+        if (ids.length === 0) break;
+        const fl = arrow.slice(2);
+        if (Math.hypot(fl[2]! - arrow[0]!, fl[3]! - arrow[1]!) < f.cell) {
+          this.cb.message('Flèche trop courte : glissez jusqu\u2019à la destination');
+          this.refresh();
+          break;
         }
-        this.applyGroup({ trajet: pts });
+        this.applyGroup({ ordre: 'marche', trajet: [], fleche: fl });
+        this.cb.message('Flèche posée : la poignée du milieu la courbe, la pointe change la destination');
         break;
       }
+      case 'poignee':
+      case 'pointe': {
+        if (!arrow || !d.moved) {
+          this.refresh();
+          break;
+        }
+        if (this.selGroup !== d.group) this.selectGroup(d.group);
+        this.applyGroup({ trajet: [], fleche: arrow.slice(2) });
+        break;
+      }
+      case 'groupe':
+        this.refresh();
+        break;
       case 'vue':
         break;
     }
@@ -1089,6 +1603,7 @@ export class PrepScreen implements ToolHandler {
   cancel(): void {
     const d = this.drag;
     this.drag = null;
+    this.dragArrow = null;
     if (d && (d.kind === 'peinture' || d.kind === 'gomme')) {
       this.history.cancel(this.player);
       this.changed();
@@ -1150,18 +1665,24 @@ export class PrepScreen implements ToolHandler {
     return true;
   }
 
-  /** Fantômes des unités d'un motif dont le coin est en (c, r). */
-  private ghosts(ctx: CanvasRenderingContext2D, cells: readonly number[], c: number, r: number): void {
+  /**
+   * Aperçu d'un plan : chaque unité à sa place exacte, en surbrillance cyan si elle sera posée, en gris
+   * si elle ne peut pas l'être (hors zone, case prise, plus de réserve). Au plus 6 000 de chaque.
+   */
+  private drawPlan(ctx: CanvasRenderingContext2D, plan: PlacePlan): void {
     const f = this.player;
-    const max = Math.min(cells.length, 3 * 6000);
-    for (let i = 0; i + 2 < max; i += 3) {
-      const k = cells[i]!;
-      const fp = f.footprintOf(k);
-      const cc = c + cells[i + 1]!;
-      const rr = r + cells[i + 2]!;
-      // Gris là où l'unité ne pourra pas être posée (hors zone ou case prise).
-      ctx.fillStyle = f.canPlace(k, cc, rr) ? PREP_COLORS.fantome : PREP_COLORS.interdit;
-      if (this.rectPath(ctx, cc + 0.12, rr + 0.12, cc + fp - 0.12, rr + fp - 0.12)) ctx.fill();
+    for (const [list, color] of [
+      [plan.bad, PREP_COLORS.interdit],
+      [plan.ok, PREP_COLORS.fantome],
+    ] as const) {
+      ctx.fillStyle = color;
+      const max = Math.min(list.length, 3 * 6000);
+      for (let i = 0; i + 2 < max; i += 3) {
+        const fp = f.footprintOf(list[i]!);
+        const cc = list[i + 1]!;
+        const rr = list[i + 2]!;
+        if (this.rectPath(ctx, cc + 0.12, rr + 0.12, cc + fp - 0.12, rr + fp - 0.12)) ctx.fill();
+      }
     }
   }
 
@@ -1171,17 +1692,79 @@ export class PrepScreen implements ToolHandler {
     this.player.groupCenters(this.centers);
   }
 
+  /** Étiquettes des groupes (x, y, largeur, hauteur en pixels du calque), pour les toucher. */
+  private readonly labelRects: (number[] | null)[] = [];
+
+  /** Trace une flèche courbe [départ, poignée, pointe] (monde) avec sa pointe ; vrai si visible. */
+  private strokeArrow(ctx: CanvasRenderingContext2D, a: readonly number[], color: string, width: number, head: number): boolean {
+    const fl = a.slice(2);
+    const pt = [0, 0];
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    let px = NaN;
+    let py = NaN;
+    let lx = NaN;
+    let ly = NaN;
+    const steps = 32;
+    for (let i = 0; i <= steps; i++) {
+      arrowAt(a[0]!, a[1]!, fl, i / steps, pt);
+      if (!this.project(pt[0]!, pt[1]!)) return false;
+      lx = px;
+      ly = py;
+      px = this.pt.x;
+      py = this.pt.y;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    const ang = Math.atan2(py - ly, px - lx);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px - head * Math.cos(ang - 0.45), py - head * Math.sin(ang - 0.45));
+    ctx.lineTo(px - head * Math.cos(ang + 0.45), py - head * Math.sin(ang + 0.45));
+    ctx.closePath();
+    ctx.fill();
+    return true;
+  }
+
+  /** Poignée ronde (milieu) ou pointe (losange) d'une flèche. */
+  private drawHandle(ctx: CanvasRenderingContext2D, x: number, y: number, dpr: number, tip: boolean): void {
+    if (!this.project(x, y)) return;
+    const r = (tip ? 6.5 : 6) * dpr;
+    ctx.fillStyle = PREP_COLORS.poigneeFond;
+    ctx.strokeStyle = PREP_COLORS.poignee;
+    ctx.lineWidth = 2 * dpr;
+    ctx.beginPath();
+    if (tip) {
+      ctx.moveTo(this.pt.x, this.pt.y - r);
+      ctx.lineTo(this.pt.x + r, this.pt.y);
+      ctx.lineTo(this.pt.x, this.pt.y + r);
+      ctx.lineTo(this.pt.x - r, this.pt.y);
+      ctx.closePath();
+    } else {
+      ctx.arc(this.pt.x, this.pt.y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.stroke();
+  }
+
   /**
-   * Dessine les groupes : flèche du trajet depuis leur centre et étiquette (numéro, ordre, durée).
+   * Dessine les groupes : flèche (courbe depuis leur centre, ou ancien trajet) et étiquette (numéro,
+   * ordre, durée) ; en préparation avec l'outil Ordres, les poignées des flèches.
    * `time` < 0 : préparation ; sinon temps du combat (compte à rebours de l'attente).
    */
   private drawGroups(ctx: CanvasRenderingContext2D, dpr: number, time: number): void {
     const f = this.player;
     this.refreshCenters();
-    const sel = time < 0 && this.tool === 'selection' ? f.groupOf(this.selectionIds()).g : -1;
+    const prep = time < 0;
+    const sel = prep && this.tool === 'ordres' ? this.selGroup >= 0 ? this.selGroup : f.groupOf(this.selectionIds()).g : -1;
+    const handles = prep && this.tool === 'ordres' && !this.pasting && !this.pendingFormation;
     const fontPx = Math.round(12 * dpr);
     ctx.font = `700 ${fontPx}px system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
+    this.labelRects.length = 0;
     for (let g = 0; g < f.groups.length; g++) {
       const def = f.groups[g];
       const n = this.centers[3 * g + 2]!;
@@ -1189,43 +1772,51 @@ export class PrepScreen implements ToolHandler {
       const cx = this.centers[3 * g]!;
       const cy = this.centers[3 * g + 1]!;
       const color = g === sel ? PREP_COLORS.groupeChoisi : time >= 0 ? PREP_COLORS.groupeFaible : PREP_COLORS.groupe;
-      // Flèche : centre du groupe -> points de passage, pointe sur le dernier.
-      if (def.trajet.length >= 2 && def.ordre === 'marche') {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2 * dpr;
-        ctx.beginPath();
-        let ok = this.project(cx, cy);
-        if (ok) ctx.moveTo(this.pt.x, this.pt.y);
-        let px = this.pt.x;
-        let py = this.pt.y;
-        let lx = px;
-        let ly = py;
-        for (let i = 0; ok && i + 1 < def.trajet.length; i += 2) {
-          ok = this.project(def.trajet[i]!, def.trajet[i + 1]!);
-          if (!ok) break;
-          lx = px;
-          ly = py;
-          px = this.pt.x;
-          py = this.pt.y;
-          ctx.lineTo(px, py);
-        }
-        ctx.stroke();
-        if (ok) {
-          const a = Math.atan2(py - ly, px - lx);
-          const h = 10 * dpr;
-          ctx.fillStyle = color;
+      if (def.ordre === 'marche') {
+        if (def.fleche && def.fleche.length === 4) {
+          const a = this.arrowOf(g);
+          if (a) this.strokeArrow(ctx, a, color, (g === sel ? 2.5 : 2) * dpr, 10 * dpr);
+        } else if (def.trajet.length >= 2) {
+          // Ancien trajet : suivi tel quel (ligne brisée) tant qu'on ne touche pas à ses poignées.
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2 * dpr;
+          ctx.setLineDash([5 * dpr, 4 * dpr]);
           ctx.beginPath();
-          ctx.moveTo(px, py);
-          ctx.lineTo(px - h * Math.cos(a - 0.45), py - h * Math.sin(a - 0.45));
-          ctx.lineTo(px - h * Math.cos(a + 0.45), py - h * Math.sin(a + 0.45));
-          ctx.closePath();
-          ctx.fill();
-          // Points de passage numérotés discrètement (petits ronds).
-          for (let i = 0; i + 1 < def.trajet.length - 2; i += 2) {
-            if (!this.project(def.trajet[i]!, def.trajet[i + 1]!)) continue;
+          let ok = this.project(cx, cy);
+          if (ok) ctx.moveTo(this.pt.x, this.pt.y);
+          let px = this.pt.x;
+          let py = this.pt.y;
+          let lx = px;
+          let ly = py;
+          for (let i = 0; ok && i + 1 < def.trajet.length; i += 2) {
+            ok = this.project(def.trajet[i]!, def.trajet[i + 1]!);
+            if (!ok) break;
+            lx = px;
+            ly = py;
+            px = this.pt.x;
+            py = this.pt.y;
+            ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+          if (ok) {
+            const a = Math.atan2(py - ly, px - lx);
+            const h = 10 * dpr;
+            ctx.fillStyle = color;
             ctx.beginPath();
-            ctx.arc(this.pt.x, this.pt.y, 3 * dpr, 0, Math.PI * 2);
+            ctx.moveTo(px, py);
+            ctx.lineTo(px - h * Math.cos(a - 0.45), py - h * Math.sin(a - 0.45));
+            ctx.lineTo(px - h * Math.cos(a + 0.45), py - h * Math.sin(a + 0.45));
+            ctx.closePath();
             ctx.fill();
+          }
+        }
+        if (handles) {
+          const a = this.arrowOf(g);
+          if (a && (g === sel || this.selGroup < 0)) {
+            if (this.drag && this.drag.group === g && this.dragArrow) this.strokeArrow(ctx, this.dragArrow, PREP_COLORS.poignee, 2 * dpr, 10 * dpr);
+            this.drawHandle(ctx, a[2]!, a[3]!, dpr, false);
+            this.drawHandle(ctx, a[4]!, a[5]!, dpr, true);
           }
         }
       }
@@ -1237,7 +1828,7 @@ export class PrepScreen implements ToolHandler {
         text = def.ordre === 'tenir' ? `${g + 1} · TENIR` : `${g + 1} · départ ${Math.ceil(left)} s`;
       } else {
         const parts = [def.ordre === 'tenir' ? 'TENIR' : def.attente > 0 ? `attend ${def.attente} s` : 'MARCHE'];
-        if (def.ordre === 'marche' && def.trajet.length > 0) parts.push('trajet');
+        if (def.ordre === 'marche' && (def.fleche || def.trajet.length > 0)) parts.push('flèche');
         text = `${g + 1} · ${parts.join(' · ')}`;
       }
       if (!this.project(cx, cy)) continue;
@@ -1245,9 +1836,10 @@ export class PrepScreen implements ToolHandler {
       const hgt = fontPx + 8 * dpr;
       const x0 = this.pt.x - w / 2;
       const y0 = this.pt.y - hgt / 2;
+      if (prep) this.labelRects[g] = [x0, y0, w, hgt];
       ctx.fillStyle = PREP_COLORS.etiquetteFond;
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5 * dpr;
+      ctx.lineWidth = (g === sel ? 2 : 1.5) * dpr;
       ctx.beginPath();
       ctx.roundRect(x0, y0, w, hgt, 4 * dpr);
       ctx.fill();
@@ -1268,6 +1860,33 @@ export class PrepScreen implements ToolHandler {
     this.overlayDirty = true;
   }
 
+  /** Plan de l'aperçu courant sous le pointeur (pinceau, collage, formation, déplacement), ou null. */
+  previewPlan(): PlacePlan | null {
+    const f = this.player;
+    const fp = this.formationPlan();
+    if (fp) return fp;
+    const s = this.selection;
+    if (s && this.drag?.kind === 'deplacement') {
+      const [dc, dr] = this.moveOffset;
+      return dc !== 0 || dr !== 0 ? f.movePlan(this.selectionIds(), dc, dr) : null;
+    }
+    if (!Number.isFinite(this.hoverX) || !this.toGround(this.hoverX, this.hoverY)) return null;
+    const wx = this.ground[0]!;
+    const wy = this.ground[1]!;
+    if (this.pasting && this.clipboard) {
+      const [pc, pr] = this.pasteOrigin(this.clipboard, wx, wy);
+      return f.pastePlan(this.clipboard, pc, pr);
+    }
+    if (this.tool === 'pinceau' && this.drag?.kind !== 'vue') return f.brushPlan(this.kind, wx, wy, this.sizes.pinceau);
+    return null;
+  }
+
+  /** Unités que la gomme retirerait sous le pointeur (aperçu). */
+  erasePreview(): number[] {
+    if (this.tool !== 'gomme' || !Number.isFinite(this.hoverX) || !this.toGround(this.hoverX, this.hoverY)) return [];
+    return this.player.erasePlan(this.ground[0]!, this.ground[1]!, this.sizes.gomme);
+  }
+
   /** Redessine le calque si nécessaire (appelé à chaque image ; la caméra peut avoir bougé). */
   drawOverlay(force: boolean): void {
     const ctx = this.octx;
@@ -1282,16 +1901,24 @@ export class PrepScreen implements ToolHandler {
     ctx.lineWidth = 1.5 * dpr;
     ctx.lineJoin = 'round';
 
-    // Sélection (et fantôme pendant un déplacement).
+    // Formation en attente : toute la formation à sa place exacte, l'armée actuelle voilée.
+    const pf = this.pendingFormation;
+    if (pf) {
+      ctx.fillStyle = PREP_COLORS.etiquetteFond;
+      if (this.rectPath(ctx, 0, 0, f.cols, f.rows)) ctx.fill();
+      this.drawPlan(ctx, this.formationPlan()!);
+      ctx.strokeStyle = PREP_COLORS.pinceau;
+      ctx.setLineDash([6 * dpr, 4 * dpr]);
+      if (this.rectPath(ctx, pf.c, pf.r, pf.c + pf.pattern.width, pf.r + pf.pattern.height)) ctx.stroke();
+      ctx.setLineDash([]);
+      return;
+    }
+
+    // Sélection (et aperçu exact pendant un déplacement).
     const s = this.selection;
-    if (s) {
+    if (s && !this.pasting) {
       const [dc, dr] = this.drag?.kind === 'deplacement' ? this.moveOffset : [0, 0];
-      if (dc !== 0 || dr !== 0) {
-        const ids = f.idsInRect(s);
-        const cells: number[] = [];
-        for (const id of ids) cells.push(f.kinds[id]!, f.col[id]! - s.c0, f.row[id]! - s.r0);
-        this.ghosts(ctx, cells, s.c0 + dc, s.r0 + dr);
-      }
+      if (dc !== 0 || dr !== 0) this.drawPlan(ctx, this.previewPlan() ?? { ok: [], bad: [] });
       ctx.setLineDash([6 * dpr, 4 * dpr]);
       ctx.strokeStyle = PREP_COLORS.selection;
       ctx.fillStyle = PREP_COLORS.selectionFond;
@@ -1302,59 +1929,81 @@ export class PrepScreen implements ToolHandler {
       ctx.setLineDash([]);
     }
 
-    // Ordres par groupe : numéro, durée, flèche du trajet.
+    // Ordres par groupe : numéro, durée, flèche et poignées.
     this.drawGroups(ctx, dpr, -1);
     const d = this.drag;
-    if (d?.kind === 'trajet' && d.pts.length >= 4) {
-      ctx.strokeStyle = PREP_COLORS.groupeChoisi;
-      ctx.setLineDash([4 * dpr, 4 * dpr]);
-      ctx.beginPath();
-      for (let i = 0; i + 1 < d.pts.length; i += 2) {
-        if (!this.project(d.pts[i]!, d.pts[i + 1]!)) break;
-        if (i === 0) ctx.moveTo(this.pt.x, this.pt.y);
-        else ctx.lineTo(this.pt.x, this.pt.y);
-      }
-      ctx.stroke();
+    if (d?.kind === 'fleche' && this.dragArrow) {
+      ctx.setLineDash([6 * dpr, 4 * dpr]);
+      this.strokeArrow(ctx, this.dragArrow, PREP_COLORS.poignee, 2.5 * dpr, 12 * dpr);
       ctx.setLineDash([]);
     }
 
     if (!Number.isFinite(this.hoverX) || !this.toGround(this.hoverX, this.hoverY)) return;
-    const wx = this.ground[0]!;
-    const wy = this.ground[1]!;
-    const c = f.cellX(wx);
-    const r = f.cellY(wy);
 
     if (this.pasting && this.clipboard) {
       const p = this.clipboard;
-      const [pc, pr] = this.pasteOrigin(p, wx, wy);
-      this.ghosts(ctx, p.cells, pc, pr);
+      const [pc, pr] = this.pasteOrigin(p, this.ground[0]!, this.ground[1]!);
+      this.drawPlan(ctx, this.previewPlan() ?? { ok: [], bad: [] });
       ctx.strokeStyle = PREP_COLORS.pinceau;
       ctx.setLineDash([6 * dpr, 4 * dpr]);
       if (this.rectPath(ctx, pc, pr, pc + p.width, pr + p.height)) ctx.stroke();
       ctx.setLineDash([]);
       return;
     }
-    if (this.tool === 'petit' || this.tool === 'grand') {
-      const size = this.brushSize();
-      const c0 = c - Math.floor(size / 2);
-      const r0 = r - Math.floor(size / 2);
-      const inZone = c0 + size > 0 && r0 + size > 0 && c0 < f.cols && r0 < f.rows;
-      const ok = inZone && f.remaining(this.kind) > 0;
-      ctx.strokeStyle = ok ? PREP_COLORS.pinceau : PREP_COLORS.interdit;
-      ctx.fillStyle = PREP_COLORS.pinceauFond;
-      if (this.rectPath(ctx, c0, r0, c0 + size, r0 + size)) {
-        if (ok) ctx.fill();
-        ctx.stroke();
+    if (this.tool === 'pinceau' && d?.kind !== 'vue') {
+      // Aperçu exact du coup : unités posées (cyan) et refusées (gris), et le contour du bloc.
+      const plan = this.previewPlan();
+      if (!plan) return;
+      this.drawPlan(ctx, plan);
+      const all = [...plan.ok, ...plan.bad];
+      let c0 = Infinity;
+      let r0 = Infinity;
+      let c1 = -Infinity;
+      let r1 = -Infinity;
+      for (let i = 0; i + 2 < all.length; i += 3) {
+        const fp = f.footprintOf(all[i]!);
+        c0 = Math.min(c0, all[i + 1]!);
+        r0 = Math.min(r0, all[i + 2]!);
+        c1 = Math.max(c1, all[i + 1]! + fp);
+        r1 = Math.max(r1, all[i + 2]! + fp);
       }
+      ctx.strokeStyle = plan.ok.length > 0 ? PREP_COLORS.pinceau : PREP_COLORS.interdit;
+      if (Number.isFinite(c0) && this.rectPath(ctx, c0, r0, c1, r1)) ctx.stroke();
+      this.drawCount(ctx, dpr, plan.ok.length / 3, this.sizes.pinceau);
     } else if (this.tool === 'gomme') {
-      const id = f.unitAt(c, r);
+      // Aperçu de la gomme : les unités qui seront retirées.
+      const ids = this.erasePreview();
+      ctx.fillStyle = PREP_COLORS.gommeFond;
       ctx.strokeStyle = PREP_COLORS.gomme;
-      if (id >= 0) {
+      for (const id of ids.slice(0, 6000)) {
         const fp = f.footprintOf(f.kinds[id]!);
-        if (this.rectPath(ctx, f.col[id]!, f.row[id]!, f.col[id]! + fp, f.row[id]! + fp)) ctx.stroke();
-      } else if (f.inside(c, r) && this.rectPath(ctx, c, r, c + 1, r + 1)) {
-        ctx.stroke();
+        if (this.rectPath(ctx, f.col[id]!, f.row[id]!, f.col[id]! + fp, f.row[id]! + fp)) {
+          ctx.fill();
+          if (ids.length <= 200) ctx.stroke();
+        }
       }
+      const c = f.cellX(this.ground[0]!);
+      const r = f.cellY(this.ground[1]!);
+      if (ids.length === 0 && f.inside(c, r) && this.rectPath(ctx, c, r, c + 1, r + 1)) ctx.stroke();
+      this.drawCount(ctx, dpr, ids.length, this.sizes.gomme);
     }
+  }
+
+  /** Nombre d'unités du coup affiché près du pointeur (« 37 / 50 »). */
+  private drawCount(ctx: CanvasRenderingContext2D, dpr: number, n: number, size: number): void {
+    if (size <= 1 || !Number.isFinite(this.hoverX)) return;
+    const text = n === size ? fr(n) : `${fr(n)} / ${fr(size)}`;
+    const fontPx = Math.round(12 * dpr);
+    ctx.font = `700 ${fontPx}px system-ui, sans-serif`;
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 10 * dpr;
+    const x0 = this.hoverX + 14 * dpr;
+    const y0 = this.hoverY - 26 * dpr;
+    ctx.fillStyle = PREP_COLORS.etiquetteFond;
+    ctx.beginPath();
+    ctx.roundRect(x0, y0, w, fontPx + 8 * dpr, 4 * dpr);
+    ctx.fill();
+    ctx.fillStyle = PREP_COLORS.etiquetteTexte;
+    ctx.fillText(text, x0 + 5 * dpr, y0 + (fontPx + 8 * dpr) / 2);
   }
 }

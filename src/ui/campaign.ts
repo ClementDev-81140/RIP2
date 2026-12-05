@@ -285,7 +285,9 @@ export class CampaignScreen implements TileShop {
       const gold = r.victoires > 0 ? `rejouer : ${fr(ECONOMIE.partRejoue * 100)} % des ennemis tués` : `prime ${fr(l.prime)} or`;
       const best = r.meilleurTemps !== null ? ` · record ${fr(r.meilleurTemps, 1)} s` : '';
       info.append(make('span', 'magenta', `${fr(f.count)} ennemis${f.waveCount > 0 ? ` (dont ${fr(f.waveCount)} en vagues)` : ''} · ${fr(f.value)} or`), document.createTextNode(` · ${gold}${best}`));
-      item.append(head, info);
+      const hero = make('span', `niveau-heroique${r.heroique ? ' obtenu' : ''}`, `HÉROÏQUE : gagner avec une armée de ${fr(l.plafondHeroique)} or au maximum${r.heroique ? ' ✓' : ''}`);
+      hero.title = 'Seules les unités placées comptent : laissez des unités en réserve.';
+      item.append(head, info, hero);
       if (open) {
         item.append(make('span', 'niveau-desc', `${l.description} Ordre ennemi : ${ORDER_NAMES[l.ordre]}${l.roi ? ', avec Roi' : ''}${l.ameliorations?.length ? `, aguerri (${l.ameliorations.length} améliorations)` : ''}.${l.objectif === 'survivre' ? ` Objectif : tenir ${fr(l.dureeMax)} s.` : ''}`));
       } else {

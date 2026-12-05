@@ -12,6 +12,17 @@
  */
 import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
+/** Outil de préparation (pinceau, gomme, ordres, vue), avec sa taille en unités par coup. */
+async function outil(page: Page, id: 'vue' | 'pinceau' | 'gomme' | 'ordres', taille?: number): Promise<void> {
+  await page.locator(`[data-outil="${id}"]`).click();
+  if (taille !== undefined) {
+    await page.locator('#taille-valeur').fill(String(taille));
+    await page.locator('#taille-valeur').press('Enter');
+    await page.waitForTimeout(50);
+  }
+}
+
+
 const base = process.argv[2] ?? 'http://localhost:4173/';
 const outDir = process.argv[3] ?? 'docs/captures';
 
@@ -95,7 +106,7 @@ async function drag(page: Page, x0: number, y0: number, x1: number, y1: number, 
 
 async function shot(page: Page, name: string): Promise<void> {
   await page.waitForTimeout(250);
-  await page.screenshot({ path: `${outDir}/etape3-${name}.png` });
+  await page.screenshot({ path: `${outDir}/etape3-${name}.png`, timeout: 180_000 });
   console.log(`     capture ${outDir}/etape3-${name}.png`);
 }
 
@@ -143,10 +154,11 @@ try {
   ok(await page.locator('#btn-combattre').isDisabled(), 'COMBATTRE désactivé tant que rien n’est peint');
   await shot(page, 'preparation-vide-1280x720');
 
-  // Peinture : un coup de pinceau petit (7x7) en Cercles.
+  // Peinture : un coup de pinceau de 49 unités (bloc 7x7) en Cercles.
+  await outil(page, 'pinceau', 49);
   await click(page, -30, 0);
   s = await st(page);
-  ok(s.placed[0] === 49, 'un clic au pinceau petit pose 7x7 = 49 Cercles', `${s.placed[0]}`);
+  ok(s.placed[0] === 49, 'un clic au pinceau de taille 49 pose 7x7 = 49 Cercles', `${s.placed[0]}`);
 
   // Sélection, copier, coller.
   await page.keyboard.press('v');
@@ -167,14 +179,14 @@ try {
   // Carrés au pinceau grand, en glissant.
   await page.keyboard.press('Escape');
   await page.keyboard.press('2');
-  await page.keyboard.press('g');
+  await outil(page, 'pinceau', 64);
   await drag(page, -18, -20, -18, 20, 20);
   s = await st(page);
-  ok(s.placed[1] === 50, 'glisser au pinceau grand pose des Carrés, sans dépasser la réserve', `${s.placed[1]} / 50`);
+  ok(s.placed[1] === 50, 'glisser au pinceau (64) pose des Carrés, sans dépasser la réserve', `${s.placed[1]} / 50`);
 
   // Triangles, puis ANNULER (Ctrl+Z), puis à nouveau.
   await page.keyboard.press('3');
-  await page.keyboard.press('p');
+  await outil(page, 'pinceau', 49);
   await drag(page, -40, -12, -40, 12, 16);
   s = await st(page);
   const tri = s.placed[2]!;
@@ -186,14 +198,14 @@ try {
   s = await st(page);
   ok(s.placed[2] === tri, 'le même geste repeint les mêmes Triangles', `${s.placed[2]}`);
 
-  // Gomme : une unité à la fois.
-  await page.locator('[data-outil="gomme"]').click();
+  // Gomme de taille 1 : une unité à la fois.
+  await outil(page, 'gomme', 1);
   await click(page, -40, -12); // premier coup du geste : la réserve (50) s'épuise avant la fin du trait
   s = await st(page);
   ok(s.placed[2] === tri - 1, 'la gomme retire une seule unité', `${tri} -> ${s.placed[2]}`);
 
   // Peindre hors zone : refusé.
-  await page.locator('[data-outil="petit"]').click();
+  await outil(page, 'pinceau', 49);
   await page.keyboard.press('4');
   await click(page, 0, 0);
   s = await st(page);
@@ -233,6 +245,8 @@ try {
   ok(sum(s.placed) === 0 && !s.king, 'EFFACER vide le champ');
   await page.locator('#btn-formations').click();
   await page.locator('#formations-liste .formation button', { hasText: 'Charger' }).click();
+  await page.keyboard.press('Enter'); // aperçu de la formation : Entrée la pose
+  await page.waitForTimeout(150);
   await page.waitForTimeout(100);
   s = await st(page);
   ok(
@@ -355,19 +369,20 @@ try {
   await tp.touchscreen.tap(...(await css(tp, -34, 0)));
   await tp.waitForTimeout(300);
   const [rx, ry] = await css(tp, -34, 0);
-  // Double tape envoyée directement (DevTools) : sans GPU, `touchscreen.tap` attend une image
-  // (jusqu'à 600 ms ici), ce qui dépassait le délai du double-clic (PREP.doubleClicMs).
-  {
-    const cdp = await tp.context().newCDPSession(tp);
-    const touch = (type: 'touchStart' | 'touchEnd'): Promise<unknown> =>
-      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: rx, y: ry, id: 1, radiusX: 4, radiusY: 4, force: 1 }] });
-    await touch('touchStart');
-    await touch('touchEnd');
-    await tp.waitForTimeout(90);
-    await touch('touchStart');
-    await touch('touchEnd');
-    await cdp.detach();
-  }
+  // Double tape envoyée depuis la page (deux appuis tactiles à 90 ms) : sans GPU, chaque événement
+  // envoyé par DevTools attend une image (plus d'une seconde ici), bien au-delà du délai du double
+  // clic (PREP.doubleClicMs) ; le geste lui-même est mesuré avec l'heure des événements.
+  await tp.evaluate(`(async () => {
+    const cv = document.querySelector('#scene');
+    const tapAt = (id) => {
+      const o = { pointerId: id, pointerType: 'touch', isPrimary: true, clientX: ${rx}, clientY: ${ry}, button: 0, buttons: 1, bubbles: true };
+      cv.dispatchEvent(new PointerEvent('pointerdown', o));
+      cv.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0 }));
+    };
+    tapAt(101);
+    await new Promise((r) => setTimeout(r, 90));
+    tapAt(102);
+  })()`);
   await tp.waitForTimeout(300);
   s = await st(tp);
   ok(s.king, 'au doigt : double tape sur un Cercle couronne le Roi');

@@ -418,6 +418,11 @@ body:not([data-mode='preparation']) #bas {
   color: var(--texte-fort);
 }
 
+/* Armée au-dessus du plafond HÉROÏQUE : remplissage gris rayé, texte normal (jamais de rouge). */
+.jauge.depasse .jauge-remplie {
+  background: repeating-linear-gradient(-45deg, var(--texte-faible) 0 4px, #4a5562 4px 8px);
+}
+
 #dock {
   position: static;
   display: flex;
@@ -502,6 +507,74 @@ body:not([data-mode='preparation']) #bas {
   font-size: 0.8rem;
 }
 
+#ordres-marche.actif,
+#ordres-tenir.actif,
+#ordres-fleche.actif {
+  border-color: var(--cyan);
+  color: var(--texte-fort);
+  box-shadow: inset 0 0 0 1px var(--cyan);
+}
+
+/* Taille du pinceau / de la gomme : curseur logarithmique, saisie directe, tailles rapides. */
+#taille {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.35rem 0.6rem;
+}
+
+#taille[hidden] {
+  display: none;
+}
+
+#taille-curseur {
+  flex: 1 1 8rem;
+  min-width: 6rem;
+  max-width: 16rem;
+  accent-color: var(--cyan);
+}
+
+.taille-saisie {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+#taille-valeur {
+  width: 4.6rem;
+  min-height: 1.9rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--bord-fort);
+  border-radius: 0.25rem;
+  background: var(--bouton);
+  color: var(--texte-fort);
+  font: inherit;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.taille-rapides {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.taille-rapides button {
+  min-width: 2.4rem;
+  padding: 0 0.4rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.taille-rapides button.actif {
+  border-color: var(--cyan);
+  color: var(--texte-fort);
+  box-shadow: inset 0 0 0 1px var(--cyan);
+}
+
 .dock-groupe {
   display: flex;
   flex-direction: column;
@@ -566,14 +639,12 @@ button.carre {
   flex: none;
 }
 
-.pastille.petit {
-  width: 0.6rem;
-  height: 0.6rem;
-}
-
-.pastille.grand {
+.pastille.pinceau {
   width: 1rem;
   height: 1rem;
+  background:
+    linear-gradient(currentColor, currentColor) 0 0 / 0.3rem 0.3rem no-repeat,
+    linear-gradient(currentColor, currentColor) 100% 100% / 0.3rem 0.3rem no-repeat;
 }
 
 /*
@@ -581,6 +652,18 @@ button.carre {
  * la capacité et le prix, et les achats (+1, +10, Max) ou le déblocage. Les colonnes s'élargissent
  * au besoin plutôt que de couper un nombre.
  */
+.dock-formes {
+  gap: 0.2rem;
+}
+
+.palette-legende {
+  margin: 0;
+  font-size: 0.66rem;
+  color: var(--texte-faible);
+  text-align: center;
+  white-space: nowrap;
+}
+
 #palette {
   display: grid;
   grid-template-columns: repeat(4, minmax(6.4rem, auto));
@@ -620,11 +703,56 @@ button.carre {
   stroke-linejoin: round;
 }
 
+/* « Armée » au-dessus du grand « possédées / capacité ». */
+.tuile-armee {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.tuile-mot {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--texte-faible);
+}
+
 .tuile-compte {
-  font-size: 0.85rem;
+  font-size: 1.05rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--texte-fort);
+  white-space: nowrap;
+}
+
+/* Jauge possédées / capacité. */
+.tuile-jauge {
+  position: relative;
+  height: 0.25rem;
+  margin: 0 0.2rem;
+  border-radius: 0.15rem;
+  background: #1a222c;
+  overflow: hidden;
+}
+
+.tuile-jauge-remplie {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  border-radius: 0.15rem;
+  background: var(--cyan);
+}
+
+.tuile-placer {
+  color: var(--texte-fort);
+  font-weight: 700;
+}
+
+.tuile-placer.reste {
+  color: var(--cyan);
 }
 
 .tuile-infos {
@@ -666,7 +794,8 @@ button.tuile-debloquer {
   font-size: 0.68rem;
 }
 
-.tuile.verrouille .tuile-infos {
+.tuile.verrouille .tuile-infos,
+.tuile.verrouille .tuile-jauge {
   display: none;
 }
 
@@ -684,6 +813,10 @@ button.tuile-debloquer {
 
 .tuile.epuise .tuile-compte {
   color: var(--texte-faible);
+}
+
+.tuile.epuise .tuile-jauge-remplie {
+  background: var(--texte-faible);
 }
 
 .tuile.epuise .icone-forme {
@@ -916,6 +1049,15 @@ button.fermer {
 }
 
 .niveau-nom {
+  color: var(--texte-fort);
+}
+
+.niveau-heroique {
+  font-size: 0.78rem;
+  color: var(--or);
+}
+
+.niveau-heroique.obtenu {
   color: var(--texte-fort);
 }
 
@@ -1260,7 +1402,19 @@ body[data-mode='combat'] .astuce {
     order: -1;
     width: auto;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: stretch;
+  }
+  /* Or et places sur la 1re ligne, MARCHE / TENIR et COMBATTRE sur la 2e (rien ne déborde à 390 px). */
+  #lancement .places {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+  }
+  #lancement .ordre {
+    flex: 1 1 auto;
+  }
+  #lancement .combattre {
+    flex: 1 1 8rem;
   }
   #lancement .or {
     min-width: 6.5rem;
@@ -1282,6 +1436,14 @@ body[data-mode='combat'] .astuce {
   }
   .ordres-attente input {
     width: 6rem;
+  }
+  #taille-curseur {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .taille-rapides button {
+    min-width: 2.2rem;
+    padding: 0 0.25rem;
   }
 }
 

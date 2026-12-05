@@ -48,7 +48,14 @@ function cleanGroups(o: Record<string, unknown>, units: number): { groupes: Patt
     if ((r.ordre !== 'marche' && r.ordre !== 'tenir') || typeof r.attente !== 'number' || !Number.isFinite(r.attente)) return null;
     if (!Array.isArray(r.trajet) || r.trajet.length % 2 !== 0 || r.trajet.length > 2 * ORDRES_GROUPE.pointsMax) return null;
     if (!r.trajet.every((v: unknown) => typeof v === 'number' && Number.isFinite(v))) return null;
-    groupes.push({ ordre: r.ordre, attente: r.attente, trajet: r.trajet as number[] });
+    // Flèche (depuis les retours de préparation) : facultative ; abîmée, elle est ignorée.
+    const fl = r.fleche;
+    const okArrow = Array.isArray(fl) && fl.length === 4 && fl.every((v: unknown) => typeof v === 'number' && Number.isFinite(v));
+    groupes.push(
+      okArrow
+        ? { ordre: r.ordre, attente: r.attente, trajet: r.trajet as number[], fleche: fl as number[] }
+        : { ordre: r.ordre, attente: r.attente, trajet: r.trajet as number[] },
+    );
   }
   for (const v of gc as unknown[]) if (typeof v !== 'number' || !Number.isInteger(v) || v < -1 || v >= groupes.length) return null;
   return { groupes, groupeCases: gc as number[] };

@@ -6,6 +6,7 @@
   "ordre": "marche",
   "roi": true,
   "prime": 200,
+  "plafondHeroique": 830,
   "dureeMax": 240,
   "blocs": [
     {"forme": "cerfVolant", "x": 15, "y": -8, "profondeur": 1, "largeur": 1},

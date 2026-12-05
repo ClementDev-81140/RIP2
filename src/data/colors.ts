@@ -66,8 +66,9 @@ export const PREP_COLORS = {
   pinceau: 'rgba(0, 229, 255, 0.9)',
   pinceauFond: 'rgba(0, 229, 255, 0.08)',
   fantome: 'rgba(0, 229, 255, 0.45)',
-  /** Gomme et suppression : gris clair neutre (jamais de rouge). */
+  /** Gomme et suppression : gris clair neutre (jamais de rouge) ; fond des unités qui seront retirées. */
   gomme: 'rgba(220, 226, 234, 0.95)',
+  gommeFond: 'rgba(220, 226, 234, 0.35)',
   /** Sélection : blanc cassé neutre. */
   selection: 'rgba(230, 237, 245, 0.95)',
   selectionFond: 'rgba(230, 237, 245, 0.07)',
@@ -79,6 +80,9 @@ export const PREP_COLORS = {
   groupeChoisi: 'rgba(238, 243, 248, 1)',
   etiquetteFond: 'rgba(9, 13, 19, 0.88)',
   etiquetteTexte: '#eef3f8',
+  /** Poignées de la flèche (milieu : courber ; pointe : destination). */
+  poignee: 'rgba(255, 210, 90, 1)',
+  poigneeFond: 'rgba(9, 13, 19, 0.9)',
 } as const;
 
 /** Effets visuels du combat (projectiles, particules, Roi). Les teintes d'équipe restent cyan / magenta. */

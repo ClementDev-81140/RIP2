@@ -14,8 +14,13 @@ export const ORDER_NAMES: Readonly<Record<OrderId, string>> = { marche: 'MARCHE'
 export const ORDRES_GROUPE = {
   /** Groupes par armée. */
   groupesMax: 16,
-  /** Points de passage par trajet. */
-  pointsMax: 3,
+  /**
+   * Points de passage par trajet. La flèche (courbe à une poignée) est échantillonnée en 1 point
+   * (droite) à `pointsMax` points (très courbée) ; les anciens trajets de 3 points restent lisibles.
+   */
+  pointsMax: 6,
+  /** Écart (unités de monde) entre la poignée et le milieu de la corde par point ajouté à la flèche. */
+  courbureParPoint: 3,
   /** ATTENDRE puis MARCHER : durée réglable (s). */
   attenteMin: 1,
   attenteMax: 60,

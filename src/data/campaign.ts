@@ -22,8 +22,7 @@ export const ECONOMIE = {
   bonusMaitrise: 0.25,
   /** DÉCISIVE : victoire avec au moins cette part de la valeur de son armée en vie [Choix]. */
   seuilDecisive: 0.5,
-  /** HÉROÏQUE : victoire avec une armée valant moins que cette part de l'armée ennemie [Choix]. */
-  seuilHeroique: 0.8,
+  // HÉROÏQUE : plafond en or propre à chaque niveau (`plafondHeroique`), plus de part fixe de l'ennemi.
 } as const;
 
 /** Objectif d'un niveau : détruire l'armée ennemie (défaut), ou tenir jusqu'à la fin du chronomètre. */
@@ -50,6 +49,11 @@ export interface CampaignLevel {
   readonly blocs: readonly EnemyBlock[];
   /** Prime de première victoire (or). */
   readonly prime: number;
+  /**
+   * Note HÉROÏQUE : gagner avec une armée placée valant au plus ce plafond (or). Choisi niveau par
+   * niveau pour qu'une armée qui le respecte gagne vraiment (docs/PROGRESSION.md, tests/heroique.test.ts).
+   */
+  readonly plafondHeroique: number;
   /**
    * Chronomètre (s). Objectif `aneantir` : au-delà, égalité (comptée comme une défaite).
    * Objectif `survivre` : victoire si l'armée du joueur tient jusque-là.

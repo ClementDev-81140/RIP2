@@ -31,6 +31,8 @@ export interface ToolHandler {
   /** Survol sans bouton (souris) : aperçu du pinceau. */
   hover(x: number, y: number): void;
   leave(): void;
+  /** Molette : vrai si l'outil l'a prise (Ctrl+molette = taille du pinceau ou de la gomme). */
+  wheel?(deltaY: number, ctrl: boolean): boolean;
 }
 
 /**
@@ -70,7 +72,11 @@ export class CameraInput {
   }
 
   private readonly onDown = (e: PointerEvent): void => {
-    this.canvas.setPointerCapture(e.pointerId);
+    try {
+      this.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Pointeur déjà relâché (tape très brève sur un appareil lent) : le geste continue sans capture.
+    }
     const s = this.scale();
     const x = e.offsetX * s;
     const y = e.offsetY * s;
@@ -154,6 +160,7 @@ export class CameraInput {
 
   private readonly onWheel = (e: WheelEvent): void => {
     e.preventDefault();
+    if (this.tool?.active() && this.tool.wheel?.(e.deltaY, e.ctrlKey || e.metaKey)) return;
     const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
     const steps = (-e.deltaY * unit) / 100;
     const s = this.scale();

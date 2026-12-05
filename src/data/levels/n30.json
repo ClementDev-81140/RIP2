@@ -5,7 +5,7 @@
   "description": "Une ville en état de siège. Pendant que vous attaquez ses portes, ses renforts sortent par l’arrière en deux vagues.",
   "ordre": "tenir",
   "roi": true,
-  "prime": 4750,
+  "prime": 2000,
   "dureeMax": 480,
   "blocs": [
     {"forme": "carre", "x": 25, "y": 0, "profondeur": 14, "largeur": 110},

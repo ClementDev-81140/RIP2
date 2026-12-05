@@ -5,7 +5,7 @@
   "description": "Un centre qui tient et deux ailes de cavalerie prêtes à refermer la pince.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 320,
+  "prime": 140,
   "dureeMax": 240,
   "blocs": [
     {"forme": "carre", "x": 15, "y": 0, "profondeur": 3, "largeur": 24},

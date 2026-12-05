@@ -5,7 +5,7 @@
   "description": "Des Cerfs-volants percent les lignes, suivis de près par une masse de Cercles et de Losanges.",
   "ordre": "marche",
   "roi": true,
-  "prime": 490,
+  "prime": 200,
   "dureeMax": 240,
   "blocs": [
     {"forme": "cerfVolant", "x": 15, "y": -8, "profondeur": 1, "largeur": 1},

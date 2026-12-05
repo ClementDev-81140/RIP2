@@ -5,7 +5,7 @@
   "description": "Trois vagues de plus en plus lourdes. La dernière apporte des Hexagones.",
   "ordre": "marche",
   "roi": false,
-  "prime": 2730,
+  "prime": 1150,
   "dureeMax": 360,
   "blocs": [
     {"forme": "cercle", "x": 23, "y": 0, "profondeur": 22, "largeur": 110},

@@ -5,7 +5,7 @@
   "description": "Des Losanges chargent sur les ailes. Un mur de Carrés les arrête net.",
   "ordre": "marche",
   "roi": false,
-  "prime": 140,
+  "prime": 80,
   "dureeMax": 180,
   "blocs": [
     {"forme": "losange", "x": 16, "y": -16, "profondeur": 3, "largeur": 4},

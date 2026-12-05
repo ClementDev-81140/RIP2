@@ -5,7 +5,7 @@
   "description": "Le centre ennemi tient pendant que sa cavalerie fait le tour par le nord pour tomber sur vos arrières.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 1680,
+  "prime": 710,
   "dureeMax": 300,
   "blocs": [
     {"forme": "carre", "x": 18, "y": 0, "profondeur": 12, "largeur": 40, "attente": 40},

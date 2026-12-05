@@ -5,7 +5,7 @@
   "description": "Cinq vagues. Les premières sont légères ; les dernières sont un mur de Carrés et de Cerfs-volants.",
   "ordre": "marche",
   "roi": false,
-  "prime": 4490,
+  "prime": 1890,
   "dureeMax": 480,
   "blocs": [
     {"forme": "cercle", "x": 25.5, "y": 0, "profondeur": 27, "largeur": 110},

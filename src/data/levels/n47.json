@@ -5,7 +5,7 @@
   "description": "Un dédale de bâtiments et de rochers en chicane. Les routes se croisent ; les archers ennemis tiennent les sorties.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 9170,
+  "prime": 3870,
   "dureeMax": 600,
   "blocs": [
     {"forme": "carre", "x": 30, "y": 0, "profondeur": 12, "largeur": 170, "attente": 35},

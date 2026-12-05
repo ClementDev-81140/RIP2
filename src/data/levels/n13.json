@@ -5,7 +5,7 @@
   "description": "L’ennemi attend derrière la rivière, archers en tête de pont. Il faut passer les ponts sous les flèches.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 1020,
+  "prime": 430,
   "dureeMax": 300,
   "blocs": [
     {"forme": "carre", "x": 22.5, "y": -20, "profondeur": 13, "largeur": 14, "attente": 25},

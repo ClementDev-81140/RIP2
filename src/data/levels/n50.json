@@ -5,7 +5,7 @@
   "description": "Finale. La capitale : rempart, ville basse en ruelles, citadelle du Roi, et ses armées de secours qui arrivent par les flancs. Tout ce que vous avez appris.",
   "ordre": "tenir",
   "roi": true,
-  "prime": 9950,
+  "prime": 4200,
   "dureeMax": 720,
   "blocs": [
     {"forme": "carre", "x": 25, "y": 0, "profondeur": 6, "largeur": 170},

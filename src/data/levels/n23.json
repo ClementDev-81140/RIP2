@@ -5,7 +5,7 @@
   "description": "L’ennemi tient le terrain en face ; ses hordes arrivent par les deux flancs. Ne vous laissez pas prendre en tenaille.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 2970,
+  "prime": 1250,
   "dureeMax": 360,
   "blocs": [
     {"forme": "carre", "x": 17, "y": 0, "profondeur": 10, "largeur": 107, "attente": 30},

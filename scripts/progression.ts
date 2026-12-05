@@ -25,8 +25,12 @@ import { KIND_COUNT, UNITS, kindIndex, type ShapeId } from '../src/data/units.ts
 import { enemyFormation, enemySummary, placedWaves } from '../src/prep/battle.ts';
 import { AUTO_VARIANTS, type AutoVariant, autoFormation, scaleCounts } from '../src/progress/autoformation.ts';
 import { campaignSetup, outcomeFromResult } from '../src/progress/battle.ts';
-import { applyBattle, armyGold, buySkill, notesOf, perksOfSave, recruit, type BattleOutcome } from '../src/progress/economy.ts';
+import { applyBattle, armyCells, armyGold, battleReward, buySkill, maxRecruit, notesOf, perksOfSave, placesDisponibles, recruit, type BattleOutcome } from '../src/progress/economy.ts';
+import { footprint } from '../src/prep/formation.ts';
+import { EMPTY_RECORD } from '../src/progress/save.ts';
+import { SKILLS } from '../src/data/skills.ts';
 import { type SaveState, newSave } from '../src/progress/save.ts';
+import { perksOf } from '../src/progress/perks.ts';
 import { runBattle } from '../src/sim/battle.ts';
 
 const MAX_ESSAIS = 16;
@@ -91,8 +95,8 @@ function spend(s: SaveState): { save: SaveState; achats: string[] } {
     const k = kindIndex(id);
     if (!p.debloque[k]) continue;
     const want = Math.floor((budget * part) / UNITS[k]!.or);
-    const room = p.capacite[k]! - s.armee[k]!;
-    const n = Math.min(want, room, Math.floor(s.or / UNITS[k]!.or));
+    // maxRecruit : capacité, or et place sur le champ.
+    const n = Math.min(want, maxRecruit(s, k));
     if (n > 0) {
       const r = recruit(s, k, n);
       if (r.ok) s = r.save;
@@ -101,7 +105,7 @@ function spend(s: SaveState): { save: SaveState; achats: string[] } {
   for (const id of ['cercle', 'carre', 'triangle', 'losange'] as ShapeId[]) {
     const k = kindIndex(id);
     if (!p.debloque[k]) continue;
-    const n = Math.min(p.capacite[k]! - s.armee[k]!, Math.floor(s.or / UNITS[k]!.or));
+    const n = maxRecruit(s, k);
     if (n > 0) {
       const r = recruit(s, k, n);
       if (r.ok) s = r.save;
@@ -136,6 +140,33 @@ if (DE > 1) {
 }
 let problemes = 0;
 let heroiques = 0;
+
+// ---------------------------------------------------------------- joueur adroit
+// Gagne chaque niveau au premier essai, avec DÉCISIVE (sans HÉROÏQUE), en tuant tout : or reçu =
+// (part × valeur ennemie + prime) × (1 + bonus DÉCISIVE) × compétences d'or + primes des lourds,
+// avec les compétences d'or du joueur simulé au même niveau (approximation). Il ne doit jamais
+// pouvoir tout acheter : arbre complet + armée maximale (capacités et place) coûtent plus que son or.
+let orAdroit = 0;
+const COUT_ARBRE = SKILLS.reduce((a, sk) => a + sk.cout, 0);
+function enemyKills(level: CampaignLevel): number[] {
+  const out = new Array<number>(KIND_COUNT).fill(0);
+  for (const b of [...level.blocs, ...(level.vagues ?? []).flatMap((v) => v.blocs)]) out[kindIndex(b.forme)]! += b.profondeur * b.largeur;
+  return out;
+}
+/** Or de l'armée la plus chère qui tient à la fois dans les capacités maximales et dans la place disponible. */
+function armeeMaxPermise(s: SaveState): number {
+  const cap = perksOf(SKILLS.map((x) => x.id)).capacite;
+  let room = placesDisponibles(s);
+  let gold = 0;
+  // Les plus chères par case d'abord.
+  const ks = Array.from({ length: KIND_COUNT }, (_, k) => k).sort((a, b) => UNITS[b]!.or / footprint(b) ** 2 - UNITS[a]!.or / footprint(a) ** 2);
+  for (const k of ks) {
+    const n = Math.min(cap[k]!, Math.floor(room / footprint(k) ** 2));
+    gold += n * UNITS[k]!.or;
+    room -= n * footprint(k) ** 2;
+  }
+  return gold;
+}
 const t0 = performance.now();
 console.log(`Progression simulée, niveaux ${DE} à ${A} (joueur à règle fixe, voir l’en-tête du script)\n`);
 console.log('Niv. | Unités ennemies | Valeur ennemie | Prime | Essais | Armée (or) | Rapport | Gagné avec       | Temps   | Notes      | Or après | Armée min. gagnante | HÉROÏQUE possible | Verdict');
@@ -230,6 +261,16 @@ for (const level of CAMPAIGN) {
       verdict,
     ].join(' | '),
   );
+  {
+    const kills = enemyKills(level);
+    // valeurEnnemie 0 : jamais HÉROÏQUE (donc jamais MAÎTRISÉ) ; valeurFin = valeurDepart : DÉCISIVE.
+    const o: BattleOutcome = { victoire: true, temps: 60, valeurDepart: 1, valeurFin: 1, valeurEnnemie: 0, pertesEnnemies: kills };
+    orAdroit += battleReward(EMPTY_RECORD, level, o, perksOfSave(save)).total;
+    const tout = COUT_ARBRE + armeeMaxPermise(save);
+    console.log(
+      `       joueur adroit : ${fr(orAdroit)} or gagnés en tout · tout acheter (arbre ${fr(COUT_ARBRE)} + armée max. ${fr(tout - COUT_ARBRE)}) : ${fr(tout)} or · ${orAdroit < tout ? `il lui manque ${fr(tout - orAdroit)} or : il doit choisir` : 'PEUT TOUT ACHETER'} · place ${fr(armyCells(save.armee))} / ${fr(placesDisponibles(save))} cases`,
+    );
+  }
   if (DETAIL || achatsNiveau.length > 0) console.log(`       achats : ${achatsNiveau.join(', ') || 'aucun'} · armée : ${composition(save.armee)}`);
   if (DETAIL) console.log(`       calcul : ${fr((performance.now() - tl) / 1000, 0)} s`);
   if (ETAT) writeFileSync(ETAT, JSON.stringify(save));

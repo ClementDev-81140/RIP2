@@ -5,7 +5,7 @@
   "description": "Une avalanche : plus de vingt mille soldats d’un seul bloc. Tenez le choc.",
   "ordre": "marche",
   "roi": false,
-  "prime": 9430,
+  "prime": 3980,
   "dureeMax": 660,
   "blocs": [
     {"forme": "carre", "x": 15, "y": 0, "profondeur": 6, "largeur": 200},

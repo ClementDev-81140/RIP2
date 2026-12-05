@@ -5,7 +5,7 @@
   "description": "Un Hexagone avance au centre. Les flèches le touchent à peine : il faut le submerger.",
   "ordre": "marche",
   "roi": false,
-  "prime": 185,
+  "prime": 100,
   "dureeMax": 240,
   "blocs": [
     {"forme": "hexagone", "x": 14, "y": 0, "profondeur": 1, "largeur": 1},

@@ -5,7 +5,7 @@
   "description": "Une ligne de Carrés protège des Cercles. Débloquez de nouvelles formes dans les Améliorations.",
   "ordre": "marche",
   "roi": false,
-  "prime": 70,
+  "prime": 80,
   "dureeMax": 180,
   "blocs": [
     {"forme": "carre", "x": 16, "y": 0, "profondeur": 1, "largeur": 12},

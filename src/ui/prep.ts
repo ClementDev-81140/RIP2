@@ -46,6 +46,8 @@ export interface ShopTile {
 /** Achats depuis les cases de forme (fourni par la campagne ; absent en bataille d'essai et en duel). */
 export interface TileShop {
   shopTile(kind: number): ShopTile;
+  /** Place sur le champ : cases occupées par toute l'armée possédée / cases disponibles. */
+  places(): { occupees: number; disponibles: number };
   buy(kind: number, n: number): void;
   unlock(kind: number): void;
 }
@@ -310,6 +312,7 @@ export class PrepScreen implements ToolHandler {
     }
     $('btn-annuler').addEventListener('click', () => this.undo());
     $('btn-effacer').addEventListener('click', () => this.clearAll());
+    $('btn-tout-placer').addEventListener('click', () => this.placeAll());
     $('btn-copier').addEventListener('click', () => this.copy());
     $('btn-coller').addEventListener('click', () => this.startPaste());
     $('btn-supprimer').addEventListener('click', () => this.deleteSelection());
@@ -549,6 +552,24 @@ export class PrepScreen implements ToolHandler {
     }
   }
 
+  /** Pose toute la réserve (si la place libre est trop morcelée, l'armée entière est reposée). */
+  placeAll(): void {
+    const f = this.player;
+    if (f.allPlaced()) {
+      this.cb.message('Tout est déjà placé');
+      return;
+    }
+    const before = f.count;
+    let res: 'pose' | 'repose' | 'impossible' = 'pose';
+    this.history.record(f, () => (res = f.placeAll()));
+    this.selection = null;
+    this.changed();
+    const r = res as 'pose' | 'repose' | 'impossible';
+    if (r === 'pose') this.cb.message(`${fr(f.count - before)} unités posées (ANNULER pour revenir)`);
+    else if (r === 'repose') this.cb.message('Place libre trop morcelée : toute l\u2019armée a été reposée en bloc (ANNULER pour revenir)');
+    else this.cb.message('Cette zone est trop petite pour toute l\u2019armée : les unités restantes attendent en réserve');
+  }
+
   clearAll(): void {
     if (this.player.count === 0) return;
     this.history.record(this.player, () => this.player.clear());
@@ -736,6 +757,13 @@ export class PrepScreen implements ToolHandler {
       `des ${fr(theirs)} or de l'ennemi). Repère doré : le plafond.`;
     ($('btn-annuler') as HTMLButtonElement).disabled = this.history.size === 0;
     ($('btn-effacer') as HTMLButtonElement).disabled = f.count === 0;
+    ($('btn-tout-placer') as HTMLButtonElement).disabled = f.allPlaced();
+    const pl = this.shop?.places() ?? null;
+    $('places').hidden = pl === null;
+    if (pl) {
+      $('places-montant').textContent = `${fr(pl.occupees)} / ${fr(pl.disponibles)}`;
+      $('places').classList.toggle('plein', pl.occupees >= pl.disponibles);
+    }
     ($('btn-copier') as HTMLButtonElement).disabled = !this.selection;
     ($('btn-supprimer') as HTMLButtonElement).disabled = !this.selection;
     ($('btn-coller') as HTMLButtonElement).disabled = !this.clipboard;
@@ -769,7 +797,7 @@ export class PrepScreen implements ToolHandler {
     t.unlock.hidden = !info || info.unlocked;
     if (info && info.unlocked) {
       const max = info.max;
-      const why = (n: number): string => (max >= n ? '' : info.reason || 'Or ou capacité insuffisants');
+      const why = (n: number): string => (max >= n ? '' : info.reason || 'Or, capacité ou place insuffisants');
       setAvailable(t.buy[0]!, max >= 1, `Recruter 1 ${u.nom} pour ${fr(u.or)} or`, why(1));
       setAvailable(t.buy[1]!, max >= 10, `Recruter 10 ${u.nom} pour ${fr(10 * u.or)} or`, why(10));
       setAvailable(t.buy[2]!, max >= 1, `Recruter ${fr(max)} ${u.nom} pour ${fr(max * u.or)} or`, why(1));

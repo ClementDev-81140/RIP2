@@ -28,8 +28,10 @@ const DIR = join(ROOT, 'src/data/levels');
 const VALEURS: readonly [number, number][] = [
   [10, 1725], [15, 4620], [20, 11613], [25, 24012], [30, 26500], [40, 31000], [50, 36000],
 ];
+// Primes réduites après le test des niveaux 1 à 10 (docs/RETOURS_EQUILIBRAGE.md : 600 → 250 au
+// niveau 10) ; la suite garde la même forme, à environ 42 % des repères du cahier.
 const PRIMES: readonly [number, number][] = [
-  [10, 600], [15, 1300], [20, 2250], [25, 3450], [50, 9950],
+  [10, 250], [15, 550], [20, 950], [25, 1450], [50, 4200],
 ];
 
 function interp(points: readonly [number, number][], n: number, geometric: boolean): number {

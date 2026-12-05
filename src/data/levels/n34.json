@@ -5,7 +5,7 @@
   "description": "Un défilé entre deux masses rocheuses : un passage de vingt pas. L’ennemi l’attend à la sortie.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 5790,
+  "prime": 2440,
   "dureeMax": 540,
   "blocs": [
     {"forme": "carre", "x": 32, "y": 0, "profondeur": 20, "largeur": 140, "attente": 30},

@@ -38,9 +38,12 @@ La page s'ouvre sur la **campagne** (niveau 1, 0 or et 5 Cercles), à l'écran d
 - en haut : NIVEAUX (les 10 niveaux, débloqués un à un, et les batailles d'essai), ARMÉE
   (recruter avec l'or, exporter / importer / recommencer la sauvegarde), AMÉLIORATIONS (l'arbre des
   62 améliorations : clic pour le détail, « Acheter » ou double-clic) et l'or disponible ;
-- l'or vient des batailles : 40 % de la valeur des ennemis tués tant que le niveau n'est pas gagné
-  (même en cas de défaite), une prime à la première victoire, 20 % sur un niveau rejoué ; notes
-  DÉCISIVE (+50 %), HÉROÏQUE, MAÎTRISÉ (+50 % de plus) et étoiles par niveau ;
+- l'or vient des batailles : 35 % de la valeur des ennemis tués tant que le niveau n'est pas gagné
+  (même en cas de défaite), une prime à la première victoire, 10 % sur un niveau rejoué ; notes
+  DÉCISIVE (+25 %), HÉROÏQUE, MAÎTRISÉ (+25 % de plus) et étoiles par niveau ;
+- l'armée possédée doit tenir dans la zone de déploiement : « Places : occupées / disponibles » en
+  bas (Cercle, Carré, Triangle, Losange : 1 case ; Pentagone, Cerf-volant, Chevron : 4 ;
+  Hexagone : 9) ; TOUT PLACER pose toute la réserve ;
 - la progression est enregistrée automatiquement dans le navigateur.
 
 Préparer l'armée :

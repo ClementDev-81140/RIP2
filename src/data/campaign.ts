@@ -14,12 +14,12 @@ export const ECONOMIE = {
   orDepart: 0,
   armeeDepart: { cercle: 5 } as Readonly<Partial<Record<ShapeId, number>>>,
   /** Niveau jamais gagné : part de la valeur des ennemis tués, victoire ou défaite [Fans]. */
-  partPremiere: 0.4,
+  partPremiere: 0.35,
   /** Niveau déjà gagné : part de la valeur des ennemis tués [Fans]. */
-  partRejoue: 0.2,
-  /** Bonus d'or des notes [Fans] : DÉCISIVE, et MAÎTRISÉ (bataille à la fois DÉCISIVE et HÉROÏQUE) [Choix]. */
-  bonusDecisive: 0.5,
-  bonusMaitrise: 0.5,
+  partRejoue: 0.1,
+  /** Bonus d'or des notes [Fans, réduits après test : RETOURS_EQUILIBRAGE] : DÉCISIVE, et MAÎTRISÉ (bataille à la fois DÉCISIVE et HÉROÏQUE) [Choix]. */
+  bonusDecisive: 0.25,
+  bonusMaitrise: 0.25,
   /** DÉCISIVE : victoire avec au moins cette part de la valeur de son armée en vie [Choix]. */
   seuilDecisive: 0.5,
   /** HÉROÏQUE : victoire avec une armée valant moins que cette part de l'armée ennemie [Choix]. */

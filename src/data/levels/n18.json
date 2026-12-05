@@ -5,7 +5,7 @@
   "description": "Deux bras de rivière aux ponts décalés : l’ennemi serpente pour vous atteindre. Ses colonnes arrivent l’une après l’autre.",
   "ordre": "marche",
   "roi": false,
-  "prime": 1870,
+  "prime": 790,
   "dureeMax": 300,
   "blocs": [
     {"forme": "carre", "x": 25, "y": 0, "profondeur": 10, "largeur": 59},

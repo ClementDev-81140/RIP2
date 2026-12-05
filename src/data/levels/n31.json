@@ -5,7 +5,7 @@
   "description": "Des pâtés de maisons découpent le champ en trois rues. Les tirs ne traversent pas les murs : chaque rue est un combat.",
   "ordre": "marche",
   "roi": false,
-  "prime": 5010,
+  "prime": 2110,
   "dureeMax": 480,
   "blocs": [
     {"forme": "carre", "x": 28, "y": 0, "profondeur": 16, "largeur": 140},

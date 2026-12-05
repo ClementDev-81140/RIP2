@@ -5,7 +5,7 @@
   "description": "Une petite citadelle abrite le noyau dur de l’ennemi et son Roi. Son armée de campagne l’entoure.",
   "ordre": "tenir",
   "roi": true,
-  "prime": 6310,
+  "prime": 2660,
   "dureeMax": 540,
   "blocs": [
     {"forme": "carre", "x": 25, "y": 0, "profondeur": 14, "largeur": 140, "attente": 40},

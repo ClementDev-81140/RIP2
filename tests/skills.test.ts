@@ -103,8 +103,10 @@ function outcome(over: Partial<BattleOutcome> = {}): BattleOutcome {
   };
 }
 
+/** Sauvegarde avec ces améliorations et toute la campagne gagnée (la plus grande zone : la place ne limite pas). */
 function saveWith(skills: string[], or = 1_000_000): SaveState {
-  return { ...newSave(), or, competences: skills };
+  const niveaux = Object.fromEntries(CAMPAIGN.map((l) => [l.id, { ...EMPTY_RECORD, victoires: 1 }]));
+  return { ...newSave(), or, competences: skills, niveaux };
 }
 
 // ---------------------------------------------------------------------------------------------

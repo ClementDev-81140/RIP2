@@ -72,7 +72,12 @@ RECRUTEMENT) :
   dès un achat ;
 - chaque tuile de forme montre placées / possédées, la capacité et le prix unitaire, avec
   **+1**, **+10** et **Max** ; un bouton impossible reste visible, grisé, et dit pourquoi (or,
-  capacité) ; acheter ne déclenche pas de peinture ;
+  capacité, « Plus de place sur le champ ») ; « Max » respecte l'or, la capacité et la place ;
+  acheter ne déclenche pas de peinture ;
+- « **Places : occupées / disponibles** » (cases de toute l'armée possédée / place du §6) dans la
+  barre du bas, en campagne ; bouton **TOUT PLACER** : pose toute la réserve dans les cases libres
+  (si la place libre est trop morcelée pour les grosses formes, l'armée entière est reposée en
+  bloc ; ANNULER revient en arrière) ;
 - une forme verrouillée montre et achète son déblocage, avec les mêmes prérequis que l'arbre ;
 - un achat est définitif : ANNULER ne l'annule pas ;
 - pas d'achat en Essai ni en Duel (tuiles sans boutons) ;
@@ -84,12 +89,21 @@ RECRUTEMENT) :
 l'or, l'ordre et COMBATTRE restant visibles. Un test automatique le vérifie à 390x844, 600x535,
 1280x720 et 3840x2160.
 
-## 6. Or [Fans, interprétation à confirmer]
+## 6. Or [Fans, interprétation à confirmer ; parts réduites après test, RETOURS_EQUILIBRAGE]
 - Départ : 0 or, 5 Cercles gratuits.
-- Niveau non réussi auparavant : chaque ennemi vaincu paie 40 % de sa valeur, victoire ou défaite.
-- Première victoire : prime de niveau en plus.
-- Niveau rejoué : 20 % de la valeur des ennemis vaincus.
-- Notes : DÉCISIVE +50 %, MAÎTRISÉ (3 étoiles) +50 %.
+- Niveau non réussi auparavant : chaque ennemi vaincu paie 35 % de sa valeur, victoire ou défaite
+  (40 % chez les fans).
+- Première victoire : prime de niveau en plus (voir §9).
+- Niveau rejoué : 10 % de la valeur des ennemis vaincus (20 % chez les fans).
+- Notes : DÉCISIVE +25 %, MAÎTRISÉ (3 étoiles) +25 % (+50 % chez les fans).
+- Valeurs dans `src/data/campaign.ts` (`ECONOMIE`). Retour du propriétaire après les niveaux 1 à
+  10 : « on gagne trop d'or ». Repère : un joueur adroit (premier essai, DÉCISIVE partout) ne doit
+  jamais pouvoir tout acheter et doit choisir entre recruter et améliorer (`npm run progression`).
+- **Place sur le champ** [Choix] : les cases occupées par toute l'armée possédée (1 case par
+  forme de base, 4 pour Pentagone, Cerf-volant et Chevron, 9 pour l'Hexagone) ne dépassent jamais
+  la surface de la plus grande zone de déploiement des niveaux débloqués (donnée de niveau,
+  calculée). Un achat au-delà est refusé (« Plus de place sur le champ »). Une ancienne sauvegarde
+  au-dessus de la limite perd l'excédent (le moins d'or par case d'abord), remboursé au prix d'achat.
 - Aucune perte définitive de troupes.
 - [Choix] DÉCISIVE = victoire avec au moins 50 % de la valeur de son armée en vie.
   HÉROÏQUE = victoire avec une armée valant moins que 80 % de l'armée ennemie.
@@ -165,15 +179,21 @@ les effectifs (`*cap*`) fixent la capacité affichée sur chaque tuile [Choix, r
 - Villes (murs, portes, brèches) aux niveaux 10, 20, 30, 40, 50 [Fans].
 - Repères de difficulté [Fans, démo à 25 niveaux, chiffres incohérents entre eux] :
 
-| Niveau | Valeur ennemie (or) | Prime 1re victoire |
-|---|---|---|
-| 1 | 5 | 30 |
-| 2 | 56 | 70 |
-| 5 | 508 | 185 |
-| 10 | 1725 | 600 |
-| 15 | 4620 | 1300 |
-| 20 | 11613 | 2250 |
-| 25 | 24012 | 3450 |
+| Niveau | Valeur ennemie (or) | Prime 1re victoire (fans) | Prime RIP2 [Choix] |
+|---|---|---|---|
+| 1 | 5 | 30 | 30 |
+| 2 | 56 | 70 | 80 |
+| 5 | 508 | 185 | 100 |
+| 10 | 1725 | 600 | 250 |
+| 15 | 4620 | 1300 | 550 |
+| 20 | 11613 | 2250 | 950 |
+| 25 | 24012 | 3450 | 1 450 |
+| 50 | - | - | 4 200 |
+
+[Choix, RETOURS_EQUILIBRAGE] Primes des niveaux 1 à 10 : 30, 80, 100, 80, 100, 120, 140, 170,
+200, 250 ; au-delà, la même courbe à environ 42 % des repères des fans (`scripts/generer-niveaux.ts`).
+La zone de déploiement du joueur est une donnée de niveau (`zoneJoueur`) : les grandes batailles
+l'agrandissent, et la place disponible pour l'armée avec elle (§6).
 
 [Choix] Étaler cette courbe sur 50 niveaux, jusqu'à des batailles d'environ 30 000 unités,
 puis ajuster avec un simulateur sans affichage. Compositions et cartes **inventées pour RIP2**.

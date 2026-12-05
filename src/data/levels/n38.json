@@ -5,7 +5,7 @@
   "description": "Un goulet entre des bâtiments, et des hordes qui s’y engouffrent par vagues. Bouchez-le.",
   "ordre": "marche",
   "roi": false,
-  "prime": 6830,
+  "prime": 2880,
   "dureeMax": 540,
   "blocs": [
     {"forme": "carre", "x": 27, "y": 0, "profondeur": 10, "largeur": 123},

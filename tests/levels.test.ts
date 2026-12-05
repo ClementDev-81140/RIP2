@@ -72,7 +72,9 @@ describe('Campagne : 50 niveaux décrits en JSON (cahier §9)', () => {
   });
 
   it('primes croissantes', () => {
-    for (let i = 1; i < CAMPAIGN.length; i++) expect(CAMPAIGN[i]!.prime).toBeGreaterThan(CAMPAIGN[i - 1]!.prime);
+    // Niveaux 1 à 10 : primes fixées à la main (RETOURS_EQUILIBRAGE) ; ensuite, croissantes.
+    expect(CAMPAIGN.slice(0, 10).map((l) => l.prime)).toEqual([30, 80, 100, 80, 100, 120, 140, 170, 200, 250]);
+    for (let i = 10; i < CAMPAIGN.length; i++) expect(CAMPAIGN[i]!.prime).toBeGreaterThan(CAMPAIGN[i - 1]!.prime);
   });
 
   it('chaque bloc ennemi est posé en entier, sur aucun obstacle, dans le champ ; le terrain laisse la zone du joueur libre', () => {

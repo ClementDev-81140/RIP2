@@ -5,7 +5,7 @@
   "description": "Une ville : deux enceintes murées, chacune percée d’une porte, de part et d’autre d’une grand-rue gardée par le Roi. Forcez la rue, ou brisez les portes (Pentagones et Cerfs-volants frappent fort les murs) pour déloger les archers.",
   "ordre": "tenir",
   "roi": true,
-  "prime": 600,
+  "prime": 250,
   "dureeMax": 300,
   "terrain": [
     {"type": "mur", "x0": 16, "x1": 18, "y0": -36, "y1": -8},

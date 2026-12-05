@@ -5,7 +5,7 @@
   "description": "Objectif : tenir 4 minutes face à une marée de soldats, qui arrivent de face, de derrière et des côtés.",
   "ordre": "marche",
   "roi": false,
-  "prime": 8650,
+  "prime": 3650,
   "dureeMax": 240,
   "blocs": [
     {"forme": "cercle", "x": 25.5, "y": 0, "profondeur": 27, "largeur": 170},

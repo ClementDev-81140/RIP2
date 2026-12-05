@@ -5,7 +5,7 @@
   "description": "Un fleuve en crue, deux ponts étroits, et une armée immense qui veut passer. Elle arrive par grappes : ne la laissez pas se reformer.",
   "ordre": "marche",
   "roi": false,
-  "prime": 7610,
+  "prime": 3210,
   "dureeMax": 600,
   "blocs": [
     {"forme": "carre", "x": 27.5, "y": 0, "profondeur": 11, "largeur": 170},

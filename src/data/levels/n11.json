@@ -5,7 +5,7 @@
   "description": "Une rivière coupe la plaine. L’ennemi la franchit par deux ponts : tenez les sorties.",
   "ordre": "marche",
   "roi": false,
-  "prime": 740,
+  "prime": 310,
   "dureeMax": 240,
   "blocs": [
     {"forme": "carre", "x": 17.5, "y": 0, "profondeur": 7, "largeur": 30},

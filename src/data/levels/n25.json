@@ -5,7 +5,7 @@
   "description": "Quatre vagues, des milliers de soldats. Une armée seule ne suffit pas : il faut durer.",
   "ordre": "marche",
   "roi": false,
-  "prime": 3450,
+  "prime": 1450,
   "dureeMax": 420,
   "blocs": [
     {"forme": "carre", "x": 17, "y": 0, "profondeur": 10, "largeur": 92},

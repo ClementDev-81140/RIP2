@@ -121,6 +121,12 @@ function report(): void {
       `sans Roi ni compétence. Effectifs : ${ids.map((id) => `${name(id)} ${Math.floor(budget / UNITS.find((u) => u.id === id)!.or)}`).join(', ')}.`,
   );
   lines.push('');
+  lines.push(
+    "Les améliorations ne sont pas mesurées ici : ni celles du joueur, ni celles que l'ennemi reçoit " +
+      'à partir du niveau 21 (`AMEL_1`, `AMEL_2`, `AMEL_3`, voir `docs/PROGRESSION.md`). ' +
+      "Elles changent la force d'une armée sans changer sa valeur en or.",
+  );
+  lines.push('');
   lines.push(`| ligne \\ colonne | ${ids.map(name).join(' | ')} | **moyenne** |`);
   lines.push(`|---|${ids.map(() => '---').join('|')}|---|`);
   const avg: Record<string, number> = {};

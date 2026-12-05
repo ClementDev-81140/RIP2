@@ -5,7 +5,7 @@
   "description": "Objectif : tenir 3 minutes, encerclé. Les hordes viennent de partout.",
   "ordre": "marche",
   "roi": false,
-  "prime": 4230,
+  "prime": 1780,
   "dureeMax": 180,
   "blocs": [
     {"forme": "cercle", "x": 32, "y": 0, "profondeur": 40, "largeur": 110},

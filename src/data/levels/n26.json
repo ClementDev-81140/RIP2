@@ -5,7 +5,7 @@
   "description": "Des rochers éparpillent les hordes ennemies. Elles se reforment derrière eux : profitez des trous.",
   "ordre": "marche",
   "roi": false,
-  "prime": 3710,
+  "prime": 1560,
   "dureeMax": 420,
   "blocs": [
     {"forme": "cercle", "x": 27, "y": 0, "profondeur": 30, "largeur": 150},

@@ -5,7 +5,7 @@
   "description": "Un Roi mène une armée nombreuse. Ses alliés vont plus vite autour de lui au combat.",
   "ordre": "marche",
   "roi": true,
-  "prime": 250,
+  "prime": 120,
   "dureeMax": 240,
   "blocs": [
     {"forme": "carre", "x": 15, "y": 0, "profondeur": 2, "largeur": 22},

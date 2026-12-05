@@ -1,5 +1,53 @@
 # Journal de construction de RIP2
 
+## Retours d'équilibrage : limite de place, moins d'or (2026-12-05)
+
+Demande (RETOURS_EQUILIBRAGE) : l'armée possédée ne doit jamais dépasser la place de la zone de
+déploiement ; moins d'or (parts, bonus, primes 1 à 10) ; un « joueur adroit » dans
+`npm run progression` qui ne doit jamais pouvoir tout acheter.
+
+### Fait
+- **Limite de place** (`src/progress/economy.ts`) : cases de toute l'armée possédée (Cercle, Carré,
+  Triangle, Losange : 1 ; Pentagone, Cerf-volant, Chevron : 4 ; Hexagone : 9) ≤ cases de la plus
+  grande zone de déploiement débloquée (`placesDisponibles`, calculée depuis `levelLayout`, rien en
+  dur ; zone par défaut 2 048 cases, 3 200 dès le niveau 10). Achat refusé et grisé « Plus de place
+  sur le champ » ; « Max » respecte or, capacité et place.
+- **Barre du bas** : « Places : occupées / disponibles » (doré, plein = mis en avant) et bouton
+  **TOUT PLACER** (pose toute la réserve ; si la place libre est trop morcelée, toute l'armée est
+  reposée, Roi gardé ; annulable d'un coup). Toute armée achetable se pose en entier, tailles
+  mélangées comprises (`tests/places.test.ts` : mélanges maximaux tirés au hasard, zone de
+  2 048 cases et plus grande zone).
+- **Ancienne sauvegarde au-dessus de la limite** : l'excédent est retiré (le moins d'or par case
+  d'abord), remboursé au prix d'achat et annoncé (au chargement et à l'import). Les formations
+  enregistrées restent chargeables (les unités manquantes sont signalées comme avant).
+- **Moins d'or** : part 1re victoire 40 → 35 %, rejoué 20 → 10 %, DÉCISIVE +50 → +25 %, MAÎTRISÉ
+  +50 → +25 % ; primes 1 à 10 : 30, 80, 100, 80, 100, 120, 140, 170, 200, 250 ; primes 11 à 50
+  régénérées (courbe 250 → 4 200). Aucune statistique d'unité ni composition de niveau changée.
+- **Joueur adroit** (`scripts/progression.ts`, et `npm run adroit -- journal.log` pour le recalculer
+  sans combat) : gagne tout au premier essai avec DÉCISIVE ; son or total est comparé à « tout
+  acheter » (arbre complet 38 020 or + armée maximale qui tient dans la place). Tableau dans
+  `docs/PROGRESSION.md`.
+- Cahier §5, §6, §9, README et `docs/EQUILIBRE.md` (note : les améliorations ennemies des niveaux
+  21 à 50 ne sont pas mesurées par le rapport à coût égal) mis à jour.
+- Vérifications : `npm run typecheck`, `npm test` (233 tests), `npm run build` ;
+  `npm run parcours:equilibrage` (20 contrôles dans le navigateur, console propre) ; captures
+  `docs/captures/equilibrage-*.png`.
+
+### Choix
+- La limite est celle de la **plus grande zone débloquée**, pas celle du niveau en cours : une
+  armée achetée pour un grand niveau ne doit pas être remboursée en revenant sur un petit. Sur un
+  niveau à petite zone, une partie de l'armée peut donc rester en réserve (problème connu).
+- Remboursement au prix d'achat (pas au prix des améliorations) : simple et jamais perdant.
+- Le joueur adroit utilise les améliorations d'or du joueur simulé au même niveau (approximation).
+  Première version : son issue factice comptait aussi HÉROÏQUE (×1,5 au lieu de ×1,25) ; corrigé,
+  et `scripts/adroit.ts` recalcule le tableau depuis le journal de la simulation.
+
+### Problèmes connus
+- Niveau 2 : le joueur simulé met toujours 9 essais (déjà 9 avant) ; niveau 13 : 9 essais avec une
+  armée mal assortie, alors que l'armée minimale gagnante n'est qu'à 0,49 de la valeur ennemie.
+- `npm run parcours` (étape 3) échoue toujours au contrôle du double-tap du Roi en navigateur
+  sans tête (délai des événements tactiles), comme à l'étape 5.
+
 ## Étape 5 : les niveaux 11 à 50 (2026-12-05)
 
 Demande : niveaux 11 à 50 (section 9) : rivières, ponts, bâtiments, couloirs, portes destructibles,

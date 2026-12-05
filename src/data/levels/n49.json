@@ -5,7 +5,7 @@
   "description": "Un fleuve, puis un rempart à trois portes. Les renforts ennemis sortent de la ville en deux vagues.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 9690,
+  "prime": 4090,
   "dureeMax": 660,
   "blocs": [
     {"forme": "carre", "x": 29.5, "y": 0, "profondeur": 7, "largeur": 170},

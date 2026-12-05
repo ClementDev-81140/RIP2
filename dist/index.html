@@ -6,8 +6,8 @@
     <meta name="color-scheme" content="dark" />
     <title>RIP2</title>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-dUlSoGpj.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DM8iitK-.css">
+    <script type="module" crossorigin src="./assets/index-gmZwTcYu.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Bn9r4Y4f.css">
   </head>
   <body data-mode="preparation">
     <canvas id="scene" aria-label="Champ de bataille"></canvas>
@@ -116,6 +116,7 @@
           <div class="dock-rang">
             <button id="btn-annuler" type="button" title="Annuler le dernier coup de pinceau ou d'ordre (Ctrl+Z) ; un achat ne s'annule pas">ANNULER</button>
             <button id="btn-effacer" type="button" title="Retirer toutes les unités du champ">EFFACER</button>
+            <button id="btn-tout-placer" type="button" title="Poser toutes les unités encore en réserve dans les cases libres">TOUT PLACER</button>
           </div>
           <div class="dock-rang">
             <button id="btn-ameliorations" type="button" title="Arbre des améliorations">AMÉLIORATIONS</button>
@@ -129,6 +130,7 @@
         </div>
         <div id="lancement" class="dock-groupe dock-lancement">
           <div id="or" class="or" aria-label="Or disponible"><span id="or-montant">0</span></div>
+          <div id="places" class="places" title="Cases occupées par toute l'armée possédée / cases de la plus grande zone de déploiement débloquée">Places : <span id="places-montant">0 / 0</span></div>
           <div class="groupe ordre" role="group" aria-label="Ordre">
             <button id="btn-marche" type="button" class="actif" aria-pressed="true" title="L'armée avance et pousse au contact (M)">MARCHE</button>
             <button id="btn-tenir" type="button" aria-pressed="false" title="Chaque unité garde sa place peinte (M)">TENIR</button>

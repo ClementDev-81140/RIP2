@@ -5,7 +5,7 @@
   "description": "Un front de Chevrons et d’Hexagones, épaulé par des Carrés. Rien ne passe ; tout doit tomber.",
   "ordre": "marche",
   "roi": false,
-  "prime": 7090,
+  "prime": 2990,
   "dureeMax": 540,
   "blocs": [
     {"forme": "chevron", "x": 13, "y": 0, "profondeur": 1, "largeur": 4},

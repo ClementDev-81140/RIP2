@@ -73,6 +73,9 @@ export function autoFormation(counts: readonly number[], variant: AutoVariant, k
       }
     }
   }
+  // Dernier recours : toute case libre (les grosses formes d'abord) ; si la place est trop
+  // morcelée pour les grosses formes, toute l'armée est reposée en bloc (« Tout placer »).
+  f.placeAll();
   if (king) f.crownCentral();
   return f;
 }

@@ -5,7 +5,7 @@
   "description": "Une large rivière et trois ponts. L’armée ennemie se divise pour passer : frappez chaque colonne à la sortie de son pont.",
   "ordre": "marche",
   "roi": false,
-  "prime": 1300,
+  "prime": 550,
   "dureeMax": 300,
   "blocs": [
     {"forme": "carre", "x": 20.5, "y": 0, "profondeur": 9, "largeur": 40},

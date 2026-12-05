@@ -2,6 +2,8 @@
 
 Généré par `npm run sim -- --rapport --budget 3000 --graines 2`. Chaque case : **taux de victoire de la ligne** contre la colonne, puis la part de sa valeur que la ligne garde en moyenne. 4 batailles par paire (2 graine(s) × 2 côtés), MARCHE contre MARCHE, sans Roi ni compétence. Effectifs : Cercle 3000, Carré 1000, Triangle 1000, Losange 600, Pentagone 10, Hexagone 10, Cerf-volant 10, Chevron 3.
 
+Les améliorations ne sont pas mesurées ici : ni celles du joueur, ni celles que l'ennemi reçoit à partir du niveau 21 (`AMEL_1`, `AMEL_2`, `AMEL_3`, voir `docs/PROGRESSION.md`). Elles changent la force d'une armée sans changer sa valeur en or.
+
 | ligne \ colonne | Cercle | Carré | Triangle | Losange | Pentagone | Hexagone | Cerf-volant | Chevron | **moyenne** |
 |---|---|---|---|---|---|---|---|---|---|
 | **Cercle** | – | 100 % · 13 % | 0 % · 0 % | 100 % · 15 % | 100 % · 75 % | 0 % · 0 % | 100 % · 88 % | 100 % · 87 % | **71 %** |

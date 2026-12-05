@@ -5,7 +5,7 @@
   "description": "Un Pentagone bombarde de loin derrière une infanterie épaisse. Ne restez pas immobiles.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 400,
+  "prime": 170,
   "dureeMax": 240,
   "blocs": [
     {"forme": "pentagone", "x": 36, "y": 0, "profondeur": 1, "largeur": 1},

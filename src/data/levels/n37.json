@@ -5,7 +5,7 @@
   "description": "Trois bastions murés en quinconce. Brisez-en un pour ouvrir la ligne, ou passez entre eux sous le feu croisé.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 6570,
+  "prime": 2770,
   "dureeMax": 540,
   "blocs": [
     {"forme": "triangle", "x": 27, "y": -31, "profondeur": 10, "largeur": 15},

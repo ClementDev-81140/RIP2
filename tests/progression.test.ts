@@ -68,14 +68,14 @@ describe('Campagne : niveaux 1 à 10 (cahier §9)', () => {
     expect(levelById('n05')?.numero).toBe(5);
   });
 
-  it('valeurs ennemies et primes proches des repères du cahier (5 / 56 / 508 / 1725 or ; 30 / 70 / 185 / 600)', () => {
+  it('valeurs ennemies proches des repères du cahier (5 / 56 / 508 / 1725 or) ; primes réduites (30 / 80 / 100 / 250)', () => {
     const v = (n: number): number => enemyFormation(CAMPAIGN[n - 1]!).value();
     const near = (a: number, b: number, tol: number): void => expect(Math.abs(a - b) / b).toBeLessThanOrEqual(tol);
     expect(v(1)).toBe(5);
     near(v(2), 56, 0.05);
     near(v(5), 508, 0.05);
     near(v(10), 1725, 0.05);
-    expect([1, 2, 5, 10].map((n) => CAMPAIGN[n - 1]!.prime)).toEqual([30, 70, 185, 600]);
+    expect([1, 2, 5, 10].map((n) => CAMPAIGN[n - 1]!.prime)).toEqual([30, 80, 100, 250]);
     for (let i = 1; i < 10; i++) expect(v(i + 1)).toBeGreaterThan(v(i));
   });
 
@@ -116,38 +116,38 @@ describe('Or et notes (cahier §6)', () => {
     expect(perksOfSave(s).debloque.map(Boolean)).toEqual(UNITS.map((u) => u.id === 'cercle'));
   });
 
-  it('niveau jamais gagné : 40 % de la valeur tuée, en victoire comme en défaite', () => {
+  it('niveau jamais gagné : 35 % de la valeur tuée, en victoire comme en défaite', () => {
     const lost = battleReward(EMPTY_RECORD, lvl, outcome({ victoire: false }), none);
     expect(lost.part).toBe(ECONOMIE.partPremiere);
-    expect(lost.total).toBe(40); // 100 Cercles tués = 100 or, sans prime ni note
+    expect(lost.total).toBe(35); // 100 Cercles tués = 100 or, sans prime ni note
     expect(lost.prime).toBe(0);
   });
 
   it('première victoire : prime du niveau en plus', () => {
     const r = battleReward(EMPTY_RECORD, lvl, outcome({ valeurFin: 10 }), none);
     expect(r.premiereVictoire).toBe(true);
-    expect(r.total).toBe(40 + lvl.prime);
+    expect(r.total).toBe(35 + lvl.prime);
   });
 
-  it('niveau rejoué : 20 % seulement, sans prime', () => {
+  it('niveau rejoué : 10 % seulement, sans prime', () => {
     const won = { ...EMPTY_RECORD, victoires: 1 };
     const r = battleReward(won, lvl, outcome({ valeurFin: 10 }), none);
     expect(r.part).toBe(ECONOMIE.partRejoue);
-    expect(r.total).toBe(20);
+    expect(r.total).toBe(10);
   });
 
-  it('DÉCISIVE (≥ 50 % de son armée en vie) : +50 % ; HÉROÏQUE (armée < 80 % de l’ennemie) ; MAÎTRISÉ : +50 % de plus', () => {
+  it('DÉCISIVE (≥ 50 % de son armée en vie) : +25 % ; HÉROÏQUE (armée < 80 % de l’ennemie) ; MAÎTRISÉ : +25 % de plus', () => {
     expect(notesOf(outcome({ valeurFin: 50 })).decisive).toBe(true);
     expect(notesOf(outcome({ valeurFin: 49 })).decisive).toBe(false);
     expect(notesOf(outcome({ valeurDepart: 159, valeurFin: 0 })).heroique).toBe(true);
     expect(notesOf(outcome({ valeurDepart: 160, valeurFin: 0 })).heroique).toBe(false);
     expect(notesOf(outcome({ victoire: false, valeurFin: 100 }))).toEqual({ decisive: false, heroique: false, maitrise: false });
     const dec = battleReward(EMPTY_RECORD, lvl, outcome({ valeurDepart: 300, valeurFin: 200 }), none);
-    expect(dec.multNotes).toBe(1.5);
-    expect(dec.total).toBe(Math.round((40 + lvl.prime) * 1.5));
+    expect(dec.multNotes).toBe(1.25);
+    expect(dec.total).toBe(Math.round((35 + lvl.prime) * 1.25));
     const both = battleReward(EMPTY_RECORD, lvl, outcome({ valeurDepart: 100, valeurFin: 80 }), none);
     expect(both.notes.maitrise).toBe(true);
-    expect(both.multNotes).toBe(2);
+    expect(both.multNotes).toBe(1.5);
     expect(both.niveauMaitrise).toBe(true);
   });
 

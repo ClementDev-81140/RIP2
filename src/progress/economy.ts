@@ -1,10 +1,12 @@
 // Économie de la campagne : achats de compétences, recrutement, gains et notes des batailles.
 // Fonctions pures sur SaveState (aucun accès au DOM ni au stockage).
-import { type CampaignLevel, ECONOMIE } from '../data/campaign.ts';
+import { CAMPAIGN, type CampaignLevel, ECONOMIE, levelLayout } from '../data/campaign.ts';
+import { PREP, type Zone } from '../data/prep.ts';
 import { skillById } from '../data/skills.ts';
-import { KIND_COUNT, UNITS } from '../data/units.ts';
+import { KIND_COUNT, UNITS, kindIndex } from '../data/units.ts';
+import { footprint } from '../prep/formation.ts';
 import { type Perks, perksOf } from './perks.ts';
-import { EMPTY_RECORD, type LevelRecord, type SaveState, isMastered, levelRecord } from './save.ts';
+import { EMPTY_RECORD, type LevelRecord, type SaveState, isMastered, isUnlocked, levelRecord } from './save.ts';
 
 export function perksOfSave(s: SaveState): Perks {
   return perksOf(s.competences);
@@ -36,12 +38,77 @@ export function buySkill(s: SaveState, id: string): Purchase {
   return { ok: true, save: { ...s, or: s.or - sk.cout, competences: [...s.competences, id] } };
 }
 
-/** Nombre maximal d'unités de cette forme que l'on peut encore recruter (capacité et or). */
+// ---------------------------------------------------------------- place sur le champ
+
+/** Cases d'une zone de déploiement (grille de préparation, `PREP.case`). */
+export function zoneCells(z: Zone): number {
+  const c = PREP.case;
+  return Math.floor((z.maxX - z.minX) / c + 1e-6) * Math.floor((z.maxY - z.minY) / c + 1e-6);
+}
+
+/** Cases occupées par une armée (unités par forme × emprise : 1, 4 ou 9 cases). */
+export function armyCells(counts: ArrayLike<number>): number {
+  let n = 0;
+  for (let k = 0; k < KIND_COUNT; k++) n += (counts[k] ?? 0) * footprint(k) ** 2;
+  return n;
+}
+
+/**
+ * Place disponible : surface de la plus grande zone de déploiement parmi les niveaux débloqués
+ * (lue dans les niveaux : les grandes batailles l'agrandissent). Toute l'armée possédée doit y tenir.
+ */
+export function placesDisponibles(s: SaveState): number {
+  let best = zoneCells(PREP.zoneJoueur);
+  for (const l of CAMPAIGN) if (isUnlocked(s, l.id)) best = Math.max(best, zoneCells(levelLayout(l).zoneJoueur));
+  return best;
+}
+
+/** Nombre maximal d'unités de cette forme que l'on peut encore recruter (capacité, or et place). */
 export function maxRecruit(s: SaveState, kind: number): number {
   const p = perksOfSave(s);
   if (!p.debloque[kind]) return 0;
   const room = Math.max(0, p.capacite[kind]! - (s.armee[kind] ?? 0));
-  return Math.max(0, Math.min(room, Math.floor(s.or / UNITS[kind]!.or)));
+  const place = Math.floor(Math.max(0, placesDisponibles(s) - armyCells(s.armee)) / footprint(kind) ** 2);
+  return Math.max(0, Math.min(room, place, Math.floor(s.or / UNITS[kind]!.or)));
+}
+
+/** Ce qui limite le recrutement d'une forme débloquée (null : rien, on peut en recruter une). */
+export function recruitLimit(s: SaveState, kind: number): 'capacite' | 'place' | 'or' | null {
+  const p = perksOfSave(s);
+  if ((s.armee[kind] ?? 0) >= p.capacite[kind]!) return 'capacite';
+  if (armyCells(s.armee) + footprint(kind) ** 2 > placesDisponibles(s)) return 'place';
+  if (s.or < UNITS[kind]!.or) return 'or';
+  return null;
+}
+
+export const RAISON_PLACE = 'Plus de place sur le champ';
+
+/** Ordre de retrait de l'excédent : le moins d'or par case d'abord (on garde la valeur). */
+const RETRAIT: readonly number[] = ['cercle', 'carre', 'triangle', 'losange', 'hexagone', 'pentagone', 'cerfVolant', 'chevron'].map((id) =>
+  kindIndex(id as Parameters<typeof kindIndex>[0]),
+);
+
+/**
+ * Sauvegarde au-dessus de la limite de place (ancienne version) : retire l'excédent (le moins
+ * d'or par case d'abord) et le rembourse au prix d'achat. `retires` = unités retirées par forme.
+ */
+export function enforcePlaceLimit(s: SaveState): { save: SaveState; retires: number[]; rembourse: number } {
+  const retires = new Array<number>(KIND_COUNT).fill(0);
+  let over = armyCells(s.armee) - placesDisponibles(s);
+  if (over <= 0) return { save: s, retires, rembourse: 0 };
+  const armee = [...s.armee];
+  let rembourse = 0;
+  for (const k of RETRAIT) {
+    if (over <= 0) break;
+    const fp2 = footprint(k) ** 2;
+    const n = Math.min(armee[k] ?? 0, Math.ceil(over / fp2));
+    if (n <= 0) continue;
+    armee[k] = (armee[k] ?? 0) - n;
+    retires[k] = n;
+    rembourse += n * UNITS[k]!.or;
+    over -= n * fp2;
+  }
+  return { save: { ...s, armee, or: s.or + rembourse }, retires, rembourse };
 }
 
 export function recruit(s: SaveState, kind: number, n: number): Purchase {
@@ -50,6 +117,7 @@ export function recruit(s: SaveState, kind: number, n: number): Purchase {
   const p = perksOfSave(s);
   if (!p.debloque[kind]) return { ok: false, raison: `${u.nom} : à débloquer dans les Améliorations.` };
   if ((s.armee[kind] ?? 0) + n > p.capacite[kind]!) return { ok: false, raison: `Capacité atteinte (${p.capacite[kind]} ${u.nom}).` };
+  if (armyCells(s.armee) + n * footprint(kind) ** 2 > placesDisponibles(s)) return { ok: false, raison: `${RAISON_PLACE}.` };
   const cost = n * u.or;
   if (cost > s.or) return { ok: false, raison: `Il manque ${cost - s.or} or.` };
   const armee = [...s.armee];
@@ -114,7 +182,7 @@ export interface Reward {
 /**
  * Or gagné (cahier §6) :
  * (part × valeur tuée + prime de 1re victoire) × notes × compétences + primes des lourds.
- * Part : 40 % tant que le niveau n'a jamais été gagné (victoire ou défaite), 20 % ensuite.
+ * Part : `partPremiere` tant que le niveau n'a jamais été gagné (victoire ou défaite), `partRejoue` ensuite.
  */
 export function battleReward(record: LevelRecord, level: CampaignLevel, o: BattleOutcome, perks: Perks): Reward {
   const notes = notesOf(o);

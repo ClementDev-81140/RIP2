@@ -5,7 +5,7 @@
   "description": "Un seul pont, au centre. Les archers ennemis le tiennent sous leurs tirs ; des Losanges attendent ceux qui le passent.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 1490,
+  "prime": 630,
   "dureeMax": 300,
   "blocs": [
     {"forme": "carre", "x": 23, "y": 0, "profondeur": 10, "largeur": 41, "attente": 30},

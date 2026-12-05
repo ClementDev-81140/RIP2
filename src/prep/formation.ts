@@ -416,6 +416,51 @@ export class Formation {
     }
   }
 
+  /**
+   * Pose ce qui reste en réserve dans les cases libres : les grosses formes d'abord (elles ont
+   * besoin d'un carré libre), du front (+x) vers l'arrière, au plus près du centre. Les petites
+   * comblent ensuite n'importe quelle case. Renvoie le nombre d'unités posées.
+   */
+  placeRemaining(): number {
+    const kinds = Array.from({ length: KIND_COUNT }, (_, k) => k).sort((a, b) => this.fp[b]! - this.fp[a]! || a - b);
+    const mid = Math.floor(this.rows / 2);
+    let n = 0;
+    for (const k of kinds) {
+      const f = this.fp[k]!;
+      let left = this.remaining(k);
+      for (let c = this.cols - f; c >= 0 && left > 0; c--) {
+        for (let j = 0; j < this.rows && left > 0; j++) {
+          const r = mid + (j % 2 === 0 ? j / 2 : -(j + 1) / 2);
+          if (r >= 0 && r + f <= this.rows && this.placeRaw(k, c, r) >= 0) {
+            left--;
+            n++;
+          }
+        }
+      }
+    }
+    return n;
+  }
+
+  /**
+   * « Tout placer » : pose toute la réserve. Si la place libre est trop morcelée pour les grosses
+   * formes, toute l'armée est reposée en bloc (le Roi est rendu au Cercle le plus central).
+   * Renvoie 'pose' (ajout seul), 'repose' (armée reposée) ou 'impossible' (trop d'unités pour la zone).
+   */
+  placeAll(): 'pose' | 'repose' | 'impossible' {
+    this.placeRemaining();
+    if (this.allPlaced()) return 'pose';
+    const hadKing = this.king >= 0;
+    this.clear();
+    this.placeRemaining();
+    if (hadKing) this.crownCentral();
+    return this.allPlaced() ? 'repose' : 'impossible';
+  }
+
+  allPlaced(): boolean {
+    for (let k = 0; k < KIND_COUNT; k++) if (this.remaining(k) > 0) return false;
+    return true;
+  }
+
   clear(): void {
     if (this.kinds.length === 0 && this.king < 0 && this.groups.every((g) => g === null)) return;
     this.occ.fill(0);

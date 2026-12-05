@@ -5,7 +5,7 @@
   "description": "Une armée ordinaire… puis deux hordes de Cercles surgissent derrière elle. Gardez des forces pour la suite.",
   "ordre": "marche",
   "roi": false,
-  "prime": 2490,
+  "prime": 1050,
   "dureeMax": 360,
   "blocs": [
     {"forme": "carre", "x": 17, "y": 0, "profondeur": 10, "largeur": 83},

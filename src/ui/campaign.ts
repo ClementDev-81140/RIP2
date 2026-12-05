@@ -8,7 +8,24 @@ import { PRACTICE_BATTLES, PREP, RESERVE_ESSAI, type PracticeBattle } from '../d
 import { BRANCH_NAMES, ROOT_SKILL, SKILLS, SKILL_COUNT, type SkillBranch, type SkillDef, skillById, skillChildren } from '../data/skills.ts';
 import { UNITS } from '../data/units.ts';
 import { enemyFormation, enemySummary, ownedArray } from '../prep/battle.ts';
-import { type BattleOutcome, type Reward, applyBattle, buySkill, maxRecruit, perksOfSave, recruit, skillState } from '../progress/economy.ts';
+import { footprint } from '../prep/formation.ts';
+
+const footprintCells = (k: number): number => footprint(k) ** 2;
+import {
+  type BattleOutcome,
+  RAISON_PLACE,
+  type Reward,
+  applyBattle,
+  armyCells,
+  enforcePlaceLimit,
+  buySkill,
+  maxRecruit,
+  perksOfSave,
+  placesDisponibles,
+  recruit,
+  recruitLimit,
+  skillState,
+} from '../progress/economy.ts';
 import type { Perks } from '../progress/perks.ts';
 import {
   type KeyValueStore,
@@ -112,7 +129,13 @@ export class CampaignScreen implements TileShop {
     this.prep = prep;
     this.cb = cb;
     this.store = browserKeyValue();
-    this.save = loadSave(this.store);
+    const fit = this.fitPlaces(loadSave(this.store));
+    this.save = fit.save;
+    if (fit.note) {
+      writeSave(this.store, this.save);
+      // Annoncé une fois l'interface prête (le message s'affiche au-dessus de la barre).
+      window.setTimeout(() => cb.message(fit.note), 0);
+    }
     $('btn-ameliorations').addEventListener('click', () => {
       this.renderSkills();
       prep.showPanel('ameliorations');
@@ -143,6 +166,16 @@ export class CampaignScreen implements TileShop {
   }
 
   /** Remplace la sauvegarde (achat, gain, import) et met tout l'affichage à jour. */
+  /** Armée possédée au-dessus de la place disponible (ancienne sauvegarde) : excédent retiré et remboursé. */
+  private fitPlaces(s: SaveState): { save: SaveState; note: string } {
+    const r = enforcePlaceLimit(s);
+    if (r.rembourse === 0) return { save: s, note: '' };
+    const nom = (k: number, n: number): string => (n < 2 ? UNITS[k]!.nom : UNITS[k]!.nom === 'Cerf-volant' ? 'Cerfs-volants' : `${UNITS[k]!.nom}s`);
+    const parts = r.retires.flatMap((n, k) => (n > 0 ? [`${fr(n)} ${nom(k, n)}`] : []));
+    const total = r.retires.reduce((a, b) => a + b, 0);
+    return { save: r.save, note: `Plus de place sur le champ : ${parts.join(', ')} ${total > 1 ? 'retirés' : 'retiré'}, ${fr(r.rembourse)} or remboursés` };
+  }
+
   private commit(s: SaveState): void {
     this.save = s;
     writeSave(this.store, s);
@@ -305,8 +338,21 @@ export class CampaignScreen implements TileShop {
     }
     const cap = p.capacite[k]!;
     const max = maxRecruit(this.save, k);
-    const reason = owned >= cap ? `Capacité atteinte (${fr(cap)} ${u.nom} au plus) : améliorez-la dans l\u2019arbre` : max <= 0 ? `Il manque ${fr(u.or - this.save.or)} or` : '';
+    const lim = recruitLimit(this.save, k);
+    // Un seul achat possible mais pas 10 : la raison du bouton +10 reprend la limite du moment.
+    const lim10 = lim ?? (max < 10 ? (owned + 10 > cap ? 'capacite' : armyCells(this.save.armee) + 10 * footprintCells(k) > placesDisponibles(this.save) ? 'place' : 'or') : null);
+    const reasons = {
+      capacite: `Capacité atteinte (${fr(cap)} ${u.nom} au plus) : améliorez-la dans l\u2019arbre`,
+      place: `${RAISON_PLACE} : l\u2019armée possédée occupe déjà ${fr(armyCells(this.save.armee))} cases sur ${fr(placesDisponibles(this.save))}`,
+      or: `Il manque ${fr(Math.max(1, (max < 1 ? 1 : 10) * u.or - this.save.or))} or`,
+    } as const;
+    const reason = lim10 ? reasons[lim10] : '';
     return { unlocked: true, cap, max, reason, unlockCost: 0, unlockOk: false };
+  }
+
+  /** Place sur le champ (barre du bas). */
+  places(): { occupees: number; disponibles: number } {
+    return { occupees: armyCells(this.save.armee), disponibles: placesDisponibles(this.save) };
   }
 
   /** Recrute n unités de la forme k (bouton +1, +10 ou Max d'une case). */
@@ -362,11 +408,12 @@ export class CampaignScreen implements TileShop {
       this.cb.message(`Import impossible : ${r.erreur}`);
       return false;
     }
-    this.save = r.save;
-    writeSave(this.store, r.save);
+    const fit = this.fitPlaces(r.save);
+    this.save = fit.save;
+    writeSave(this.store, this.save);
     if (this.level) this.selectLevel(this.startLevel().id, false);
     this.commit(this.save);
-    this.cb.message(`Sauvegarde importée : ${fr(r.save.or)} or, ${r.save.competences.length} améliorations`);
+    this.cb.message(`Sauvegarde importée : ${fr(this.save.or)} or, ${this.save.competences.length} améliorations${fit.note ? ` · ${fit.note}` : ''}`);
     return true;
   }
 

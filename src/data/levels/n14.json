@@ -5,7 +5,7 @@
   "description": "Le centre et la droite ennemis avancent ensemble ; la gauche part vingt secondes plus tard pour vous prendre de flanc.",
   "ordre": "marche",
   "roi": false,
-  "prime": 1160,
+  "prime": 490,
   "dureeMax": 240,
   "blocs": [
     {"forme": "carre", "x": 15, "y": 10, "profondeur": 6, "largeur": 46},

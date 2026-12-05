@@ -1,0 +1,25 @@
+{
+  "numero": 34,
+  "id": "n34",
+  "nom": "Le défilé",
+  "description": "Un défilé entre deux masses rocheuses : un passage de vingt pas. L’ennemi l’attend à la sortie.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 5790,
+  "dureeMax": 540,
+  "blocs": [
+    {"forme": "carre", "x": 32, "y": 0, "profondeur": 20, "largeur": 140, "attente": 30},
+    {"forme": "triangle", "x": 55, "y": 0, "profondeur": 24, "largeur": 140},
+    {"forme": "cercle", "x": 86, "y": 0, "profondeur": 36, "largeur": 140, "attente": 30},
+    {"forme": "hexagone", "x": 106.5, "y": 0, "profondeur": 1, "largeur": 10, "attente": 30},
+    {"forme": "cerfVolant", "x": 106, "y": 35, "profondeur": 1, "largeur": 6, "attente": 30}
+  ],
+  "champ": {"minX": -80, "minY": -78, "maxX": 116, "maxY": 78},
+  "zoneJoueur": {"minX": -74, "minY": -50, "maxX": -22, "maxY": 50},
+  "zoneEnnemie": {"minX": 22, "minY": -72, "maxX": 110, "maxY": 72},
+  "terrain": [
+    {"type": "roc", "x0": -10, "y0": -78, "x1": 10, "y1": -10},
+    {"type": "roc", "x0": -10, "y0": 10, "x1": 10, "y1": 78}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts"]
+}

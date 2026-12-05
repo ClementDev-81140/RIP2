@@ -1,7 +1,7 @@
-// Murs et portes : des blocs instanciés (un seul appel de dessin). Le plan (position, type) est fixe
+// Terrain (murs, portes, bâtiments, rochers, rivières, ponts) : des blocs instanciés (un seul appel de dessin). Le plan (position, type) est fixe
 // pour une bataille ; seuls les PV restants arrivent avec chaque instantané.
 import { TEAM_COLORS, WALL_COLORS, hexToRgb01 } from '../data/colors.ts';
-import { TERRAIN } from '../data/terrain.ts';
+import { TERRAIN, TERRAIN_TYPES, WALL_TYPES } from '../data/terrain.ts';
 import { H_WALL_COUNT, H_WALL_OFFSET } from '../sim/protocol.ts';
 import type { WallCell } from '../sim/walls.ts';
 import type { Camera } from './camera.ts';
@@ -9,10 +9,11 @@ import type { Camera } from './camera.ts';
 const WALL_VS = `#version 300 es
 layout(location = 0) in vec3 a_pos;     // cube : x, y dans [-0,5 ; 0,5], z dans [0 ; 1]
 layout(location = 1) in vec3 a_normal;
-layout(location = 2) in vec4 i_cell;    // x, y, demi-côté, type (1 mur, 2 porte)
+layout(location = 2) in vec4 i_cell;    // x, y, demi-côté, type (1 mur, 2 porte, 3 bâtiment, 4 rocher, 5 eau, 6 pont)
 layout(location = 3) in float i_hp;     // PV restants / PV max (0 = détruit)
 uniform mat4 u_viewProj;
 uniform float u_height;
+uniform float u_heights[6];
 out vec3 v_normal;
 out float v_type;
 out float v_hp;
@@ -20,7 +21,8 @@ out float v_top;
 out vec2 v_local;
 void main() {
   v_local = a_pos.xy;
-  float h = i_hp > 0.0 ? u_height * (0.45 + 0.55 * i_hp) : 0.05;
+  int t = clamp(int(i_cell.w + 0.5) - 1, 0, 5);
+  float h = i_hp > 0.0 ? max(0.004, u_height * u_heights[t] * (0.45 + 0.55 * i_hp)) : 0.05;
   vec3 world = vec3(i_cell.xy + a_pos.xy * 2.0 * i_cell.z * 0.98, a_pos.z * h);
   v_normal = a_normal;
   v_type = i_cell.w;
@@ -37,24 +39,27 @@ in float v_type;
 in float v_hp;
 in float v_top;
 in vec2 v_local;
-uniform vec3 u_mur;
-uniform vec3 u_porte;
+uniform vec3 u_colors[6];
 uniform vec3 u_gravats;
 uniform vec3 u_owner;
 uniform float u_rim;
 uniform vec3 u_lightDir;
 out vec4 o_color;
 void main() {
-  vec3 base = v_type > 1.5 ? u_porte : u_mur;
+  int t = clamp(int(v_type + 0.5) - 1, 0, 5);
+  vec3 base = u_colors[t];
   if (v_hp <= 0.0) { o_color = vec4(u_gravats, 1.0); return; }
   // Usure : plus sombre à mesure que le bloc perd ses PV.
   base *= 0.55 + 0.45 * v_hp;
   float d = max(dot(normalize(v_normal), u_lightDir), 0.0);
   vec3 col = base * (0.45 + 0.6 * d);
-  col = mix(col, u_owner, v_top * u_rim * (v_type > 1.5 ? 3.0 : 1.0));
-  // Joints entre blocs (dessus) : on lit chaque bloc, donc les brèches.
+  // Liseré du propriétaire : murs et portes seulement.
+  float rim = t == 0 ? 1.0 : (t == 1 ? 3.0 : 0.0);
+  col = mix(col, u_owner, v_top * u_rim * rim);
+  // Joints entre blocs (dessus) : on lit chaque bloc, donc les brèches. L'eau reste continue.
   float edge = max(abs(v_local.x), abs(v_local.y));
-  col *= mix(1.0, 0.6, v_top * smoothstep(0.38, 0.5, edge));
+  float joint = t == 4 ? 0.0 : (t == 5 ? 0.35 : 1.0);
+  col *= mix(1.0, 0.6, v_top * joint * smoothstep(0.38, 0.5, edge));
   o_color = vec4(col, 1.0);
 }
 `;
@@ -103,6 +108,8 @@ export class WallRenderer {
   private count = 0;
   private hp = new Float32Array(0);
   private hpDirty = false;
+  /** 1 pour les blocs destructibles (murs, portes) : seuls comptés dans `integrity`. */
+  private breakable = new Uint8Array(0);
   /** Fraction moyenne de PV des blocs (tests, interface). */
   integrity = 1;
 
@@ -117,8 +124,9 @@ export class WallRenderer {
     this.uViewProj = gl.getUniformLocation(p, 'u_viewProj');
     this.uHeight = gl.getUniformLocation(p, 'u_height');
     gl.useProgram(p);
-    gl.uniform3fv(gl.getUniformLocation(p, 'u_mur'), hexToRgb01(WALL_COLORS.mur));
-    gl.uniform3fv(gl.getUniformLocation(p, 'u_porte'), hexToRgb01(WALL_COLORS.porte));
+    const cols = WALL_TYPES.flatMap((t) => [...hexToRgb01(WALL_COLORS[t])]);
+    gl.uniform3fv(gl.getUniformLocation(p, 'u_colors'), cols);
+    gl.uniform1fv(gl.getUniformLocation(p, 'u_heights'), [...WALL_COLORS.hauteurs]);
     gl.uniform3fv(gl.getUniformLocation(p, 'u_gravats'), hexToRgb01(WALL_COLORS.gravats));
     gl.uniform3fv(gl.getUniformLocation(p, 'u_owner'), hexToRgb01(TEAM_COLORS[1]));
     gl.uniform1f(gl.getUniformLocation(p, 'u_rim'), WALL_COLORS.lisere);
@@ -160,6 +168,7 @@ export class WallRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cellBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     this.hp = new Float32Array(cells.length).fill(1);
+    this.breakable = Uint8Array.from(cells, (c) => (TERRAIN_TYPES[WALL_TYPES[c.type - 1] ?? 'roc'].destructible ? 1 : 0));
     this.hpDirty = true;
     this.integrity = 1;
     gl.useProgram(this.prog);
@@ -172,12 +181,16 @@ export class WallRenderer {
     if (n !== this.count || n === 0) return;
     const off = snapshot[H_WALL_OFFSET]! | 0;
     let sum = 0;
+    let m = 0;
     for (let i = 0; i < n; i++) {
       const v = snapshot[off + i]!;
       this.hp[i] = v;
-      sum += v;
+      if (this.breakable[i] === 1) {
+        sum += v;
+        m++;
+      }
     }
-    this.integrity = sum / n;
+    this.integrity = m > 0 ? sum / m : 1;
     this.hpDirty = true;
   }
 

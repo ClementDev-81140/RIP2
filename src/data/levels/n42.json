@@ -1,0 +1,25 @@
+{
+  "numero": 42,
+  "id": "n42",
+  "nom": "Flancs de fer",
+  "description": "Flanc refusé, version lourde : la droite ennemie (Chevrons, Hexagones) enfonce votre aile pendant que sa gauche attend quarante secondes.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 7870,
+  "dureeMax": 600,
+  "blocs": [
+    {"forme": "chevron", "x": 13, "y": 43, "profondeur": 1, "largeur": 3},
+    {"forme": "cercle", "x": 44, "y": -42, "profondeur": 64, "largeur": 77, "attente": 40},
+    {"forme": "hexagone", "x": 80, "y": 43, "profondeur": 2, "largeur": 7},
+    {"forme": "carre", "x": 83.5, "y": -42, "profondeur": 13, "largeur": 77, "attente": 40},
+    {"forme": "carre", "x": 99, "y": 43, "profondeur": 16, "largeur": 77},
+    {"forme": "triangle", "x": 97.5, "y": -42, "profondeur": 13, "largeur": 77, "attente": 40},
+    {"forme": "cercle", "x": 140, "y": 43, "profondeur": 64, "largeur": 77},
+    {"forme": "losange", "x": 110, "y": -42, "profondeur": 4, "largeur": 77, "attente": 40},
+    {"forme": "triangle", "x": 178, "y": 43, "profondeur": 10, "largeur": 123}
+  ],
+  "champ": {"minX": -74, "minY": -112, "maxX": 190, "maxY": 112},
+  "zoneJoueur": {"minX": -68, "minY": -52, "maxX": -12, "maxY": 52},
+  "zoneEnnemie": {"minX": 12, "minY": -106, "maxX": 184, "maxY": 106},
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts", "s_thorns", "t_barbed", "h_wide", "d_blooded"]
+}

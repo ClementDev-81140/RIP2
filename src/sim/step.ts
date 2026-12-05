@@ -97,21 +97,25 @@ export function stepWorld(ctx: StepContext, dt: number): void {
   const walls = ctx.walls;
   const hasWalls = walls.any;
   if (hasWalls) {
-    if (walls.dirty || walls.age >= TERRAIN.ticksNavigation) {
+    const period = TERRAIN.ticksNavigation;
+    if (walls.dirty) {
+      // Un bloc est tombé (ou début de bataille) : tous les champs tout de suite.
       for (let t = 0; t < TEAM_COUNT; t++) walls.buildFlow(t, posX, posY, team, n);
       // Points de passage : la cible ne bouge pas, on ne recalcule que si un bloc est tombé.
-      if (walls.dirty) {
-        for (let p = 0; p < w.pathCount; p++) {
-          for (let s = 0; s < w.pathLen[p]!; s++) {
-            const slot = p * PATH_POINTS + s;
-            walls.buildFlowTo(slot, w.pathTeam[p]!, w.pathX[slot]!, w.pathY[slot]!);
-          }
+      for (let p = 0; p < w.pathCount; p++) {
+        for (let s = 0; s < w.pathLen[p]!; s++) {
+          const slot = p * PATH_POINTS + s;
+          walls.buildFlowTo(slot, w.pathTeam[p]!, w.pathX[slot]!, w.pathY[slot]!);
         }
       }
       walls.dirty = false;
       walls.age = 0;
     } else {
+      // Sinon chaque armée à son tour, à un demi-cycle d'écart (le coût est étalé).
       walls.age++;
+      for (let t = 0; t < TEAM_COUNT; t++) {
+        if ((walls.age + Math.floor((t * period) / TEAM_COUNT)) % period === 0) walls.buildFlow(t, posX, posY, team, n);
+      }
     }
   }
   const navCells = walls.cells;
@@ -227,8 +231,8 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     const periodic = (tick + i) % retarget === 0;
     if ((t < 0 && w.hasApproach[i] === 0) || periodic) {
       t = findTarget(w, tg, i, scratch);
-      // Un mur coupe-t-il le chemin direct vers la cible ?
-      if (hasWalls) w.blocked[i] = t >= 0 && !walls.lineClear(tm, x, y, posX[t]!, posY[t]!) ? 1 : 0;
+      // Un obstacle (mur, eau…) coupe-t-il le chemin à pied vers la cible ?
+      if (hasWalls) w.blocked[i] = t >= 0 && !walls.lineClear(tm, x, y, posX[t]!, posY[t]!, true) ? 1 : 0;
     }
     target[i] = t;
 
@@ -333,7 +337,7 @@ export function stepWorld(ctx: StepContext, dt: number): void {
         // En route, on ne se détourne que pour un ennemi tout proche ou à portée de tir.
         const engageAt = range > pathEngage ? range : pathEngage;
         pathMove = !(t >= 0 && edge <= engageAt);
-        if (pathMove && hasWalls && periodic) w.pathBlocked[i] = walls.lineClear(tm, x, y, wpX, wpY) ? 0 : 1;
+        if (pathMove && hasWalls && periodic) w.pathBlocked[i] = walls.lineClear(tm, x, y, wpX, wpY, true) ? 0 : 1;
       }
     }
     // Murs : sans cible, ou cible derrière un mur et hors de portée, on suit le champ de navigation
@@ -349,7 +353,28 @@ export function stepWorld(ctx: StepContext, dt: number): void {
         // Bloc solide sur le chemin et à portée : on le frappe.
         const steps = K_SIEGE[k] === 1 ? Math.ceil(range / walls.size) + 1 : 1;
         const reach = K_SIEGE[k] === 1 ? range : ranged ? walls.size : range + TERRAIN.allongeMur;
-        let probe = navNext;
+        // Bouchon (presque à l'arrêt) : une porte voisine (ou un pan de mur aussi entamé), même hors
+        // du chemin. Pas un mur intact : la foule ne s'arrête pas pour saper un rempart.
+        const v2 = velX[i]! * velX[i]! + velY[i]! * velY[i]!;
+        const slow = speed * TERRAIN.bouchonVitesse;
+        if (v2 < slow * slow) {
+          const cx0 = walls.cellX(x);
+          const cy0 = walls.cellY(y);
+          for (let dy = -1; dy <= 1 && wallHit < 0; dy++) {
+            const cy = cy0 + dy;
+            if (cy < 0 || cy >= walls.rows) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              const cx = cx0 + dx;
+              if (cx < 0 || cx >= walls.cols) continue;
+              const nc = cy * walls.cols + cx;
+              if (walls.hp[nc]! <= TERRAIN.pv.porte && walls.solidFor(tm, nc) && walls.attackableBy(tm, nc) && walls.edgeDistance(nc, x, y) - radius[i]! <= reach) {
+                wallHit = nc;
+                break;
+              }
+            }
+          }
+        }
+        let probe = wallHit >= 0 ? -1 : navNext;
         for (let s2 = 0; s2 < steps && probe >= 0; s2++) {
           if (walls.solidFor(tm, probe)) {
             if (walls.attackableBy(tm, probe) && walls.edgeDistance(probe, x, y) - radius[i]! <= reach) wallHit = probe;
@@ -362,9 +387,9 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     if (wallHit >= 0) {
       braced = 1;
     } else if (nav && navNext >= 0) {
-      // Vise le centre de la case suivante (ou celle d'après si elle est libre : trajet plus lisse).
-      const after = field[fieldBase + navNext]!;
-      const aim = after >= 0 && !walls.solidFor(tm, after) && !walls.solidFor(tm, navNext) ? after : navNext;
+      // Champ de flux : vise le point de visée de sa case (case suivante, ou celle d'après si libre).
+      const aimField = pathMove ? walls.wpAim : walls.aim;
+      const aim = aimField[fieldBase + walls.cellAt(x, y)]!;
       const ax = walls.centerX(aim) - x;
       const ay = walls.centerY(aim) - y;
       const al = Math.sqrt(ax * ax + ay * ay);
@@ -536,10 +561,13 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     w.time += dt;
     const a = w.alive[0]!;
     const b = w.alive[1]!;
-    if (a === 0 && b === 0) w.phase = PHASE_EGALITE;
-    else if (b === 0) w.phase = PHASE_VICTOIRE_CYAN;
+    // Des vagues restent à venir : l'armée ennemie n'est pas encore détruite.
+    const pending = w.wavesPending > 0;
+    if (a === 0 && b === 0 && !pending) w.phase = PHASE_EGALITE;
     else if (a === 0) w.phase = PHASE_VICTOIRE_MAGENTA;
-    else if (w.maxTime > 0 && w.time >= w.maxTime) w.phase = PHASE_EGALITE;
+    else if (b === 0 && !pending) w.phase = PHASE_VICTOIRE_CYAN;
+    // Chronomètre écoulé : victoire si l'objectif est de tenir, sinon égalité.
+    else if (w.maxTime > 0 && w.time >= w.maxTime) w.phase = w.survive ? PHASE_VICTOIRE_CYAN : PHASE_EGALITE;
   }
 }
 

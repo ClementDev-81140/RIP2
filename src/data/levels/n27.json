@@ -1,0 +1,38 @@
+{
+  "numero": 27,
+  "id": "n27",
+  "nom": "Ressac",
+  "description": "Les vagues frappent tour à tour par les flancs puis par l’arrière de l’ennemi. Chaque reflux en annonce un autre.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 3970,
+  "dureeMax": 420,
+  "blocs": [
+    {"forme": "carre", "x": 17, "y": 0, "profondeur": 10, "largeur": 99, "attente": 30},
+    {"forme": "triangle", "x": 28, "y": 0, "profondeur": 10, "largeur": 110}
+  ],
+  "champ": {"minX": -66, "minY": -74, "maxX": 86, "maxY": 74},
+  "zoneJoueur": {"minX": -60, "minY": -48, "maxX": -12, "maxY": 48},
+  "zoneEnnemie": {"minX": 12, "minY": -56, "maxX": 34, "maxY": 56},
+  "vagues": [
+    {"temps": 20, "blocs": [
+      {"forme": "cercle", "x": 0, "y": -53.5, "profondeur": 50, "largeur": 39},
+      {"forme": "cercle", "x": 0, "y": 53.5, "profondeur": 50, "largeur": 39}
+    ]},
+    {"temps": 50, "blocs": [
+      {"forme": "cercle", "x": 51.5, "y": 0, "profondeur": 27, "largeur": 110},
+      {"forme": "carre", "x": 71, "y": 0, "profondeur": 10, "largeur": 83}
+    ]},
+    {"temps": 80, "blocs": [
+      {"forme": "losange", "x": 0, "y": -69, "profondeur": 30, "largeur": 8},
+      {"forme": "losange", "x": 0, "y": 69, "profondeur": 30, "largeur": 8},
+      {"forme": "cerfVolant", "x": 0, "y": -63, "profondeur": 3, "largeur": 1},
+      {"forme": "cerfVolant", "x": 0, "y": 63, "profondeur": 3, "largeur": 1}
+    ]},
+    {"temps": 110, "blocs": [
+      {"forme": "hexagone", "x": 39.5, "y": 0, "profondeur": 1, "largeur": 10},
+      {"forme": "triangle", "x": 47, "y": 0, "profondeur": 10, "largeur": 66}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres"]
+}

@@ -1,0 +1,25 @@
+{
+  "numero": 16,
+  "id": "n16",
+  "nom": "Le pont unique",
+  "description": "Un seul pont, au centre. Les archers ennemis le tiennent sous leurs tirs ; des Losanges attendent ceux qui le passent.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 1490,
+  "dureeMax": 300,
+  "blocs": [
+    {"forme": "carre", "x": 23, "y": 0, "profondeur": 10, "largeur": 41, "attente": 30},
+    {"forme": "triangle", "x": 36, "y": 0, "profondeur": 14, "largeur": 40},
+    {"forme": "losange", "x": 35, "y": -30, "profondeur": 12, "largeur": 8},
+    {"forme": "losange", "x": 35, "y": 30, "profondeur": 12, "largeur": 8},
+    {"forme": "cercle", "x": 52, "y": 0, "profondeur": 16, "largeur": 70, "attente": 30},
+    {"forme": "pentagone", "x": 62, "y": 0, "profondeur": 1, "largeur": 2}
+  ],
+  "champ": {"minX": -68, "minY": -50, "maxX": 70, "maxY": 50},
+  "zoneJoueur": {"minX": -62, "minY": -44, "maxX": -18, "maxY": 44},
+  "zoneEnnemie": {"minX": 18, "minY": -36, "maxX": 64, "maxY": 36},
+  "terrain": [
+    {"type": "eau", "x0": 4, "y0": -50, "x1": 10, "y1": 50},
+    {"type": "pont", "x0": 4, "y0": -5, "x1": 10, "y1": 5}
+  ]
+}

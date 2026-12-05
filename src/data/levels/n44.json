@@ -1,0 +1,41 @@
+{
+  "numero": 44,
+  "id": "n44",
+  "nom": "Les faubourgs",
+  "description": "Faubourgs bâtis et redoutes : l’ennemi tient chaque îlot. Les rues sont étroites, les portes nombreuses.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 8390,
+  "dureeMax": 600,
+  "blocs": [
+    {"forme": "triangle", "x": 27, "y": -34, "profondeur": 10, "largeur": 18},
+    {"forme": "carre", "x": 32, "y": 0, "profondeur": 20, "largeur": 20},
+    {"forme": "triangle", "x": 27, "y": 34, "profondeur": 10, "largeur": 18},
+    {"forme": "carre", "x": 53.5, "y": 0, "profondeur": 9, "largeur": 170, "attente": 40},
+    {"forme": "cercle", "x": 93.5, "y": 0, "profondeur": 69, "largeur": 170, "attente": 40},
+    {"forme": "triangle", "x": 134.5, "y": 0, "profondeur": 11, "largeur": 170},
+    {"forme": "hexagone", "x": 144, "y": 0, "profondeur": 2, "largeur": 7, "attente": 40},
+    {"forme": "losange", "x": 145.5, "y": -51, "profondeur": 9, "largeur": 51, "attente": 40},
+    {"forme": "losange", "x": 145.5, "y": 51, "profondeur": 9, "largeur": 51, "attente": 40}
+  ],
+  "champ": {"minX": -84, "minY": -92, "maxX": 158, "maxY": 92},
+  "zoneJoueur": {"minX": -78, "minY": -52, "maxX": -22, "maxY": 52},
+  "zoneEnnemie": {"minX": 22, "minY": -86, "maxX": 152, "maxY": 86},
+  "terrain": [
+    {"type": "batiment", "x0": -8, "y0": -92, "x1": 8, "y1": -44},
+    {"type": "batiment", "x0": -8, "y0": -32, "x1": 8, "y1": -10},
+    {"type": "batiment", "x0": -8, "y0": 10, "x1": 8, "y1": 32},
+    {"type": "batiment", "x0": -8, "y0": 44, "x1": 8, "y1": 92},
+    {"type": "mur", "x0": 18, "y0": -46, "x1": 20, "y1": -22},
+    {"type": "mur", "x0": 34, "y0": -46, "x1": 36, "y1": -22},
+    {"type": "mur", "x0": 18, "y0": -46, "x1": 36, "y1": -44},
+    {"type": "mur", "x0": 18, "y0": -24, "x1": 36, "y1": -22},
+    {"type": "porte", "x0": 18, "y0": -37, "x1": 20, "y1": -31},
+    {"type": "mur", "x0": 18, "y0": 22, "x1": 20, "y1": 46},
+    {"type": "mur", "x0": 34, "y0": 22, "x1": 36, "y1": 46},
+    {"type": "mur", "x0": 18, "y0": 22, "x1": 36, "y1": 24},
+    {"type": "mur", "x0": 18, "y0": 44, "x1": 36, "y1": 46},
+    {"type": "porte", "x0": 18, "y0": 31, "x1": 20, "y1": 37}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts", "s_thorns", "t_barbed", "h_wide", "d_blooded"]
+}

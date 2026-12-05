@@ -1,0 +1,27 @@
+{
+  "numero": 41,
+  "id": "n41",
+  "nom": "Le fleuve en crue",
+  "description": "Un fleuve en crue, deux ponts étroits, et une armée immense qui veut passer. Elle arrive par grappes : ne la laissez pas se reformer.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 7610,
+  "dureeMax": 600,
+  "blocs": [
+    {"forme": "carre", "x": 27.5, "y": 0, "profondeur": 11, "largeur": 170},
+    {"forme": "cercle", "x": 66, "y": 0, "profondeur": 64, "largeur": 170},
+    {"forme": "triangle", "x": 104.5, "y": 0, "profondeur": 11, "largeur": 170},
+    {"forme": "losange", "x": 114.5, "y": 0, "profondeur": 7, "largeur": 85},
+    {"forme": "hexagone", "x": 114, "y": 59, "profondeur": 2, "largeur": 5},
+    {"forme": "cerfVolant", "x": 113, "y": -59, "profondeur": 2, "largeur": 5}
+  ],
+  "champ": {"minX": -84, "minY": -92, "maxX": 126, "maxY": 92},
+  "zoneJoueur": {"minX": -78, "minY": -52, "maxX": -22, "maxY": 52},
+  "zoneEnnemie": {"minX": 22, "minY": -86, "maxX": 120, "maxY": 86},
+  "terrain": [
+    {"type": "eau", "x0": -6, "y0": -92, "x1": 6, "y1": 92},
+    {"type": "pont", "x0": -6, "y0": -34, "x1": 6, "y1": -26},
+    {"type": "pont", "x0": -6, "y0": 26, "x1": 6, "y1": 34}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts", "s_thorns", "t_barbed", "h_wide", "d_blooded"]
+}

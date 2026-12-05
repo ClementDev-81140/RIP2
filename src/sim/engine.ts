@@ -2,7 +2,7 @@ import { SIM } from '../data/battle.ts';
 import { COMBAT } from '../data/combat.ts';
 import { TEAM_COUNT, TEAM_PLAYER } from '../data/colors.ts';
 import { EFFETS } from '../data/skills.ts';
-import { KIND_COUNT, MAX_UNIT_RADIUS } from '../data/units.ts';
+import { KIND_COUNT, MAX_UNIT_RADIUS, UNITS } from '../data/units.ts';
 import { CombatScratch } from './combat.ts';
 import { EVENT_FLOATS, EventBuffer } from './events.ts';
 import { SpatialGrid } from './grid.ts';
@@ -22,6 +22,9 @@ import {
   H_RESERVE_TIME,
   H_WALL_COUNT,
   H_WALL_OFFSET,
+  H_WAVES_LEFT,
+  H_NEXT_WAVE,
+  H_WAVE_UNITS,
   H_MAX_X,
   H_MAX_Y,
   H_MIN_X,
@@ -45,7 +48,7 @@ import {
   projectileCapacity,
 } from './protocol.ts';
 import { Rng } from './rng.ts';
-import { type BattleSetup, type FieldRect, placeReserve, setupCapacity, spawnBattle } from './setup.ts';
+import { type BattleSetup, type FieldRect, type WaveSetup, placeReserve, setupCapacity, spawnBattle } from './setup.ts';
 import { type StepContext, stepWorld } from './step.ts';
 import { TeamGrid } from './teamgrid.ts';
 import { Walls } from './walls.ts';
@@ -69,6 +72,11 @@ export class SimEngine implements StepContext {
   readonly reserveZone: (FieldRect | null)[] = [];
   readonly dt = 1 / SIM.tickHz;
   private readonly kindCursor = new Int32Array(KIND_COUNT);
+  /** Vagues de la bataille et index de la prochaine. */
+  private waves: readonly WaveSetup[] = [];
+  private waveIndex = 0;
+  /** Unités apparues avec les vagues depuis le début. */
+  waveUnits = 0;
 
   constructor(capacity: number) {
     this.world = new World(capacity);
@@ -101,6 +109,40 @@ export class SimEngine implements StepContext {
       this.reserve[t] = a?.reserve ? [...a.reserve] : [];
       this.reserveZone[t] = a?.reserveZone ?? null;
     }
+    this.waves = setup.waves ?? [];
+    this.waveIndex = 0;
+    this.waveUnits = 0;
+  }
+
+  /** Vagues encore à venir. */
+  wavesLeft(): number {
+    return this.waves.length - this.waveIndex;
+  }
+
+  /** Secondes avant la prochaine vague (-1 = plus aucune). */
+  nextWaveIn(): number {
+    const v = this.waves[this.waveIndex];
+    return v ? Math.max(0, v.time - this.world.time) : -1;
+  }
+
+  /**
+   * Fait entrer les vagues dont l'instant est venu (au début du tick, ordre fixe : déterministe).
+   * Chaque unité reçoit l'ordre de la vague et un premier coup désynchronisé (aléatoire à graine).
+   */
+  private spawnWaves(): void {
+    const w = this.world;
+    while (this.waveIndex < this.waves.length && w.phase === 0 && this.waves[this.waveIndex]!.time <= w.time) {
+      const v = this.waves[this.waveIndex++]!;
+      const p = v.placements;
+      for (let a = 0; a + 2 < p.length && w.count < w.capacity; a += 3) {
+        const k = p[a]!;
+        const i = w.add(k, v.team, p[a + 1]!, p[a + 2]!);
+        w.uOrder[i] = v.order;
+        w.cooldown[i] = this.rng.next() * UNITS[k]!.intervalle;
+        this.waveUnits++;
+      }
+      w.wavesPending = this.waves.length - this.waveIndex;
+    }
   }
 
   /** Unités encore en réserve pour `team`. */
@@ -130,6 +172,7 @@ export class SimEngine implements StepContext {
   }
 
   step(): void {
+    if (this.waveIndex < this.waves.length) this.spawnWaves();
     stepWorld(this, this.dt);
   }
 
@@ -184,6 +227,9 @@ export class SimEngine implements StepContext {
     for (let a = 0; a < w.losses.length; a++) out[H_LOSSES + a] = w.losses[a]!;
     out[H_RESERVE_LEFT] = this.reserveLeft(TEAM_PLAYER);
     out[H_RESERVE_TIME] = this.reserveTime(TEAM_PLAYER);
+    out[H_WAVES_LEFT] = this.wavesLeft();
+    out[H_NEXT_WAVE] = this.nextWaveIn();
+    out[H_WAVE_UNITS] = this.waveUnits;
     const walls = this.walls;
     const wallOffset = eventOffset + EVENT_CAPACITY * EVENT_FLOATS;
     out[H_WALL_OFFSET] = wallOffset;

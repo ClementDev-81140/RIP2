@@ -97,6 +97,8 @@ export class World {
   readonly uOrder: Uint8Array;
   /** Attente : l'unité tient sa place tant que tick < waitUntil. */
   readonly waitUntil: Int32Array;
+  /** Identifiant stable de l'unité (ordre d'arrivée), conservé au compactage (diagnostics, tests). */
+  readonly uid: Int32Array;
   /** Trajet suivi (index dans path*), NO_PATH sans trajet ; point de passage en cours. */
   readonly pathId: Uint8Array;
   readonly pathStep: Uint8Array;
@@ -160,6 +162,12 @@ export class World {
   time = 0;
   /** Temps maximal (s) avant égalité ; 0 = illimité. */
   maxTime = 0;
+  /** Objectif « tenir » : le chronomètre écoulé donne la victoire au joueur (s'il lui reste des unités). */
+  survive = false;
+  /** Vagues ennemies encore à venir (la victoire attend la dernière). */
+  wavesPending = 0;
+  /** Prochain identifiant d'unité. */
+  private nextUid = 0;
   /** Morts depuis le début. */
   deaths = 0;
 
@@ -213,6 +221,7 @@ export class World {
     this.blocked = u();
     this.uOrder = u();
     this.waitUntil = new Int32Array(capacity);
+    this.uid = new Int32Array(capacity);
     this.pathId = u();
     this.pathStep = u();
     this.pathBlocked = u();
@@ -236,7 +245,7 @@ export class World {
       this.kind, this.team, this.hasApproach, this.charged, this.king, this.braced, this.spawned,
       this.pavise, this.lanceLeft, this.blocked, this.uOrder, this.pathId, this.pathStep, this.pathBlocked,
     ];
-    this.i32Columns = [this.waitUntil];
+    this.i32Columns = [this.waitUntil, this.uid];
     this.resetMods();
   }
 
@@ -314,6 +323,9 @@ export class World {
     this.time = 0;
     this.deaths = 0;
     this.phase = PHASE_EN_COURS;
+    this.survive = false;
+    this.wavesPending = 0;
+    this.nextUid = 0;
     this.order.fill(ORDER_MARCHE);
     this.kingIndex.fill(-1);
     this.alive.fill(0);
@@ -373,6 +385,7 @@ export class World {
     this.blocked[i] = 0;
     this.uOrder[i] = this.order[team]!;
     this.waitUntil[i] = 0;
+    this.uid[i] = this.nextUid++;
     this.pathId[i] = NO_PATH;
     this.pathStep[i] = 0;
     this.pathBlocked[i] = 0;

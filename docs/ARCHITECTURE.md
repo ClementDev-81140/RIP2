@@ -9,17 +9,19 @@ src/
             préparation : grille, pinceaux, zones, batailles d'essai, réserve (prep.ts)
   prep/     Logique pure de l'écran de préparation (sans DOM) : formation peinte, ANNULER,
             enregistrement, passage à la simulation, instantané immobile
-            campagne : économie et 10 niveaux (campaign.ts), améliorations et leurs effets
-            (skills.ts), murs et portes (terrain.ts)
+            campagne : économie et lecture des niveaux (campaign.ts), améliorations et leurs
+            effets (skills.ts), types de terrain (terrain.ts) ; levels/ : 50 niveaux en JSON
+            (n01-n10 écrits à la main, n11-n50 produits par scripts/generer-niveaux.ts)
   progress/ Logique pure de la campagne (sans DOM) : sauvegarde versionnée, or et notes,
             recrutement, achats, effets des améliorations -> TeamMods, bataille de campagne,
-            formations automatiques (script de progression, tests)
+            formations automatiques (script de progression, tests), armée maximale (maxarmy.ts)
   render/   WebGL2 instancié, caméras, géométrie des formes, murs
   ui/       Écran de préparation (prep.ts), campagne : niveaux, armée, arbre (campaign.ts), compteurs, contrôles souris/tactile/clavier,
             panneau de duel, banc d'essai
   main.ts   Assemble le tout (thread principal)
 tests/      Vitest (simulation, grille, déterminisme, caméras, données, banc d'essai, préparation)
-scripts/    Outils Node (npm run sim, bench:sim, progression ; parcours et parcours:etape4 = Playwright)
+scripts/    Outils Node (npm run sim, bench:sim, progression, generer-niveaux, niveaux-blocages ;
+            parcours et parcours:etape4 = Playwright)
 dist/       Version construite, commitée : servie telle quelle par le Raspberry Pi
 ```
 
@@ -128,8 +130,41 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
   (Dijkstra multi-sources depuis les unités adverses ; un bloc debout coûte 1 + PV / coutParPv).
   Le champ est recalculé tous les `ticksNavigation` ticks ou dès qu'un bloc tombe.
 - Une unité dont le prochain pas est un bloc ennemi le frappe (mêlée au contact, Pentagone à portée).
+- **Bouchon** : une unité presque à l'arrêt (vitesse < `TERRAIN.bouchonVitesse` × la sienne) frappe
+  aussi une porte ennemie voisine à portée (ou un pan de mur entamé jusqu'aux PV d'une porte), même
+  hors de son chemin : sinon la foule serrée contre une porte étroite attend sans jamais la frapper.
 - Les PV relatifs des blocs sont ajoutés à la fin de l'instantané ; `WallRenderer` les dessine en
   instances (couleur selon l'intégrité).
+
+## Niveaux, terrain et vagues (étape 5)
+- Format et options des fichiers : `docs/NIVEAUX.md`. `src/data/levels/index.ts` importe les 50
+  JSON (entre les marqueurs `// <imports>`) et les valide (`parseLevel`) ; `CAMPAIGN` en est la liste.
+- `levelLayout(niveau)` (`campaign.ts`) : champ, zones du joueur et de l'ennemi propres au niveau
+  (défaut : ceux des niveaux 1 à 10). La préparation (`prep.layout`) et `main.ts` (bornes, cadrage,
+  zones dessinées) les suivent quand on change de niveau.
+- Terrain : grille de `Walls` (`TERRAIN.case` = 2), un type par case (`mur`, `porte`, `batiment`,
+  `roc`, `eau`, `pont`) avec ses propriétés lues dans `TERRAIN_TYPES` : bloque la marche, bloque
+  les tirs, destructible. L'eau bloque la marche mais pas les tirs ; le pont laisse tout passer.
+- **Champs de flux** : un par armée (Dijkstra multi-sources depuis les cases occupées par
+  l'adversaire, 8 voisins sans couper les coins), plus un par point de trajet des ordres par
+  groupe. Chaque case garde sa case suivante et une case visée (`aim`) : piloter une unité coûte
+  une lecture de tableau, quel que soit l'effectif. Recalcul échelonné (`ticksNavigation`) et
+  immédiat quand un bloc tombe. Une unité ne suit le champ que si elle n'a pas de cible ou si sa
+  cible est derrière un obstacle (`lineClear` à pied, testé au reciblage périodique).
+- **Vagues** : `BattleSetup.waves` (instant, équipe, ordre, placements) ; `SimEngine.spawnWaves`
+  les fait entrer au début du tick (ordre fixe, recharges tirées à la graine : déterministe). La
+  capacité du monde (`setupCapacity`) inclut les vagues ; la bataille ne se termine pas tant qu'une
+  vague reste à venir (`World.wavesPending`). L'en-tête de l'instantané porte les vagues restantes,
+  le temps avant la suivante et les unités déjà entrées.
+- **Ordres ennemis par bloc** : `ordre` (TENIR), `attente` (s) et `trajet` d'un bloc deviennent des
+  groupes d'ordres, comme ceux du joueur (`enemyArmy`, `src/prep/battle.ts`).
+- **Améliorations ennemies** : `CampaignLevel.ameliorations` (liste d'identifiants de compétences,
+  validée par `parseLevel` : inconnue ou sans objet pour l'ennemi = erreur). `campaignSetup` passe
+  `mods: [améliorations du joueur, enemyMods(niveau)]` : les mêmes `TeamMods` que le joueur, calculés
+  avec les mêmes règles. Les effets hors bataille (or, primes, réserves, effectifs, déblocages, roi,
+  mitose : `EFFETS_HORS_ENNEMI`) sont refusés.
+- `World.uid` : identifiant stable de chaque unité (conservé au compactage), pour les outils de
+  mesure (suivi d'une unité dans le temps) ; il n'influence pas la simulation.
 
 ## Règles à garder
 - Toute valeur d'équilibrage ou de couleur va dans `src/data/`.

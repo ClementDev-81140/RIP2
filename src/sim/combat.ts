@@ -355,11 +355,15 @@ export function updateProjectiles(
       }
       proj.x[p] = x + dx * step;
       proj.y[p] = y + dy * step;
-      // Un carreau s'arrête sur un mur ennemi (et l'endommage).
+      // Un carreau s'arrête sur un mur ennemi (et l'endommage), ou sur un bâtiment / rocher (intacts).
       if (walls !== null && walls.any && proj.pierce[p]! > 0) {
         const c = walls.cellAt(proj.x[p]!, proj.y[p]!);
         if (walls.attackableBy(team, c)) {
           walls.damage(c, proj.damage[p]! * K_STRUCT[kind]!, events);
+          proj.live[p] = 0;
+          continue;
+        }
+        if (walls.blocksShot(team, c)) {
           proj.live[p] = 0;
           continue;
         }

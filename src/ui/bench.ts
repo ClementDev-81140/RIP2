@@ -10,7 +10,15 @@ export function parseBenchParam(search: string): number | null {
   return Math.min(SIM.maxUnits, Math.max(SIM.minUnits, n));
 }
 
+/** Lit ?bench=n48 (banc d'essai sur un niveau de campagne) ; renvoie l'identifiant ou null. */
+export function parseBenchLevel(search: string): string | null {
+  const raw = new URLSearchParams(search).get('bench');
+  return raw !== null && /^n\d{2}$/.test(raw) ? raw : null;
+}
+
 export interface BenchResult {
+  /** Niveau de campagne mesuré (?bench=n48), sinon absent (bataille de démonstration). */
+  niveau?: string;
   unites: number;
   camera: string;
   dureeMesureS: number;
@@ -70,15 +78,20 @@ export class BenchRunner {
     if (projectiles > this.projMax) this.projMax = projectiles;
   }
 
-  constructor(units: number) {
+  private readonly warmupS: number;
+  private readonly measureS: number;
+
+  constructor(units: number, warmupS: number = BENCH.warmupS, measureS: number = BENCH.measureS) {
     this.units = units;
+    this.warmupS = warmupS;
+    this.measureS = measureS;
   }
 
   /** Secondes restantes dans la phase courante. */
   remainingS(nowMs: number): number {
-    if (this.startMs < 0) return BENCH.warmupS;
-    if (this.phase === 'prechauffage') return BENCH.warmupS - (nowMs - this.startMs) / 1000;
-    if (this.phase === 'mesure') return BENCH.measureS - (nowMs - this.measureStartMs) / 1000;
+    if (this.startMs < 0) return this.warmupS;
+    if (this.phase === 'prechauffage') return this.warmupS - (nowMs - this.startMs) / 1000;
+    if (this.phase === 'mesure') return this.measureS - (nowMs - this.measureStartMs) / 1000;
     return 0;
   }
 
@@ -105,7 +118,7 @@ export class BenchRunner {
       return false;
     }
     if (this.phase === 'prechauffage') {
-      if (nowMs - this.startMs >= BENCH.warmupS * 1000) {
+      if (nowMs - this.startMs >= this.warmupS * 1000) {
         this.phase = 'mesure';
         this.measureStartMs = nowMs;
         this.droppedAtStart = this.droppedNow;
@@ -116,7 +129,7 @@ export class BenchRunner {
     if (this.phase === 'mesure') {
       if (this.frames < this.frameMs.length) this.frameMs[this.frames] = dtMs;
       this.frames++;
-      if (nowMs - this.measureStartMs >= BENCH.measureS * 1000) {
+      if (nowMs - this.measureStartMs >= this.measureS * 1000) {
         this.phase = 'termine';
         return true;
       }
@@ -163,7 +176,7 @@ function round(v: number, d: number): number {
 export function formatBenchResult(r: BenchResult): string {
   const fr = (v: number): string => v.toLocaleString('fr-FR');
   return [
-    `Unités : ${fr(r.unites)} · caméra ${r.camera.toUpperCase()} · ${r.resolution}`,
+    `${r.niveau !== undefined ? `Niveau ${r.niveau} (armée maximale) · ` : ''}Unités : ${fr(r.unites)} · caméra ${r.camera.toUpperCase()} · ${r.resolution}`,
     `Images/s moyennes : ${fr(r.imagesParSeconde)} (sur ${fr(r.dureeMesureS)} s)`,
     `Image : médiane ${fr(r.imageMedianeMs)} ms · 95e centile ${fr(r.image95eCentileMs)} ms · pire ${fr(r.imagePireMs)} ms`,
     `Simulation : ${fr(r.simulationMsParTick)} ms/tick · ${fr(r.ticksParSeconde)} ticks/s (cible ${SIM.tickHz}) · abandonnés : ${fr(r.ticksAbandonnes)}`,

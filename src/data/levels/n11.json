@@ -1,0 +1,25 @@
+{
+  "numero": 11,
+  "id": "n11",
+  "nom": "Le gué",
+  "description": "Une rivière coupe la plaine. L’ennemi la franchit par deux ponts : tenez les sorties.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 740,
+  "dureeMax": 240,
+  "blocs": [
+    {"forme": "carre", "x": 17.5, "y": 0, "profondeur": 7, "largeur": 30},
+    {"forme": "cercle", "x": 27, "y": 0, "profondeur": 10, "largeur": 63},
+    {"forme": "triangle", "x": 36, "y": 0, "profondeur": 6, "largeur": 30},
+    {"forme": "losange", "x": 35.5, "y": -24, "profondeur": 5, "largeur": 6},
+    {"forme": "losange", "x": 35.5, "y": 24, "profondeur": 5, "largeur": 6}
+  ],
+  "champ": {"minX": -60, "minY": -46, "maxX": 46, "maxY": 46},
+  "zoneJoueur": {"minX": -54, "minY": -40, "maxX": -14, "maxY": 40},
+  "zoneEnnemie": {"minX": 14, "minY": -34, "maxX": 40, "maxY": 34},
+  "terrain": [
+    {"type": "eau", "x0": -2, "y0": -46, "x1": 2, "y1": 46},
+    {"type": "pont", "x0": -2, "y0": -20, "x1": 2, "y1": -12},
+    {"type": "pont", "x0": -2, "y0": 12, "x1": 2, "y1": 20}
+  ]
+}

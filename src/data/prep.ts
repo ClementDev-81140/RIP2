@@ -69,6 +69,19 @@ export interface EnemyBlock {
   readonly y: number;
   readonly profondeur: number;
   readonly largeur: number;
+  /** Ordre propre au bloc (sinon celui de l'armée) : par exemple un flanc qui tient. */
+  readonly ordre?: OrderId;
+  /** Attente avant de marcher (s, 1-60). */
+  readonly attente?: number;
+  /** Trajet : points de passage (x, y en monde), au plus 3. */
+  readonly trajet?: readonly number[];
+}
+
+/** Champ et zones de déploiement d'une bataille. */
+export interface BattleLayout {
+  readonly champ: Zone;
+  readonly zoneJoueur: Zone;
+  readonly zoneEnnemie: Zone;
 }
 
 export interface PracticeBattle {

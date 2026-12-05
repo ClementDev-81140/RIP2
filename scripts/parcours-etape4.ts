@@ -201,8 +201,9 @@ try {
   // ---------------------------------------------------------------- sélection des niveaux
   await page.locator('#btn-niveaux').click();
   const levels = page.locator('#niveaux-liste .niveau:not(.essai)');
-  ok((await levels.count()) === 10, 'la sélection montre les 10 niveaux');
-  ok((await page.locator('#niveaux-liste .niveau.verrouille').count()) === 8, 'niveaux 3 à 10 verrouillés');
+  // Étape 5 : la campagne compte 50 niveaux (seuls les 2 premiers sont ouverts ici).
+  ok((await levels.count()) === 50, 'la sélection montre les 50 niveaux');
+  ok((await page.locator('#niveaux-liste .niveau.verrouille').count()) === 48, 'niveaux 3 à 50 verrouillés');
   ok((await levels.nth(9).textContent())?.includes('ville') === true, 'le niveau 10 est une ville');
   await shot(page, 'niveaux-1280x720');
   ok((await levels.nth(5).isDisabled()) && (await st(page)).level === 'n02', 'un niveau verrouillé ne peut pas être choisi');

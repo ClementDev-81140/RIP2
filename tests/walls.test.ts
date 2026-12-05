@@ -70,7 +70,7 @@ describe('Murs : données et plan', () => {
 
   it('niveau 10 : deux enceintes à porte, aucune unité ennemie posée dans un mur', () => {
     const lvl = CAMPAIGN[9]!;
-    const murs = lvl.murs!;
+    const murs = lvl.terrain!;
     expect(murs.filter((r) => r.type === 'porte').length).toBe(2);
     expect(murs.some((r) => r.y1 <= 0) && murs.some((r) => r.y0 >= 0)).toBe(true);
     const p = enemyFormation(lvl).toPlacements().placements;
@@ -84,8 +84,8 @@ describe('Murs : données et plan', () => {
 
   it('le niveau 10 est une ville : rempart et porte ; les PV des blocs partent dans l’instantané', () => {
     const lvl = CAMPAIGN[9]!;
-    expect(lvl.murs?.some((r) => r.type === 'porte')).toBe(true);
-    const e = SimEngine.fromSetup(setup([k('cercle'), -30, 0], [k('cercle'), 30, 0], [ORDER_TENIR, ORDER_TENIR], lvl.murs!));
+    expect(lvl.terrain?.some((r) => r.type === 'porte')).toBe(true);
+    const e = SimEngine.fromSetup(setup([k('cercle'), -30, 0], [k('cercle'), 30, 0], [ORDER_TENIR, ORDER_TENIR], lvl.terrain!));
     const n = e.walls.list.length;
     expect(n).toBeGreaterThan(20);
     const out = new Float32Array(snapshotFloats(e.world.capacity, n));

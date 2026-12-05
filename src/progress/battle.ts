@@ -1,16 +1,21 @@
 // Batailles de campagne : description pour la simulation (modificateurs, murs, réserve)
 // et lecture du résultat (pertes, valeurs) pour l'économie.
-import { type CampaignLevel, GRAINE_CAMPAGNE } from '../data/campaign.ts';
+import { type CampaignLevel, GRAINE_CAMPAGNE, levelLayout } from '../data/campaign.ts';
 import { TEAM_ENEMY, TEAM_PLAYER } from '../data/colors.ts';
 import type { OrderId } from '../data/combat.ts';
-import { PREP } from '../data/prep.ts';
 import { KIND_COUNT } from '../data/units.ts';
-import { orderCode } from '../prep/battle.ts';
+import { type PlacedWave, enemyArmy, orderCode, placedWaves, waveSetups } from '../prep/battle.ts';
 import type { Formation } from '../prep/formation.ts';
 import type { BattleResult } from '../sim/battle.ts';
 import { type BattleSetup, armyFromPlacements } from '../sim/setup.ts';
 import type { BattleOutcome } from './economy.ts';
-import type { Perks } from './perks.ts';
+import { type Perks, perksOf } from './perks.ts';
+import type { TeamMods } from '../sim/mods.ts';
+
+/** Améliorations de l'armée ennemie d'un niveau (null : aucune). */
+export function enemyMods(level: CampaignLevel): TeamMods | null {
+  return level.ameliorations && level.ameliorations.length > 0 ? perksOf(level.ameliorations).mods : null;
+}
 
 /** Graine d'un niveau (fixe : même armée + mêmes ordres = même bataille). */
 export function levelSeed(level: CampaignLevel): number {
@@ -28,21 +33,21 @@ export function campaignSetup(
   playerOrder: OrderId,
   perks: Perks,
   reserve: readonly number[] = [],
+  waves: readonly PlacedWave[] = placedWaves(level),
 ): BattleSetup {
   const a = player.toPlacements();
-  const b = enemy.toPlacements();
   const hasReserve = reserve.some((n) => n > 0);
+  const layout = levelLayout(level);
   const army = { ...armyFromPlacements(a.placements, orderCode(playerOrder), perks.roi ? a.king : -1), groups: a.groups, unitGroups: a.unitGroups };
   return {
     seed: levelSeed(level),
     maxTime: level.dureeMax,
-    field: PREP.champ,
-    mods: [perks.mods, null],
-    ...(level.murs ? { walls: { rects: level.murs, owner: TEAM_ENEMY } } : {}),
-    armies: [
-      hasReserve ? { ...army, reserve: [...reserve], reserveZone: PREP.zoneJoueur } : army,
-      armyFromPlacements(b.placements, orderCode(level.ordre), b.king),
-    ],
+    field: layout.champ,
+    mods: [perks.mods, enemyMods(level)],
+    ...(level.terrain && level.terrain.length > 0 ? { walls: { rects: level.terrain, owner: TEAM_ENEMY } } : {}),
+    ...(waves.length > 0 ? { waves: waveSetups(waves) } : {}),
+    ...(level.objectif === 'survivre' ? { survive: true } : {}),
+    armies: [hasReserve ? { ...army, reserve: [...reserve], reserveZone: layout.zoneJoueur } : army, enemyArmy(enemy, level.ordre)],
   };
 }
 

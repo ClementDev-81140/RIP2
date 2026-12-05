@@ -1,0 +1,44 @@
+{
+  "numero": 43,
+  "id": "n43",
+  "nom": "La horde infinie",
+  "description": "Six vagues, de l’arrière et des flancs, pendant plus de deux minutes. Gérez vos forces : la dernière est la pire.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 8130,
+  "dureeMax": 600,
+  "blocs": [
+    {"forme": "cercle", "x": 20.5, "y": 0, "profondeur": 17, "largeur": 170},
+    {"forme": "carre", "x": 32.5, "y": 0, "profondeur": 5, "largeur": 136}
+  ],
+  "champ": {"minX": -74, "minY": -104, "maxX": 70, "maxY": 104},
+  "zoneJoueur": {"minX": -68, "minY": -52, "maxX": -12, "maxY": 52},
+  "zoneEnnemie": {"minX": 12, "minY": -86, "maxX": 36, "maxY": 86},
+  "vagues": [
+    {"temps": 20, "blocs": [
+      {"forme": "cercle", "x": 50, "y": 0, "profondeur": 20, "largeur": 170}
+    ]},
+    {"temps": 40, "blocs": [
+      {"forme": "cercle", "x": 0, "y": -94, "profondeur": 70, "largeur": 18},
+      {"forme": "cercle", "x": 0, "y": 94, "profondeur": 70, "largeur": 18}
+    ]},
+    {"temps": 65, "blocs": [
+      {"forme": "carre", "x": 42.5, "y": 0, "profondeur": 5, "largeur": 170},
+      {"forme": "triangle", "x": 48, "y": 0, "profondeur": 4, "largeur": 170}
+    ]},
+    {"temps": 90, "blocs": [
+      {"forme": "losange", "x": 0, "y": -101, "profondeur": 40, "largeur": 4},
+      {"forme": "losange", "x": 0, "y": 101, "profondeur": 40, "largeur": 4}
+    ]},
+    {"temps": 115, "blocs": [
+      {"forme": "cercle", "x": 48.5, "y": 0, "profondeur": 17, "largeur": 170},
+      {"forme": "cerfVolant", "x": 59, "y": 0, "profondeur": 1, "largeur": 10}
+    ]},
+    {"temps": 140, "blocs": [
+      {"forme": "hexagone", "x": 41.5, "y": 0, "profondeur": 1, "largeur": 16},
+      {"forme": "chevron", "x": 45, "y": 0, "profondeur": 1, "largeur": 3},
+      {"forme": "carre", "x": 49, "y": 0, "profondeur": 4, "largeur": 170}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts", "s_thorns", "t_barbed", "h_wide", "d_blooded"]
+}

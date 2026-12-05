@@ -1,0 +1,28 @@
+{
+  "numero": 31,
+  "id": "n31",
+  "nom": "Les ruelles",
+  "description": "Des pâtés de maisons découpent le champ en trois rues. Les tirs ne traversent pas les murs : chaque rue est un combat.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 5010,
+  "dureeMax": 480,
+  "blocs": [
+    {"forme": "carre", "x": 28, "y": 0, "profondeur": 16, "largeur": 140},
+    {"forme": "cercle", "x": 57, "y": 0, "profondeur": 40, "largeur": 140},
+    {"forme": "triangle", "x": 87, "y": 0, "profondeur": 18, "largeur": 140},
+    {"forme": "losange", "x": 103, "y": -42, "profondeur": 12, "largeur": 42},
+    {"forme": "hexagone", "x": 100, "y": 0, "profondeur": 2, "largeur": 3},
+    {"forme": "losange", "x": 103, "y": 42, "profondeur": 12, "largeur": 42}
+  ],
+  "champ": {"minX": -78, "minY": -78, "maxX": 116, "maxY": 78},
+  "zoneJoueur": {"minX": -72, "minY": -50, "maxX": -20, "maxY": 50},
+  "zoneEnnemie": {"minX": 20, "minY": -72, "maxX": 110, "maxY": 72},
+  "terrain": [
+    {"type": "batiment", "x0": -8, "y0": -78, "x1": 8, "y1": -40},
+    {"type": "batiment", "x0": -8, "y0": -28, "x1": 8, "y1": -8},
+    {"type": "batiment", "x0": -8, "y0": 8, "x1": 8, "y1": 28},
+    {"type": "batiment", "x0": -8, "y0": 40, "x1": 8, "y1": 78}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts"]
+}

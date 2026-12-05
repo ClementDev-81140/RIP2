@@ -1,0 +1,18 @@
+{
+  "numero": 7,
+  "id": "n07",
+  "nom": "Tenaille",
+  "description": "Un centre qui tient et deux ailes de cavalerie prêtes à refermer la pince.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 320,
+  "dureeMax": 240,
+  "blocs": [
+    {"forme": "carre", "x": 15, "y": 0, "profondeur": 3, "largeur": 24},
+    {"forme": "triangle", "x": 21, "y": 0, "profondeur": 3, "largeur": 30},
+    {"forme": "cercle", "x": 16, "y": -22, "profondeur": 6, "largeur": 10},
+    {"forme": "cercle", "x": 16, "y": 22, "profondeur": 6, "largeur": 10},
+    {"forme": "losange", "x": 24, "y": -24, "profondeur": 4, "largeur": 6},
+    {"forme": "losange", "x": 24, "y": 24, "profondeur": 4, "largeur": 6}
+  ]
+}

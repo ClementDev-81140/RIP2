@@ -1,10 +1,10 @@
 // Écran de préparation : cases de forme (sélection et achats), pinceaux, gomme, sélection (copier,
 // coller, déplacer, ordres par groupe), annulation, formations enregistrées, choix de la bataille,
 // ordre MARCHE/TENIR et bouton COMBATTRE.
-import { ECONOMIE } from '../data/campaign.ts';
+import { type CampaignLevel, ECONOMIE, levelLayout } from '../data/campaign.ts';
 import { ORDER_NAMES, ORDRES_GROUPE, type OrderId } from '../data/combat.ts';
 import { PREP_COLORS } from '../data/colors.ts';
-import { PRACTICE_BATTLES, PREP, type PracticeBattle } from '../data/prep.ts';
+import { type BattleLayout, PRACTICE_BATTLES, PREP, type PracticeBattle, type Zone } from '../data/prep.ts';
 import { KIND_COUNT, UNITS } from '../data/units.ts';
 import { enemyFormation, playerFormation } from '../prep/battle.ts';
 import { type CellRect, Formation, type GroupDef, History, type Pattern, clampWait, rectFromCorners, simplifyTrace } from '../prep/formation.ts';
@@ -129,9 +129,9 @@ interface Drag {
 }
 
 export class PrepScreen implements ToolHandler {
-  readonly player: Formation;
+  player: Formation;
   enemy: Formation;
-  battle: PracticeBattle;
+  battle: PracticeBattle | CampaignLevel;
   tool: ToolId = 'petit';
   kind = 0;
   order: OrderId = 'marche';
@@ -151,7 +151,11 @@ export class PrepScreen implements ToolHandler {
   /** Message affiché quand le Roi n'est pas encore disponible. */
   kingRefusal = '';
   /** Clé du brouillon de la formation (une par contexte : campagne, batailles d'essai). */
+  private baseDraftKey: string = PREP.cleBrouillon;
+  /** Clé effective : celle du contexte, suivie de la taille de la zone si elle n'est pas celle par défaut. */
   private draftKey: string = PREP.cleBrouillon;
+  /** Champ et zones de la bataille choisie. */
+  layout: BattleLayout = levelLayout({});
 
   private readonly camera: Camera;
   private readonly cb: PrepCallbacks;
@@ -471,12 +475,41 @@ export class PrepScreen implements ToolHandler {
     this.setEnemyBattle(b, `Bataille d'essai : ${b.nom}`);
   }
 
-  /** Change l'armée ennemie (bataille d'essai ou niveau de campagne). */
-  setEnemyBattle(b: PracticeBattle, msg?: string): void {
+  /** Change l'armée ennemie (bataille d'essai ou niveau de campagne), avec son champ et ses zones. */
+  setEnemyBattle(b: PracticeBattle | CampaignLevel, msg?: string): void {
     this.battle = b;
+    this.layout = levelLayout(b);
     this.enemy = enemyFormation(b);
+    this.fitZone();
     if (msg) this.cb.message(msg);
     this.changed();
+  }
+
+  /** Suffixe du brouillon pour une zone (vide pour la zone par défaut : anciens brouillons gardés). */
+  private draftKeyFor(z: Zone): string {
+    const d = PREP.zoneJoueur;
+    const same = z.minX === d.minX && z.minY === d.minY && z.maxX === d.maxX && z.maxY === d.maxY;
+    return same ? this.baseDraftKey : `${this.baseDraftKey}.${z.maxX - z.minX}x${z.maxY - z.minY}`;
+  }
+
+  /**
+   * La zone du joueur a changé de taille (niveau plus grand) : nouvelle formation sur la nouvelle zone,
+   * avec le brouillon de cette taille s'il existe, sinon la formation actuelle alignée sur le front.
+   */
+  private fitZone(): void {
+    const z = this.layout.zoneJoueur;
+    const old = this.player;
+    const oz = old.zone;
+    if (z.minX === oz.minX && z.minY === oz.minY && z.maxX === oz.maxX && z.maxY === oz.maxY) return;
+    this.saveDraft();
+    const pattern = old.toPattern();
+    this.player = playerFormation(old.owned, z);
+    this.draftKey = this.draftKeyFor(z);
+    this.player.loadAligned(parsePattern(this.safeGet(this.draftKey)) ?? pattern);
+    this.history.clear();
+    this.selection = null;
+    this.pasting = false;
+    this.tracing = false;
   }
 
   /**
@@ -484,13 +517,14 @@ export class PrepScreen implements ToolHandler {
    * contexte, Roi autorisé ou non. Le brouillon du contexte quitté est conservé.
    */
   setContext(owned: readonly number[], draftKey: string, kingAllowed: boolean, kingRefusal = ''): void {
-    if (draftKey !== this.draftKey) {
+    if (draftKey !== this.baseDraftKey) {
       this.saveDraft();
-      this.draftKey = draftKey;
+      this.baseDraftKey = draftKey;
+      this.draftKey = this.draftKeyFor(this.player.zone);
       this.player.clear();
       this.player.setOwned(owned);
-      const draft = parsePattern(this.safeGet(draftKey));
-      if (draft) this.player.load(draft);
+      const draft = parsePattern(this.safeGet(this.draftKey));
+      if (draft) this.player.loadAligned(draft);
       this.history.clear();
       this.selection = null;
       this.pasting = false;
@@ -814,7 +848,7 @@ export class PrepScreen implements ToolHandler {
     // Double-clic / double-tape sur un Cercle : Roi (sauf avec la gomme).
     const onUnit = f.unitAtWorld(wx, wy) >= 0;
     if (this.tracing) {
-      const c = PREP.champ;
+      const c = this.layout.champ;
       const px = Math.min(c.maxX, Math.max(c.minX, wx));
       const py = Math.min(c.maxY, Math.max(c.minY, wy));
       this.drag = { kind: 'trajet', startX: x, startY: y, lastX: x, lastY: y, wx: px, wy: py, pending: false, moved: false, pts: [px, py] };
@@ -936,7 +970,7 @@ export class PrepScreen implements ToolHandler {
       case 'collage':
         return;
       case 'trajet': {
-        const c = PREP.champ;
+        const c = this.layout.champ;
         const px = Math.min(c.maxX, Math.max(c.minX, wx));
         const py = Math.min(c.maxY, Math.max(c.minY, wy));
         // Un point tous les ~1 case : assez pour simplifier le tracé, sans en garder des milliers.

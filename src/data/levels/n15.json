@@ -1,0 +1,28 @@
+{
+  "numero": 15,
+  "id": "n15",
+  "nom": "La rivière large",
+  "description": "Une large rivière et trois ponts. L’armée ennemie se divise pour passer : frappez chaque colonne à la sortie de son pont.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 1300,
+  "dureeMax": 300,
+  "blocs": [
+    {"forme": "carre", "x": 20.5, "y": 0, "profondeur": 9, "largeur": 40},
+    {"forme": "cercle", "x": 33.5, "y": 0, "profondeur": 15, "largeur": 70},
+    {"forme": "triangle", "x": 46, "y": 0, "profondeur": 8, "largeur": 44},
+    {"forme": "losange", "x": 47, "y": -32, "profondeur": 10, "largeur": 6},
+    {"forme": "losange", "x": 47, "y": 32, "profondeur": 10, "largeur": 6},
+    {"forme": "hexagone", "x": 54.5, "y": -6, "profondeur": 1, "largeur": 2},
+    {"forme": "pentagone", "x": 54, "y": 8, "profondeur": 1, "largeur": 1}
+  ],
+  "champ": {"minX": -62, "minY": -46, "maxX": 64, "maxY": 46},
+  "zoneJoueur": {"minX": -56, "minY": -40, "maxX": -16, "maxY": 40},
+  "zoneEnnemie": {"minX": 16, "minY": -36, "maxX": 58, "maxY": 36},
+  "terrain": [
+    {"type": "eau", "x0": -4, "y0": -46, "x1": 4, "y1": 46},
+    {"type": "pont", "x0": -4, "y0": -28, "x1": 4, "y1": -20},
+    {"type": "pont", "x0": -4, "y0": -4, "x1": 4, "y1": 4},
+    {"type": "pont", "x0": -4, "y0": 20, "x1": 4, "y1": 28}
+  ]
+}

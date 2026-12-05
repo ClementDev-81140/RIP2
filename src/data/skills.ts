@@ -14,6 +14,12 @@ export const BRANCH_NAMES: Readonly<Record<SkillBranch, string>> = {
   losange: 'Losange et Cerf-volant',
 };
 
+/**
+ * Effets sans objet pour une armée ennemie (économie, effectifs, déblocages, Roi, mitose : la
+ * capacité des vagues n'en tient pas compte). Une amélioration ennemie ne doit en avoir aucun.
+ */
+export const EFFETS_HORS_ENNEMI: readonly string[] = ['aucun', 'or', 'orMaitrise', 'primes', 'reserves', 'capacite', 'debloque', 'roi', 'mitose'];
+
 /** Paramètres chiffrés des effets. [Fans] sauf mention [Choix]. */
 export const EFFETS = {
   /** e_chest : or des batailles. */

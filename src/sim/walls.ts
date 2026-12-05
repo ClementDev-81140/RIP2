@@ -1,13 +1,41 @@
-// Murs et portes : blocs destructibles sur une grille, collisions, ligne de vue et champ de
-// navigation (Dijkstra multi-sources depuis l'armée adverse) pour contourner les obstacles.
+// Terrain sur une grille de blocs : murs et portes destructibles, bâtiments et rochers, rivières et
+// ponts. Collisions, ligne de vue (tirs) et ligne de marche, et **champ de flux** par armée pour
+// contourner les obstacles avec des milliers d'unités :
+//  1. champ d'intégration : Dijkstra multi-sources depuis toutes les cases occupées par l'ennemi
+//     (coût d'une case = 1, ou 1 + PV / coutParPv pour un bloc destructible à abattre) ;
+//  2. champ de directions : chaque case garde la case suivante et un point de visée (deux cases plus
+//     loin quand la ligne est libre), si bien qu'une unité lit sa direction en O(1), sans recherche
+//     de chemin individuelle ;
+//  3. recalcul périodique, étalé entre les deux armées, et immédiat quand un bloc tombe.
 // Tout est alloué à la configuration ; aucune allocation par tick.
 import { TEAM_COUNT } from '../data/colors.ts';
-import { TERRAIN, type WallRect } from '../data/terrain.ts';
+import { TERRAIN, TERRAIN_TYPES, WALL_TYPES, type WallRect } from '../data/terrain.ts';
 import type { EventBuffer } from './events.ts';
 
 export const WALL_NONE = 0;
 export const WALL_MUR = 1;
 export const WALL_PORTE = 2;
+export const WALL_BATIMENT = 3;
+export const WALL_ROC = 4;
+export const WALL_EAU = 5;
+export const WALL_PONT = 6;
+
+/** Code (1 à 6) d'un type de terrain : ordre de WALL_TYPES. */
+export function wallCode(type: WallRect['type']): number {
+  return WALL_TYPES.indexOf(type) + 1;
+}
+
+/** Propriétés par code (index 0 = case libre). */
+const BLOCKS_WALK = Uint8Array.from([0, ...WALL_TYPES.map((t) => (TERRAIN_TYPES[t].marche ? 1 : 0))]);
+const BLOCKS_SHOT = Uint8Array.from([0, ...WALL_TYPES.map((t) => (TERRAIN_TYPES[t].tir ? 1 : 0))]);
+const DESTRUCTIBLE = Uint8Array.from([0, ...WALL_TYPES.map((t) => (TERRAIN_TYPES[t].destructible ? 1 : 0))]);
+
+/** PV d'un bloc selon son code (1 pour un bloc indestructible ou praticable : jamais frappé). */
+function blockHp(code: number): number {
+  if (code === WALL_MUR) return TERRAIN.pv.mur;
+  if (code === WALL_PORTE) return TERRAIN.pv.porte;
+  return 1;
+}
 
 /** Bloc de mur décrit pour l'affichage et l'instantané (ordre stable). */
 export interface WallCell {
@@ -29,14 +57,14 @@ export function wallCells(rects: readonly WallRect[], minX: number, minY: number
   const rows = Math.max(1, Math.ceil((maxY - minY) / size));
   const type = new Uint8Array(cols * rows);
   for (const r of rects) {
-    const t = r.type === 'porte' ? WALL_PORTE : WALL_MUR;
+    const t = wallCode(r.type);
     for (let cy = 0; cy < rows; cy++) {
       const y = minY + (cy + 0.5) * size;
       if (y < Math.min(r.y0, r.y1) || y > Math.max(r.y0, r.y1)) continue;
       for (let cx = 0; cx < cols; cx++) {
         const x = minX + (cx + 0.5) * size;
         if (x < Math.min(r.x0, r.x1) || x > Math.max(r.x0, r.x1)) continue;
-        type[cy * cols + cx] = t; // le dernier rectangle l'emporte (une porte posée sur un mur)
+        type[cy * cols + cx] = t; // le dernier rectangle l'emporte (porte sur un mur, pont sur l'eau)
       }
     }
   }
@@ -65,14 +93,19 @@ export class Walls {
   maxHp = new Float32Array(1);
   /** Index de case de chaque bloc, dans l'ordre de wallCells (instantané, affichage). */
   list = new Int32Array(0);
-  /** Champ de navigation par équipe : coût jusqu'à l'ennemi, et case suivante (-1 = aucune). */
+  /**
+   * Champ de flux par équipe : coût jusqu'à l'ennemi (Infinity = inatteignable), case suivante et
+   * case visée (-1 = aucune). `aim` vaut la case d'après quand le passage est libre (trajet plus lisse).
+   */
   dist = new Float32Array(TEAM_COUNT);
   next = new Int32Array(TEAM_COUNT);
+  aim = new Int32Array(TEAM_COUNT);
   /**
    * Champs vers les points de passage des trajets (ordres par groupe) : un par point,
    * index (trajet x PATH_POINTS + point) x cases. Recalculés quand un bloc tombe.
    */
   wpNext = new Int32Array(0);
+  wpAim = new Int32Array(0);
   private wpDist = new Float32Array(0);
   wpSlots = 0;
   /** Un bloc est tombé depuis le dernier calcul du champ. */
@@ -103,7 +136,7 @@ export class Walls {
       const c = this.cellAt(b.x, b.y);
       this.list[i] = c;
       this.type[c] = b.type;
-      const pv = b.type === WALL_PORTE ? TERRAIN.pv.porte : TERRAIN.pv.mur;
+      const pv = blockHp(b.type);
       this.hp[c] = pv;
       this.maxHp[c] = pv;
     });
@@ -111,6 +144,7 @@ export class Walls {
     if (this.any) {
       this.dist = new Float32Array(TEAM_COUNT * cells);
       this.next = new Int32Array(TEAM_COUNT * cells).fill(-1);
+      this.aim = new Int32Array(TEAM_COUNT * cells).fill(-1);
       this.heap = new Int32Array(cells * 8 + 8);
       this.heapKey = new Float32Array(cells * 8 + 8);
       this.done = new Uint8Array(cells);
@@ -118,6 +152,7 @@ export class Walls {
     }
     this.wpSlots = 0;
     this.wpNext = new Int32Array(0);
+    this.wpAim = new Int32Array(0);
     this.wpDist = new Float32Array(0);
     this.dirty = true;
     this.age = 0;
@@ -127,6 +162,7 @@ export class Walls {
   configurePaths(slots: number): void {
     this.wpSlots = this.any ? slots : 0;
     this.wpNext = new Int32Array(this.wpSlots * this.cells).fill(-1);
+    this.wpAim = new Int32Array(this.wpSlots * this.cells).fill(-1);
     this.wpDist = new Float32Array(this.wpSlots * this.cells);
   }
 
@@ -152,16 +188,23 @@ export class Walls {
     return this.originY + (Math.floor(c / this.cols) + 0.5) * this.size;
   }
 
-  /** Le bloc c arrête-t-il les unités de `team` ? (la porte s'ouvre pour son propriétaire) */
+  /** Le bloc c arrête-t-il la marche des unités de `team` ? (la porte s'ouvre pour son propriétaire) */
   solidFor(team: number, c: number): boolean {
     const t = this.type[c]!;
-    if (t === WALL_NONE || this.hp[c]! <= 0) return false;
+    if (BLOCKS_WALK[t] === 0 || this.hp[c]! <= 0) return false;
     return !(t === WALL_PORTE && team === this.owner);
   }
 
-  /** Le bloc c peut-il être frappé par `team` ? */
+  /** Le bloc c arrête-t-il les tirs (et la vue) de `team` ? L'eau et les ponts, non. */
+  blocksShot(team: number, c: number): boolean {
+    const t = this.type[c]!;
+    if (BLOCKS_SHOT[t] === 0 || this.hp[c]! <= 0) return false;
+    return !(t === WALL_PORTE && team === this.owner);
+  }
+
+  /** Le bloc c peut-il être frappé par `team` ? (murs et portes de l'autre armée) */
   attackableBy(team: number, c: number): boolean {
-    return team !== this.owner && this.type[c] !== WALL_NONE && this.hp[c]! > 0;
+    return team !== this.owner && DESTRUCTIBLE[this.type[c]!] === 1 && this.hp[c]! > 0;
   }
 
   /** Distance du point (x, y) au bord du bloc c (0 si dedans). */
@@ -173,10 +216,10 @@ export class Walls {
   }
 
   /**
-   * Ligne de vue au sol de (x0, y0) à (x1, y1) pour `team` : faux si un bloc solide la coupe.
-   * Parcours des cases traversées (DDA).
+   * Ligne libre au sol de (x0, y0) à (x1, y1) pour `team` : faux si un bloc la coupe.
+   * `walk` : ligne de marche (l'eau la coupe) ; sinon ligne de tir. Parcours des cases (DDA).
    */
-  lineClear(team: number, x0: number, y0: number, x1: number, y1: number): boolean {
+  lineClear(team: number, x0: number, y0: number, x1: number, y1: number, walk = false): boolean {
     const size = this.size;
     let cx = this.cellX(x0);
     let cy = this.cellY(y0);
@@ -193,7 +236,8 @@ export class Walls {
     let tMaxX = dx !== 0 ? (dx > 0 ? 1 - fx : fx) * invX : Infinity;
     let tMaxY = dy !== 0 ? (dy > 0 ? 1 - fy : fy) * invY : Infinity;
     for (let guard = 0; guard < this.cols + this.rows + 2; guard++) {
-      if (this.solidFor(team, cy * this.cols + cx)) return false;
+      const c = cy * this.cols + cx;
+      if (walk ? this.solidFor(team, c) : this.blocksShot(team, c)) return false;
       if (cx === ex && cy === ey) return true;
       if (tMaxX < tMaxY) {
         tMaxX += invX;
@@ -235,7 +279,8 @@ export class Walls {
   /** Coût d'entrée dans la case c pour `team` (Infinity = infranchissable). */
   private cost(team: number, c: number): number {
     if (!this.solidFor(team, c)) return 1;
-    if (team === this.owner) return Infinity; // ses propres murs : on ne les casse pas
+    // Eau, bâtiments, rochers, et ses propres murs : on ne passe pas.
+    if (!this.attackableBy(team, c)) return Infinity;
     return 1 + this.hp[c]! / TERRAIN.coutParPv;
   }
 
@@ -264,6 +309,23 @@ export class Walls {
       size = this.push(size, c, 0);
     }
     this.run(team, dist, next, base, size);
+    this.buildAim(team, next, this.aim, base);
+  }
+
+  /**
+   * Points de visée : la case d'après si elle et la suivante sont praticables (on coupe les angles
+   * sans raser les obstacles), sinon la case suivante.
+   */
+  private buildAim(team: number, next: Int32Array, aim: Int32Array, base: number): void {
+    for (let c = 0; c < this.cells; c++) {
+      const n = next[base + c]!;
+      if (n < 0) {
+        aim[base + c] = -1;
+        continue;
+      }
+      const after = next[base + n]!;
+      aim[base + c] = after >= 0 && !this.solidFor(team, after) && !this.solidFor(team, n) ? after : n;
+    }
   }
 
   /** Champ du point de passage `slot` pour `team` : chemin vers la case de (x, y). */
@@ -278,6 +340,7 @@ export class Walls {
     this.source[c] = 1;
     this.wpDist[base + c] = 0;
     this.run(team, this.wpDist, this.wpNext, base, this.push(0, c, 0));
+    this.buildAim(team, this.wpNext, this.wpAim, base);
   }
 
   /** Dijkstra depuis les sources déjà poussées dans le tas. */

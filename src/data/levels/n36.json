@@ -1,0 +1,32 @@
+{
+  "numero": 36,
+  "id": "n36",
+  "nom": "La citadelle",
+  "description": "Une petite citadelle abrite le noyau dur de l’ennemi et son Roi. Son armée de campagne l’entoure.",
+  "ordre": "tenir",
+  "roi": true,
+  "prime": 6310,
+  "dureeMax": 540,
+  "blocs": [
+    {"forme": "carre", "x": 25, "y": 0, "profondeur": 14, "largeur": 140, "attente": 40},
+    {"forme": "cercle", "x": 48, "y": 0, "profondeur": 30, "largeur": 140, "attente": 40},
+    {"forme": "triangle", "x": 72, "y": 0, "profondeur": 16, "largeur": 140},
+    {"forme": "triangle", "x": 94, "y": -42, "profondeur": 14, "largeur": 42},
+    {"forme": "hexagone", "x": 91.5, "y": 0, "profondeur": 3, "largeur": 4},
+    {"forme": "triangle", "x": 94, "y": 42, "profondeur": 14, "largeur": 42},
+    {"forme": "losange", "x": 105.5, "y": -42, "profondeur": 7, "largeur": 42},
+    {"forme": "chevron", "x": 103, "y": 0, "profondeur": 1, "largeur": 2},
+    {"forme": "losange", "x": 105.5, "y": 42, "profondeur": 7, "largeur": 42}
+  ],
+  "champ": {"minX": -76, "minY": -78, "maxX": 120, "maxY": 78},
+  "zoneJoueur": {"minX": -70, "minY": -50, "maxX": -18, "maxY": 50},
+  "zoneEnnemie": {"minX": 18, "minY": -72, "maxX": 114, "maxY": 72},
+  "terrain": [
+    {"type": "mur", "x0": 84, "y0": -10, "x1": 86, "y1": 10},
+    {"type": "mur", "x0": 106, "y0": -10, "x1": 108, "y1": 10},
+    {"type": "mur", "x0": 84, "y0": -10, "x1": 108, "y1": -8},
+    {"type": "mur", "x0": 84, "y0": 8, "x1": 108, "y1": 10},
+    {"type": "porte", "x0": 84, "y0": -3, "x1": 86, "y1": 3}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts"]
+}

@@ -16,6 +16,9 @@
     "progression": "node scripts/progression.ts",
     "parcours:etape4": "node scripts/parcours-etape4.ts",
     "parcours:retours": "node scripts/parcours-retours.ts",
+    "parcours:etape5": "node scripts/parcours-etape5.ts",
+    "niveaux": "node scripts/generer-niveaux.ts",
+    "niveaux:blocages": "node scripts/niveaux-blocages.ts",
     "test:chevauchements": "node scripts/chevauchements.ts"
   },
   "devDependencies": {

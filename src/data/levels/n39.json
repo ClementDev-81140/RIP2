@@ -1,0 +1,23 @@
+{
+  "numero": 39,
+  "id": "n39",
+  "nom": "Le mur de fer",
+  "description": "Un front de Chevrons et d’Hexagones, épaulé par des Carrés. Rien ne passe ; tout doit tomber.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 7090,
+  "dureeMax": 540,
+  "blocs": [
+    {"forme": "chevron", "x": 13, "y": 0, "profondeur": 1, "largeur": 4},
+    {"forme": "hexagone", "x": 15, "y": -21, "profondeur": 2, "largeur": 6},
+    {"forme": "hexagone", "x": 15, "y": 21, "profondeur": 2, "largeur": 6},
+    {"forme": "carre", "x": 27, "y": 0, "profondeur": 16, "largeur": 140},
+    {"forme": "cercle", "x": 48, "y": 0, "profondeur": 24, "largeur": 140},
+    {"forme": "triangle", "x": 67.5, "y": 0, "profondeur": 13, "largeur": 140},
+    {"forme": "cerfVolant", "x": 77, "y": 0, "profondeur": 2, "largeur": 6}
+  ],
+  "champ": {"minX": -70, "minY": -78, "maxX": 86, "maxY": 78},
+  "zoneJoueur": {"minX": -64, "minY": -50, "maxX": -12, "maxY": 50},
+  "zoneEnnemie": {"minX": 12, "minY": -72, "maxX": 80, "maxY": 72},
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts"]
+}

@@ -1,6 +1,6 @@
 // Formations automatiques (joueur simulé du script de progression, tests) : rangs simples
 // peints dans la zone cyan, du front (x = -12) vers l'arrière.
-import { PREP } from '../data/prep.ts';
+import { PREP, type Zone } from '../data/prep.ts';
 import { KIND_COUNT, type ShapeId, kindIndex } from '../data/units.ts';
 import { Formation } from '../prep/formation.ts';
 
@@ -13,14 +13,20 @@ const RANKS: readonly ShapeId[] = ['carre', 'hexagone', 'cerfVolant', 'cercle', 
 
 /** Largeur du front (en cases) de chaque variante. */
 const WIDTH: Readonly<Record<AutoVariant, number>> = { rangs: 36, ligne: 60, colonne: 14, ailes: 36 };
+// Sur une zone plus haute que celle par défaut (64 cases), les fronts s'élargissent d'autant.
 
 /**
  * Peint `counts` (unités par forme) en rangs. 'ailes' : les Losanges sont répartis sur les deux
  * flancs au lieu d'un rang. Le Roi (si `king`) est le Cercle le plus central.
  */
-export function autoFormation(counts: readonly number[], variant: AutoVariant, king: boolean): Formation {
-  const f = new Formation(PREP.zoneJoueur, counts);
-  const width = Math.min(f.rows, WIDTH[variant]);
+export function autoFormation(counts: readonly number[], variant: AutoVariant, king: boolean, zone: Zone = PREP.zoneJoueur): Formation {
+  const f = new Formation(zone, counts);
+  let width = Math.min(f.rows, Math.round((WIDTH[variant] * Math.max(64, f.rows)) / 64));
+  // Grande armée : le front s'élargit pour que les rangs tiennent dans la profondeur de la zone
+  // (marge de 10 % pour les rangs incomplets et les grosses formes).
+  let area = 0;
+  for (let k = 0; k < KIND_COUNT; k++) area += (counts[k] ?? 0) * f.footprintOf(k) ** 2;
+  width = Math.min(f.rows, Math.max(width, Math.ceil(area / (0.9 * f.cols))));
   let col = f.cols; // bord avant (exclu)
   const losange = kindIndex('losange');
   for (const id of RANKS) {
@@ -53,6 +59,18 @@ export function autoFormation(counts: readonly number[], variant: AutoVariant, k
         if (f.place(k, col, r) >= 0) left--;
       }
       if (inRow === 0) break;
+    }
+  }
+  // Ce qui ne tient toujours pas : dans les cases libres, du front vers l'arrière, au plus près du centre.
+  for (const id of RANKS) {
+    const k = kindIndex(id);
+    const fp = f.footprintOf(k);
+    let left = f.remaining(k);
+    for (let c = f.cols - fp; c >= 0 && left > 0; c -= fp) {
+      for (let j = 0; j < f.rows && left > 0; j++) {
+        const r = Math.floor(f.rows / 2) + (j % 2 === 0 ? j / 2 : -(j + 1) / 2);
+        if (r >= 0 && r + fp <= f.rows && f.canPlace(k, c, r) && f.place(k, c, r) >= 0) left--;
+      }
     }
   }
   if (king) f.crownCentral();

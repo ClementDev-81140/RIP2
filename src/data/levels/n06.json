@@ -1,0 +1,17 @@
+{
+  "numero": 6,
+  "id": "n06",
+  "nom": "Le Roi ennemi",
+  "description": "Un Roi mène une armée nombreuse. Ses alliés vont plus vite autour de lui au combat.",
+  "ordre": "marche",
+  "roi": true,
+  "prime": 250,
+  "dureeMax": 240,
+  "blocs": [
+    {"forme": "carre", "x": 15, "y": 0, "profondeur": 2, "largeur": 22},
+    {"forme": "cercle", "x": 21, "y": 0, "profondeur": 6, "largeur": 32},
+    {"forme": "triangle", "x": 28, "y": 0, "profondeur": 2, "largeur": 28},
+    {"forme": "losange", "x": 20, "y": -27, "profondeur": 3, "largeur": 5},
+    {"forme": "losange", "x": 20, "y": 27, "profondeur": 3, "largeur": 5}
+  ]
+}

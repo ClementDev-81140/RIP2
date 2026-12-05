@@ -59,12 +59,12 @@ class MemoryStore implements KeyValueStore {
 }
 
 describe('Campagne : niveaux 1 à 10 (cahier §9)', () => {
-  it('10 niveaux numérotés, identifiants uniques, le 10e est une ville', () => {
-    expect(CAMPAIGN.length).toBe(10);
-    CAMPAIGN.forEach((l, i) => expect(l.numero).toBe(i + 1));
-    expect(new Set(CAMPAIGN.map((l) => l.id)).size).toBe(10);
-    expect(CAMPAIGN[9]!.murs?.length).toBeGreaterThan(0);
-    for (const l of CAMPAIGN.slice(0, 9)) expect(l.murs).toBeUndefined();
+  it('niveaux 1 à 10 numérotés, identifiants uniques, le 10e est une ville', () => {
+    const ten = CAMPAIGN.slice(0, 10);
+    ten.forEach((l, i) => expect(l.numero).toBe(i + 1));
+    expect(new Set(ten.map((l) => l.id)).size).toBe(10);
+    expect(CAMPAIGN[9]!.terrain?.length).toBeGreaterThan(0);
+    for (const l of ten.slice(0, 9)) expect(l.terrain).toBeUndefined();
     expect(levelById('n05')?.numero).toBe(5);
   });
 

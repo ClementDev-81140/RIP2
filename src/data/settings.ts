@@ -48,6 +48,9 @@ export const BENCH = {
   warmupS: 3,
   /** Durée de la mesure (s). */
   measureS: 10,
+  /** Banc d'essai d'un niveau de campagne (?bench=n48) : préchauffage puis mesure, pendant la mêlée (s). */
+  niveauPrechauffageS: 20,
+  niveauMesureS: 20,
 } as const;
 
 /** Effets visuels (affichage seulement, aucune influence sur la simulation). */

@@ -3,6 +3,9 @@ import { DUEL_PRESETS, FIELD, SIM, type DuelArmy } from './data/battle.ts';
 import { SCENE_COLORS, TEAM_ENEMY } from './data/colors.ts';
 import { ORDER_NAMES } from './data/combat.ts';
 import { PREP } from './data/prep.ts';
+import { CAMPAIGN, levelLayout } from './data/campaign.ts';
+import { BENCH } from './data/settings.ts';
+import { maxArmySetup } from './progress/maxarmy.ts';
 import { KIND_COUNT } from './data/units.ts';
 import { prepSetup } from './prep/battle.ts';
 import { campaignSetup } from './progress/battle.ts';
@@ -26,6 +29,9 @@ import {
   H_PROJ_COUNT,
   H_RESERVE_LEFT,
   H_RESERVE_TIME,
+  H_WAVES_LEFT,
+  H_NEXT_WAVE,
+  H_WAVE_UNITS,
   H_SIM_MS,
   H_SIM_TIME,
   H_START_VALUE0,
@@ -45,7 +51,7 @@ import { type BattleSetup, demoSetup, duelSetup, setupUnitCount } from './sim/se
 import { wallCells } from './sim/walls.ts';
 import { PHASE_EGALITE, PHASE_EN_COURS, PHASE_VICTOIRE_CYAN, PHASE_VICTOIRE_MAGENTA } from './sim/world.ts';
 import { CampaignScreen, starIcons } from './ui/campaign.ts';
-import { BenchRunner, formatBenchResult, parseBenchParam, type BenchResult } from './ui/bench.ts';
+import { BenchRunner, formatBenchResult, parseBenchLevel, parseBenchParam, type BenchResult } from './ui/bench.ts';
 import { DuelPanel } from './ui/duel.ts';
 import { Hud } from './ui/hud.ts';
 import { CameraInput, type ToolHandler } from './ui/input.ts';
@@ -96,6 +102,8 @@ declare global {
       wallIntegrity: number;
       /** Réserve du joueur restant à déployer (unités). */
       reserveLeft: number;
+      /** Vagues ennemies encore à venir. */
+      wavesLeft: number;
       /** Unités cyan vivantes sur le champ (dernier instantané). */
       cyan: number;
       /** Or gagné par la dernière bataille de campagne (null si aucune). */
@@ -130,7 +138,11 @@ function showError(message: string): void {
 
 function start(): void {
   const params = new URLSearchParams(location.search);
-  const benchUnits = parseBenchParam(location.search);
+  // Banc d'essai : ?bench=N (bataille de démonstration) ou ?bench=n48 (niveau, armée maximale).
+  const benchLevelId = parseBenchLevel(location.search);
+  const benchLevel = benchLevelId !== null ? (CAMPAIGN.find((l) => l.id === benchLevelId) ?? null) : null;
+  const benchLevelSetup = benchLevel ? maxArmySetup(benchLevel) : null;
+  const benchUnits = benchLevelSetup ? setupUnitCount(benchLevelSetup) : parseBenchParam(location.search);
   const seedParam = Math.floor(Number(params.get('graine') ?? params.get('seed') ?? SIM.defaultSeed));
   let seed = Number.isFinite(seedParam) ? seedParam : SIM.defaultSeed;
   let duelArmies: readonly [DuelArmy, DuelArmy] | null = null;
@@ -227,6 +239,7 @@ function start(): void {
     walls: 0,
     wallIntegrity: 1,
     reserveLeft: 0,
+    wavesLeft: 0,
     cyan: 0,
     lastGold: null,
     lastNotes: '',
@@ -236,8 +249,8 @@ function start(): void {
   /** Murs du niveau choisi (villes), PV pleins ; aucun en bataille d'essai. */
   const syncWalls = (): void => {
     const l = campaign?.level;
-    const c = PREP.champ;
-    const cells = l?.murs ? wallCells(l.murs, c.minX, c.minY, c.maxX, c.maxY) : [];
+    const c = prep.layout.champ;
+    const cells = l?.terrain ? wallCells(l.terrain, c.minX, c.minY, c.maxX, c.maxY) : [];
     renderer.setWalls(cells, TEAM_ENEMY);
     state.walls = cells.length;
     state.wallIntegrity = 1;
@@ -266,7 +279,8 @@ function start(): void {
   let paused = false;
   let speed = 1;
   const bounds = new Float32Array(4);
-  const bench = benchUnits !== null ? new BenchRunner(benchUnits) : null;
+  const bench =
+    benchUnits === null ? null : benchLevelSetup ? new BenchRunner(benchUnits, BENCH.niveauPrechauffageS, BENCH.niveauMesureS) : new BenchRunner(benchUnits);
   let setup: BattleSetup | null = null;
 
   // Centre de l'action pour la caméra SURVOL (calculé sur les instantanés reçus).
@@ -441,7 +455,7 @@ function start(): void {
       if (setup && (now - counterAt > 200 || phase !== PHASE_EN_COURS)) {
         counterAt = now;
         const start0 = setup.armies[0].counts.reduce((x, y) => x + y, 0) + reserveDeployed(setup, snap);
-        const start1 = setup.armies[1].counts.reduce((x, y) => x + y, 0);
+        const start1 = setup.armies[1].counts.reduce((x, y) => x + y, 0) + (snap[H_WAVE_UNITS]! | 0);
         const a0 = snap[H_TEAM0]!;
         const a1 = snap[H_TEAM1]!;
         if (a0 !== prevTeam0 || a1 !== prevTeam1 || phase !== PHASE_EN_COURS) {
@@ -455,7 +469,13 @@ function start(): void {
           $('cpt-barre-magenta').style.width = `${tot > 0 ? (100 * a1) / tot : 50}%`;
         }
         const title = mode === 'combat' ? prep.battle.nom : 'Duel de test';
-        $('cpt-titre').textContent = `${title} · ${PHASE_TEXT[phase]} · ${fr(snap[H_BATTLE_TIME]!, 1)} s`;
+        // Vagues à venir et objectif « tenir » : le chronomètre utile est affiché.
+        const waves = snap[H_WAVES_LEFT]! | 0;
+        const next = snap[H_NEXT_WAVE]!;
+        const waveTxt = phase === PHASE_EN_COURS && waves > 0 && next >= 0 ? ` · vague dans ${Math.ceil(next)} s${waves > 1 ? ` (${waves} à venir)` : ''}` : '';
+        const hold = phase === PHASE_EN_COURS && setup.survive ? ` · tenir encore ${Math.ceil(Math.max(0, setup.maxTime - snap[H_BATTLE_TIME]!))} s` : '';
+        $('cpt-titre').textContent = `${title} · ${PHASE_TEXT[phase]} · ${fr(snap[H_BATTLE_TIME]!, 1)} s${hold}${waveTxt}`;
+        state.wavesLeft = waves;
       }
       if (mode === 'combat') {
         const left = snap[H_RESERVE_LEFT]! | 0;
@@ -483,7 +503,7 @@ function start(): void {
           }
           const s = setup!;
           const start0 = s.armies[0].counts.reduce((a, b) => a + b, 0) + reserveDeployed(s, snap);
-          const start1 = s.armies[1].counts.reduce((a, b) => a + b, 0);
+          const start1 = s.armies[1].counts.reduce((a, b) => a + b, 0) + (snap[H_WAVE_UNITS]! | 0);
           const r = {
             phase,
             time: snap[H_BATTLE_TIME]!,
@@ -558,7 +578,7 @@ function start(): void {
       b?.setAttribute('aria-pressed', String(id === m));
     }
     if (m === 'survol' && mode === 'preparation') {
-      const c = PREP.champ;
+      const c = prep.layout.champ;
       action.x = (c.minX + c.maxX) / 2;
       action.y = (c.minY + c.maxY) / 2;
       action.extent = (c.maxX - c.minX) * 0.8;
@@ -625,7 +645,7 @@ function start(): void {
     if (m !== 'duel') duel.toggle(false);
     $('hud').hidden = !(infos || m === 'banc' || (m === 'duel' && !params.has('cache')));
     if (m === 'preparation' || m === 'combat') {
-      renderer.setZones(PREP.zoneJoueur, PREP.zoneEnnemie, m === 'preparation' ? 1 : SCENE_COLORS.zoneCombat);
+      renderer.setZones(prep.layout.zoneJoueur, prep.layout.zoneEnnemie, m === 'preparation' ? 1 : SCENE_COLORS.zoneCombat);
     } else {
       renderer.setZones(null, null);
       renderer.setWalls([]);
@@ -671,7 +691,7 @@ function start(): void {
     setup = null;
     // Pas de generation++ ici : elle suit le compteur d'init du worker. En préparation, les instantanés sont ignorés.
     renderer.effects.clear();
-    const c = PREP.champ;
+    const c = prep.layout.champ;
     bounds.set([c.minX, c.minY, c.maxX, c.maxY]);
     renderer.setBounds(c.minX, c.minY, c.maxX, c.maxY);
     setMode('preparation');
@@ -814,6 +834,19 @@ function start(): void {
     {
       message,
       battleChanged: () => {
+        // Champ et zones du niveau choisi (les grands niveaux ont un champ plus vaste) : recadrage s'il change.
+        if (mode === 'preparation') {
+          const c = prep.layout.champ;
+          const changed = bounds[0] !== c.minX || bounds[1] !== c.minY || bounds[2] !== c.maxX || bounds[3] !== c.maxY;
+          bounds.set([c.minX, c.minY, c.maxX, c.maxY]);
+          renderer.setBounds(c.minX, c.minY, c.maxX, c.maxY);
+          renderer.setZones(prep.layout.zoneJoueur, prep.layout.zoneEnnemie, 1);
+          if (changed && camera.mode !== 'survol') {
+            const m = camera.mode;
+            frameField();
+            camera.mode = m;
+          }
+        }
         syncWalls();
         syncCampaignState();
         if (mode === 'preparation') showPrepArmies();
@@ -889,7 +922,15 @@ function start(): void {
   if (mode === 'banc') {
     benchPanel.hidden = false;
     setMode('banc');
-    launch(demoSetup(benchUnits!, seed, FIELD.ecartBanc), true);
+    if (benchLevel && benchLevelSetup) {
+      const c = levelLayout(benchLevel).champ;
+      const cells = benchLevel.terrain ? wallCells(benchLevel.terrain, c.minX, c.minY, c.maxX, c.maxY) : [];
+      renderer.setWalls(cells, TEAM_ENEMY);
+      state.walls = cells.length;
+      launch(benchLevelSetup, true);
+    } else {
+      launch(demoSetup(benchUnits!, seed, FIELD.ecartBanc), true);
+    }
   } else if (mode === 'duel') {
     setMode('duel');
     if (!params.has('cache')) duel.toggle(true);
@@ -961,6 +1002,7 @@ function start(): void {
           resolution: `${camera.width}x${camera.height}`,
           gpu: renderer.gpuName,
         });
+        if (benchLevelId !== null) r.niveau = benchLevelId;
         window.__RIP2_BENCH__ = r;
         console.info('[RIP2 banc d’essai]', JSON.stringify(r));
         benchState.textContent = 'Mesure terminée.';

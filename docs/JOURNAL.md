@@ -1,5 +1,68 @@
 # Journal de construction de RIP2
 
+## Étape 5 : les niveaux 11 à 50 (2026-12-05)
+
+Demande : niveaux 11 à 50 (section 9) : rivières, ponts, bâtiments, couloirs, portes destructibles,
+vagues, chronomètres, villes aux niveaux 20, 30, 40 et finale au 50, champs de flux, niveaux en
+JSON, équilibre au simulateur, aucune unité coincée, images/s sur le plus gros niveau.
+
+### Fait
+- **Niveaux en JSON** (`src/data/levels/n01.json` … `n50.json`, format dans `docs/NIVEAUX.md`) :
+  lus et validés par `src/data/levels/index.ts` (erreur claire qui nomme le niveau et le champ).
+  Les niveaux 1 à 10 sont repris à l'identique ; 11 à 50 écrits par `scripts/generer-niveaux.ts`
+  (`npm run niveaux`, `--verifier` compare sans écrire) puis équilibrés. Les JSON font foi.
+- **Terrain** (`src/data/terrain.ts`, `src/sim/walls.ts`, `src/render/walls.ts`) : mur, porte
+  (s'ouvre pour l'ennemi), bâtiment, roc, eau (on tire par-dessus), pont ; propriétés en données.
+- **Champs de flux** : un par armée (Dijkstra 8 voisins sur la grille du terrain), plus un par
+  point de trajet ; chaque case garde sa direction (`aim`) : piloter une unité = une lecture de
+  tableau. Recalcul échelonné (15 ticks) et dès qu'un bloc tombe. Règle du **bouchon** : une unité
+  presque à l'arrêt frappe une porte ennemie voisine (sinon la foule attendait devant sans la frapper).
+- **Vagues** (renforts à un instant donné), **chronomètres** et objectif **survivre** ; compte à
+  rebours « vague dans N s » et « tenir encore N s » dans le compteur ; vagues comptées dans la
+  valeur ennemie et le résumé de préparation.
+- **Champ et zones propres à chaque niveau** (`levelLayout`) : la préparation, le cadrage et les
+  zones suivent le niveau ; un brouillon par taille de zone ; formation alignée sur le front.
+- **Ordres ennemis par bloc** (TENIR, attente, trajet) et **contre-attaque** (`contre`) des blocs
+  qui tiennent ; **améliorations ennemies** par tranche (21-30 : 4, 31-40 : 12, 41-50 : 16, ville
+  du niveau 40 : 16), données dans chaque JSON (`ameliorations`) et rappelées à l'écran des niveaux.
+- **Villes** aux niveaux 20, 30, 40 (double enceinte, Roi) et **finale** 50 (rempart à 3 portes,
+  ruelles, citadelle du Roi, armées de secours par les flancs).
+- **Banc d'essai d'un niveau** : `?bench=n48` (armée maximale, `src/progress/maxarmy.ts`).
+- Scripts : `npm run progression` (50 niveaux, armée minimale gagnante), `npm run niveaux:blocages`
+  (unités coincées et coût de simulation par niveau), `npm run parcours:etape5` (navigateur).
+- Tests : `tests/levels.test.ts` (50 niveaux, villes, thèmes, repères de valeur, blocs posés en
+  entier, rien sur un obstacle, tout bloc ennemi accessible, améliorations, refus des fichiers faux).
+
+### Vérifié
+- `npm run typecheck` : 0 erreur. `npm test` : 223 / 223. `npm run build` : OK.
+- `npm run progression` (1 à 50) : aucun niveau impossible ni gratuit ; tableau niveau / valeur
+  ennemie / prime / armée minimale gagnante dans `docs/PROGRESSION.md`.
+- `npm run niveaux:blocages` (11 à 50, armée maximale) : victoire cyan partout ; aucune unité
+  bloquée (niveaux 40 et 47 revérifiés seuls après leur correction ; 47 : 1 unité en file).
+- `npm run parcours:etape5` : 29 / 29, console vide. Captures `docs/captures/etape5-*.png`.
+- `npm run parcours:etape4` : 48 / 48 (contrôle mis à jour : 50 niveaux, 48 verrouillés).
+  `npm run parcours:retours` : 49 / 49. `npm run test:chevauchements` : 77 / 77.
+- `npm run parcours` (étape 3) : la double tape au doigt sur un Cercle échouait aussi sur le
+  commit da2c77c dans ce bac à sable (un `touchscreen.tap` prend ~600 ms sans GPU, plus que le délai
+  du double-clic) ; le parcours envoie maintenant la double tape directement (DevTools). Relance non
+  terminée avant l'envoi : voir l'entrée suivante.
+- **Images/s du plus gros niveau (48 : 27 091 unités)**, machine de test sans GPU (SwiftShader,
+  2 cœurs, un autre calcul en cours) : 0,2 à 0,3 image/s, simulation 54,7 ms/tick (16,7 ticks/s).
+  Mesure à refaire sur la vraie machine avec `?bench=n48`.
+
+### Choix pris
+- Les niveaux 11 à 50 sont générés à partir de descriptions courtes puis figés en JSON.
+- Améliorations ennemies : l'armée améliorée du joueur vaut environ 3 fois son or ; sans elles,
+  les niveaux 21 et suivants devenaient gratuits. Toutes les 30 améliorations aux niveaux 41-50
+  rendaient 5 niveaux imperdables pour l'ennemi : la tranche a été réduite à 16.
+- Niveau 47 : les archers qui tiennent sont au dernier rang (des unités en MARCHE derrière une
+  ligne qui tient restaient coincées). Niveau 40 : 16 améliorations (il devenait gratuit avec la
+  règle du bouchon).
+
+### Problèmes connus
+- L'or s'accumule beaucoup (751 000 or au niveau 50) : traité par `docs/RETOURS_EQUILIBRAGE.md`.
+- Images/s mesurées seulement en rendu logiciel.
+
 ## Retours de l'étape 4 : recrutement dans la barre, ordres par groupe, écrans (2026-12-05)
 
 Demande : les 3 points « Travail demandé » de `docs/RETOURS_ETAPE4.md`, rien d'autre. Le cahier des

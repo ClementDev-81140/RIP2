@@ -1,0 +1,17 @@
+{
+  "numero": 4,
+  "id": "n04",
+  "nom": "Cavaliers",
+  "description": "Des Losanges chargent sur les ailes. Un mur de Carrés les arrête net.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 140,
+  "dureeMax": 180,
+  "blocs": [
+    {"forme": "losange", "x": 16, "y": -16, "profondeur": 3, "largeur": 4},
+    {"forme": "losange", "x": 16, "y": 16, "profondeur": 3, "largeur": 4},
+    {"forme": "carre", "x": 16, "y": 0, "profondeur": 2, "largeur": 10},
+    {"forme": "cercle", "x": 21, "y": 0, "profondeur": 4, "largeur": 15},
+    {"forme": "triangle", "x": 27, "y": 0, "profondeur": 2, "largeur": 14}
+  ]
+}

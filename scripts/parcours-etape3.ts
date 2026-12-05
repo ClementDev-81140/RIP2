@@ -355,10 +355,20 @@ try {
   await tp.touchscreen.tap(...(await css(tp, -34, 0)));
   await tp.waitForTimeout(300);
   const [rx, ry] = await css(tp, -34, 0);
-  await tp.touchscreen.tap(rx, ry);
-  await tp.waitForTimeout(90);
-  await tp.touchscreen.tap(rx, ry);
-  await tp.waitForTimeout(100);
+  // Double tape envoyée directement (DevTools) : sans GPU, `touchscreen.tap` attend une image
+  // (jusqu'à 600 ms ici), ce qui dépassait le délai du double-clic (PREP.doubleClicMs).
+  {
+    const cdp = await tp.context().newCDPSession(tp);
+    const touch = (type: 'touchStart' | 'touchEnd'): Promise<unknown> =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: rx, y: ry, id: 1, radiusX: 4, radiusY: 4, force: 1 }] });
+    await touch('touchStart');
+    await touch('touchEnd');
+    await tp.waitForTimeout(90);
+    await touch('touchStart');
+    await touch('touchEnd');
+    await cdp.detach();
+  }
+  await tp.waitForTimeout(300);
   s = await st(tp);
   ok(s.king, 'au doigt : double tape sur un Cercle couronne le Roi');
   await tp.locator('#btn-combattre').tap();

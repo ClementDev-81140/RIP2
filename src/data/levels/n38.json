@@ -1,0 +1,37 @@
+{
+  "numero": 38,
+  "id": "n38",
+  "nom": "Le goulet",
+  "description": "Un goulet entre des bâtiments, et des hordes qui s’y engouffrent par vagues. Bouchez-le.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 6830,
+  "dureeMax": 540,
+  "blocs": [
+    {"forme": "carre", "x": 27, "y": 0, "profondeur": 10, "largeur": 123},
+    {"forme": "cercle", "x": 44, "y": 0, "profondeur": 22, "largeur": 140},
+    {"forme": "triangle", "x": 61, "y": 0, "profondeur": 10, "largeur": 123}
+  ],
+  "champ": {"minX": -80, "minY": -78, "maxX": 122, "maxY": 78},
+  "zoneJoueur": {"minX": -74, "minY": -50, "maxX": -22, "maxY": 50},
+  "zoneEnnemie": {"minX": 22, "minY": -72, "maxX": 68, "maxY": 72},
+  "terrain": [
+    {"type": "batiment", "x0": -8, "y0": -78, "x1": 8, "y1": -14},
+    {"type": "batiment", "x0": -8, "y0": 14, "x1": 8, "y1": 78}
+  ],
+  "vagues": [
+    {"temps": 30, "blocs": [
+      {"forme": "cercle", "x": 87.5, "y": 0, "profondeur": 31, "largeur": 140},
+      {"forme": "carre", "x": 108.5, "y": 0, "profondeur": 9, "largeur": 140}
+    ]},
+    {"temps": 70, "blocs": [
+      {"forme": "cercle", "x": 83, "y": 0, "profondeur": 22, "largeur": 140},
+      {"forme": "losange", "x": 98, "y": 0, "profondeur": 6, "largeur": 84}
+    ]},
+    {"temps": 110, "blocs": [
+      {"forme": "hexagone", "x": 73.5, "y": 0, "profondeur": 1, "largeur": 14},
+      {"forme": "chevron", "x": 77, "y": 0, "profondeur": 1, "largeur": 2}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts"]
+}

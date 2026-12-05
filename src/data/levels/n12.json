@@ -1,0 +1,21 @@
+{
+  "numero": 12,
+  "id": "n12",
+  "nom": "Flanc refusé",
+  "description": "L’aile gauche ennemie charge ; son aile droite reste en retrait et attend. Écrasez l’attaque avant qu’elle ne bouge.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 880,
+  "dureeMax": 240,
+  "blocs": [
+    {"forme": "carre", "x": 15, "y": -17, "profondeur": 6, "largeur": 30},
+    {"forme": "cercle", "x": 17, "y": 17, "profondeur": 10, "largeur": 30, "ordre": "tenir"},
+    {"forme": "cercle", "x": 31.5, "y": -17, "profondeur": 17, "largeur": 30},
+    {"forme": "triangle", "x": 25, "y": 17, "profondeur": 4, "largeur": 30, "ordre": "tenir"},
+    {"forme": "losange", "x": 43, "y": -17, "profondeur": 4, "largeur": 24},
+    {"forme": "triangle", "x": 42.5, "y": 17, "profondeur": 3, "largeur": 30, "ordre": "tenir"}
+  ],
+  "champ": {"minX": -58, "minY": -46, "maxX": 52, "maxY": 46},
+  "zoneJoueur": {"minX": -52, "minY": -40, "maxX": -12, "maxY": 40},
+  "zoneEnnemie": {"minX": 12, "minY": -34, "maxX": 46, "maxY": 34}
+}

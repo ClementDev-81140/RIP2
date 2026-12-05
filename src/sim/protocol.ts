@@ -55,6 +55,10 @@ export const H_WALL_COUNT = 49;
 /** Réserve du joueur : unités encore disponibles, et secondes restantes pour la déployer. */
 export const H_RESERVE_LEFT = 50;
 export const H_RESERVE_TIME = 51;
+/** Vagues ennemies : encore à venir, secondes avant la prochaine (-1 = aucune), unités déjà entrées. */
+export const H_WAVES_LEFT = 52;
+export const H_NEXT_WAVE = 53;
+export const H_WAVE_UNITS = 54;
 
 /** Unités : prevX, prevY, x, y, orientation (rad), drapeaux (équipe + 2 × Roi). */
 export const INSTANCE_FLOATS = 6;

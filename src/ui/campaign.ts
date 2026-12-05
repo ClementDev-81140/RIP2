@@ -2,12 +2,12 @@
 // améliorations, achats depuis les cases de forme de la barre du bas (recrutement et déblocage),
 // export / import de la sauvegarde.
 // La logique (achats, gains, validation) est dans src/progress/ ; ce module ne fait qu'afficher.
-import { CAMPAIGN, type CampaignLevel, ECONOMIE, levelById } from '../data/campaign.ts';
+import { CAMPAIGN, type CampaignLevel, ECONOMIE, hasCity, levelById } from '../data/campaign.ts';
 import { ORDER_NAMES } from '../data/combat.ts';
 import { PRACTICE_BATTLES, PREP, RESERVE_ESSAI, type PracticeBattle } from '../data/prep.ts';
 import { BRANCH_NAMES, ROOT_SKILL, SKILLS, SKILL_COUNT, type SkillBranch, type SkillDef, skillById, skillChildren } from '../data/skills.ts';
 import { UNITS } from '../data/units.ts';
-import { enemyFormation, ownedArray } from '../prep/battle.ts';
+import { enemyFormation, enemySummary, ownedArray } from '../prep/battle.ts';
 import { type BattleOutcome, type Reward, applyBattle, buySkill, maxRecruit, perksOfSave, recruit, skillState } from '../progress/economy.ts';
 import type { Perks } from '../progress/perks.ts';
 import {
@@ -242,19 +242,19 @@ export class CampaignScreen implements TileShop {
       item.dataset.niveau = l.id;
       item.disabled = !open;
       item.classList.toggle('actif', this.level?.id === l.id);
-      const f = enemyFormation(l);
+      const f = enemySummary(l);
       const head = make('span', 'niveau-tete');
-      const name = make('span', 'niveau-nom', `${l.numero}. ${l.nom}${l.murs ? ' · ville' : ''}`);
+      const name = make('span', 'niveau-nom', `${l.numero}. ${l.nom}${hasCity(l) ? ' · ville' : ''}`);
       const st = starIcons(stars(r));
       st.title = 'Victoire · DÉCISIVE · HÉROÏQUE (les trois : MAÎTRISÉ)';
       head.append(name, st);
       const info = make('span', 'niveau-valeur');
       const gold = r.victoires > 0 ? `rejouer : ${fr(ECONOMIE.partRejoue * 100)} % des ennemis tués` : `prime ${fr(l.prime)} or`;
       const best = r.meilleurTemps !== null ? ` · record ${fr(r.meilleurTemps, 1)} s` : '';
-      info.append(make('span', 'magenta', `${fr(f.count)} ennemis · ${fr(f.value())} or`), document.createTextNode(` · ${gold}${best}`));
+      info.append(make('span', 'magenta', `${fr(f.count)} ennemis${f.waveCount > 0 ? ` (dont ${fr(f.waveCount)} en vagues)` : ''} · ${fr(f.value)} or`), document.createTextNode(` · ${gold}${best}`));
       item.append(head, info);
       if (open) {
-        item.append(make('span', 'niveau-desc', `${l.description} Ordre ennemi : ${ORDER_NAMES[l.ordre]}${l.roi ? ', avec Roi' : ''}.`));
+        item.append(make('span', 'niveau-desc', `${l.description} Ordre ennemi : ${ORDER_NAMES[l.ordre]}${l.roi ? ', avec Roi' : ''}${l.ameliorations?.length ? `, aguerri (${l.ameliorations.length} améliorations)` : ''}.${l.objectif === 'survivre' ? ` Objectif : tenir ${fr(l.dureeMax)} s.` : ''}`));
       } else {
         item.append(make('span', 'niveau-desc', 'Verrouillé : gagnez le niveau précédent.'));
       }

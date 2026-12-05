@@ -671,6 +671,16 @@ export class Formation {
     return this.paste(p, 0, 0, true);
   }
 
+  /**
+   * Charge un motif enregistré sur une zone d'une autre taille (niveau au champ différent) :
+   * son bord avant (côté ennemi, +x) est aligné sur celui de la zone et il est centré en y.
+   * Sur une zone de même taille, revient à `load`.
+   */
+  loadAligned(p: Pattern): PasteResult {
+    this.clear();
+    return this.paste(p, this.cols - p.width, Math.round((this.rows - p.height) / 2), true);
+  }
+
   /** Supprime les unités du rectangle. Renvoie le nombre d'unités retirées. */
   deleteRect(rect: CellRect): number {
     const ids = this.idsInRect(rect).sort((a, b) => b - a);

@@ -35,16 +35,29 @@ export const SCENE_COLORS = {
   zoneCombat: 0.3,
 } as const;
 
-/** Murs et portes de ville : gris neutres, liseré de la couleur du propriétaire. [Choix] */
+/**
+ * Terrain : gris et teintes sombres désaturées (jamais de bleu ni de rouge d'équipe). [Choix]
+ * Murs et portes de ville portent un liseré de la couleur du propriétaire ; le reste est neutre.
+ */
 export const WALL_COLORS = {
   mur: '#59626e',
   porte: '#3f4650',
+  /** Bâtiment : bloc clair, plus haut qu'un mur, indestructible. */
+  batiment: '#7a7f86',
+  /** Rocher : gris brun, plus bas. */
+  roc: '#4d4a45',
+  /** Rivière : ardoise très sombre, à plat (infranchissable à pied, les tirs passent). */
+  eau: '#1b2a30',
+  /** Pont : planches grises, à peine surélevées. */
+  pont: '#5b5650',
   /** Bloc détruit : gravats sombres. */
   gravats: '#1d232b',
   /** Intensité du liseré d'équipe sur le dessus des blocs (0-1). */
   lisere: 0.16,
   /** Hauteur d'un bloc en vue 3D (unités de monde). */
   hauteur: 1.6,
+  /** Hauteur relative par type, dans l'ordre de WALL_TYPES : mur, porte, bâtiment, rocher, eau, pont. */
+  hauteurs: [1, 1, 1.9, 0.7, 0.03, 0.08],
 } as const;
 
 /** Calque de l'écran de préparation (pinceau, sélection, fantôme du collage). */

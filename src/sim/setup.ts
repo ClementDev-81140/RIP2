@@ -48,6 +48,16 @@ export interface FieldRect {
   readonly maxY: number;
 }
 
+/** Une vague de renforts : unités (triplets forme, x, y) qui entrent sur le champ à l'instant `time`. */
+export interface WaveSetup {
+  /** Instant d'arrivée (s de bataille). */
+  readonly time: number;
+  readonly team: number;
+  /** ORDER_MARCHE ou ORDER_TENIR. */
+  readonly order: number;
+  readonly placements: readonly number[];
+}
+
 /** Description complète d'une bataille (objet simple, transmissible au worker). */
 export interface BattleSetup {
   readonly seed: number;
@@ -60,8 +70,12 @@ export interface BattleSetup {
   readonly field?: FieldRect;
   /** Modificateurs de l'arbre de compétences par armée (absent = aucun). */
   readonly mods?: readonly [TeamMods | null, TeamMods | null];
-  /** Murs et portes (villes). */
+  /** Terrain : murs et portes (villes), bâtiments, rochers, rivières, ponts. */
   readonly walls?: WallLayout;
+  /** Vagues de renforts, par instant croissant. */
+  readonly waves?: readonly WaveSetup[];
+  /** Objectif « tenir » : à maxTime, le joueur gagne s'il lui reste des unités. */
+  readonly survive?: boolean;
 }
 
 /** Armée décrite par des positions peintes : les effectifs par forme sont recalculés. */
@@ -81,12 +95,19 @@ export function setupUnitCount(s: BattleSetup): number {
   return n;
 }
 
+/** Unités apportées par les vagues. */
+export function waveUnitCount(s: BattleSetup): number {
+  let n = 0;
+  for (const v of s.waves ?? []) n += Math.floor(v.placements.length / 3);
+  return n;
+}
+
 /**
  * Capacité du monde pour cette bataille : unités placées, réserves, et naissances possibles
  * (mitose : chaque Cercle d'origine peut se diviser une fois, soit une unité de plus au plus).
  */
 export function setupCapacity(s: BattleSetup): number {
-  let n = setupUnitCount(s);
+  let n = setupUnitCount(s) + waveUnitCount(s);
   const circle = kindIndex('cercle');
   s.armies.forEach((a, t) => {
     let reserve = 0;
@@ -319,6 +340,8 @@ export function spawnBattle(world: World, setup: BattleSetup, rng: Rng): void {
     world.cooldown[i] = rng.next() * UNITS[world.kind[i]!]!.intervalle;
   }
   world.maxTime = setup.maxTime;
+  world.survive = setup.survive === true && setup.maxTime > 0;
+  world.wavesPending = setup.waves?.length ?? 0;
   const halfX = Math.max(FIELD.largeurMin / 2, gap / 2 + depth + FIELD.marge);
   const halfY = Math.max(FIELD.hauteurMin / 2, width / 2 + FIELD.marge);
   const f = setup.field;

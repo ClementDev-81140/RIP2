@@ -92,6 +92,7 @@ export function stepWorld(ctx: StepContext, dt: number): void {
   const tightenMax = COMBAT.maxResserrement;
   const aura2 = ROI.rayonAura * ROI.rayonAura;
   const auraMult = 1 + ROI.bonusVitesse;
+  const auraCombat = ROI.auraSeulementAuCombat;
 
   const blend = Math.min(1, MOVEMENT.acceleration * dt);
   const retarget = COMBAT.ticksCiblage;
@@ -139,9 +140,9 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     }
     const inRange = edge <= range;
 
-    // --- Vitesse (aura du Roi). ---
+    // --- Vitesse (aura du Roi, seulement pour un allié engagé si auraCombat). ---
     let speed = maxSpeed[i]!;
-    if (w.king[i] === 0) {
+    if (w.king[i] === 0 && (t >= 0 || !auraCombat)) {
       const kx = kingX[tm]!;
       if (kx === kx) {
         const ddx = kx - x;

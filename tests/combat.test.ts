@@ -185,13 +185,37 @@ describe('Roi', () => {
     expect(() => w.crown(2)).toThrow();
   });
 
-  it('les alliés dans l’aura vont 30 % plus vite', () => {
+  it('au combat, les alliés dans l’aura vont 30 % plus vite', () => {
     const e = customEngine(
       [
         ['cercle', TEAM_PLAYER, -100, 0], // Roi
         ['cercle', TEAM_PLAYER, -100, 3], // dans l'aura
         ['cercle', TEAM_PLAYER, -100, 40], // hors de l'aura
-        ['cercle', TEAM_ENEMY, 100, 20],
+        ['cercle', TEAM_ENEMY, -88, 3], // ennemis à 12 : les deux alliés sont engagés
+        ['cercle', TEAM_ENEMY, -88, 40],
+      ],
+      200,
+    );
+    const w = e.world;
+    w.order[TEAM_ENEMY] = 1; // TENIR : les ennemis attendent
+    w.crown(0);
+    for (let t = 0; t < 30; t++) e.step();
+    expect(w.target[1]).toBeGreaterThanOrEqual(0);
+    expect(w.target[2]).toBeGreaterThanOrEqual(0);
+    const near = w.posX[1]! + 100;
+    const far = w.posX[2]! + 100;
+    expect(near / far).toBeGreaterThan(1 + ROI.bonusVitesse - 0.05);
+    expect(near / far).toBeLessThan(1 + ROI.bonusVitesse + 0.05);
+  });
+
+  it('hors combat, l’aura ne joue pas : la formation reste groupée', () => {
+    expect(ROI.auraSeulementAuCombat).toBe(true);
+    const e = customEngine(
+      [
+        ['cercle', TEAM_PLAYER, -100, 0], // Roi
+        ['cercle', TEAM_PLAYER, -100, 3], // dans l'aura
+        ['cercle', TEAM_PLAYER, -100, 40], // hors de l'aura
+        ['cercle', TEAM_ENEMY, 100, 20], // ennemi lointain : personne n'est engagé
       ],
       200,
     );
@@ -200,8 +224,9 @@ describe('Roi', () => {
     for (let t = 0; t < 30; t++) e.step();
     const near = w.posX[1]! + 100;
     const far = w.posX[2]! + 100;
-    expect(near / far).toBeGreaterThan(1 + ROI.bonusVitesse - 0.05);
-    expect(near / far).toBeLessThan(1 + ROI.bonusVitesse + 0.05);
+    expect(far).toBeGreaterThan(1);
+    expect(near / far).toBeGreaterThan(0.95);
+    expect(near / far).toBeLessThan(1.05);
   });
 
   it('une armée de Cercles avec Roi bat la même armée sans Roi', () => {

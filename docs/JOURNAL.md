@@ -30,7 +30,9 @@
   - **TENIR** : chaque unité garde sa place peinte. Elle peut s'en écarter d'une laisse de 1 unité
     pour frapper, puis elle y revient. La largeur et la profondeur sont conservées (mesuré : écart
     moyen à la place < 0,3 pendant la mêlée).
-- **Le Roi** : un Cercle par armée, 10x PV et dégâts, alliés dans un rayon de 8 plus rapides de 30 %.
+- **Le Roi** : un Cercle par armée, 10x PV et dégâts, alliés dans un rayon de 8 plus rapides de 30 %
+  **au combat seulement** : seul un allié engagé (un ennemi dans son rayon de recherche) reçoit le
+  bonus, donc la formation reste groupée pendant l'approche (`ROI.auraSeulementAuCombat`).
   Il est dessiné plus grand et plus clair, avec un halo au sol de la taille de l'aura.
 - **Duel de test** (bouton « Duel » ou touche T, ouvert d'office) :
   - 7 préréglages, ou une composition libre par forme pour chaque camp, avec ordre, Roi et graine ;
@@ -50,12 +52,12 @@
 - **`npm run bench:sim`** et **`?bench=N`** jouent maintenant une vraie bataille. Les fronts partent
   à 10 unités l'un de l'autre (`FIELD.ecartBanc`) pour que la mesure se fasse en plein combat.
   Le résultat donne aussi les morts et les projectiles pendant la mesure.
-- **Tests** : 60 au total, dont 25 nouveaux dans `tests/combat.test.ts` :
+- **Tests** : 61 au total, dont 26 nouveaux dans `tests/combat.test.ts` :
   - multiplicateurs ;
   - déterminisme (empreinte de l'état complet tick par tick, duel rejoué à l'identique) ;
   - les 3 contres à coût égal (3 graines × 2 côtés) ;
   - MARCHE et TENIR (avance, place gardée, front resserré, poussée après le contact) ;
-  - Roi ;
+  - Roi (aura active au combat, inactive pendant l'approche) ;
   - flèche esquivée ou touchée après son vol, carreau perçant, boulet de zone, zone de l'Hexagone ;
   - aucune fuite de « dégâts en vol », charge x2 et recul ;
   - fin de bataille et comptes de valeur, égalité au temps limite ;
@@ -143,16 +145,17 @@ Navigateur (`?bench=N`, HeadlessChrome 158, 1280×720, servi en HTTP simple par 
 - Le temps de bataille s'arrête à la victoire. Le worker continue de tourner pour l'affichage.
 - La convergence latérale de l'étape 1 (décalage de toute l'armée) est remplacée par le vrai
   ciblage et, en MARCHE, par le resserrement du front.
+- **Décisions de l'utilisateur après la première version** :
+  - l'aura du Roi ne joue qu'au combat. Avant, tous les alliés dans le rayon allaient 30 % plus vite
+    dès le départ, ce qui ouvrait un trou derrière le Roi et des brèches sur les côtés. Captures
+    après correction : `docs/captures/etape2-roi.png` (approche, bloc aligné) et
+    `etape2-roi-combat.png` (mêlée) ;
+  - en MARCHE, **chaque unité avance à sa propre vitesse** : la cavalerie d'une armée mixte arrive
+    donc la première au contact, c'est voulu.
 - L'égalité est déclarée à `COMBAT.dureeMaxDuel` = 300 s pour les duels, et aussi quand les deux
   armées meurent au même tick. La grande bataille n'a pas de limite.
 
 ### Problèmes connus
-- **L'aura du Roi disloque la formation** : les alliés dans le rayon avancent 30 % plus vite que les
-  autres, ce qui ouvre un trou derrière le Roi et des brèches sur les côtés (capture
-  `docs/captures/etape2-roi.png`). C'est la règle telle qu'écrite. À confirmer : faut-il que l'aura
-  ne joue qu'au combat, ou que l'armée garde sa vitesse de formation ?
-- Dans une armée mixte en MARCHE, la cavalerie (vitesse 5) dépasse l'infanterie et arrive seule au
-  contact. Le cahier ne dit pas si l'armée doit marcher à la vitesse de sa forme la plus lente.
 - Dans la grande bataille de 30 000 unités, les archers sont aux derniers rangs et ne tirent
   qu'après environ 30 s.
 - Le tampon d'événements contient 4 096 entrées par instantané. Au-delà, des éclats manquent à

@@ -84,6 +84,12 @@ export const ROI = {
   multDegats: 10,
   rayonAura: 8,
   bonusVitesse: 0.3,
+  /**
+   * L'aura ne joue qu'au combat : seul un allié engagé (un ennemi dans son rayon de recherche,
+   * COMBAT.rayonEngagement ou sa portée) va plus vite. En marche d'approche, la formation reste
+   * groupée. [Choix validé par l'utilisateur, étape 2]
+   */
+  auraSeulementAuCombat: true,
   /** Rayon de collision et d'affichage du Roi. [Choix] */
   rayon: 0.6,
 } as const;

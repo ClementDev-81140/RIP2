@@ -43,7 +43,7 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
   proche. `SpatialGrid` (toutes équipes) sert à la séparation.
 - `stepWorld` (`step.ts`), un tick :
   1. grille de ciblage ;
-  2. pour chaque unité : cible, vitesse (aura du Roi), ordre MARCHE/TENIR → vitesse voulue,
+  2. pour chaque unité : cible, vitesse (aura du Roi, pour un allié engagé), ordre MARCHE/TENIR → vitesse voulue,
      course de charge, attaque (`combat.ts`), intégration ;
   3. projectiles (`projectiles.ts`) : vol en cloche ou rectiligne, impacts, zone, perçage ;
   4. 2 passes de séparation pondérées par la masse (unités en position plus lourdes face aux

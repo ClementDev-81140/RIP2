@@ -42,6 +42,19 @@ Chevron [Choix] 1.
 - **MARCHE** : l'armée avance, continue après le contact, le front se resserre.
   **TENIR** : les unités gardent leur position peinte, largeur et profondeur conservées [Fans].
 - En Campagne, l'ordre est verrouillé après COMBATTRE [Fans].
+- **Ordres par groupe** [Choix, retours de l'étape 4 ; demandes de joueurs] : avec l'outil Sélection,
+  un groupe d'unités reçoit son propre ordre, qui remplace celui de l'armée pour lui :
+  - **MARCHE** ou **TENIR** (tout le combat) ; sans sélection, MARCHE/TENIR s'appliquent à toute l'armée ;
+  - **ATTENDRE puis MARCHER** : le groupe tient sa place 1 à 60 s (frappe ce qui entre à portée,
+    sans poursuivre), puis marche ;
+  - **TRAJET** : une flèche tracée de 1 à 3 points de passage ; le groupe la suit en contournant les
+    murs, se bat s'il croise l'ennemi en route, puis reprend le trajet ; au bout, il marche ;
+  - ATTENDRE et TRAJET se combinent ; 16 groupes au plus par armée ;
+  - le numéro du groupe, sa flèche et son attente sont dessinés sur le terrain ; en combat, un compte
+    à rebours s'affiche jusqu'au départ ;
+  - les ordres suivent copier, coller, déplacer, ANNULER, les formations enregistrées et la sauvegarde ;
+    les anciennes formations sans ordres se chargent toujours ;
+  - verrouillés après COMBATTRE en Campagne, comme l'ordre de l'armée.
 - Collisions et poussée : les lignes plient, des brèches s'ouvrent [Officiel/Fans].
 - **Roi** : double-clic sur un Cercle en préparation (après achat). 10x PV et dégâts, alliés proches
   30 % plus rapides, un seul par armée [Fans].
@@ -50,9 +63,26 @@ Chevron [Choix] 1.
 ## 5. Préparation [Fans]
 Palette des formes en bas ; pinceau petit (7x7 cases) et grand (8x8) ; glisser pour peindre dans sa
 zone, dans la limite des unités possédées ; ANNULER (dernier coup de pinceau) ; EFFACER ;
-compteur en haut ; boutons AMÉLIORATIONS, NIVEAUX, MARCHE/TENIR, COMBATTRE.
+boutons AMÉLIORATIONS, NIVEAUX, MARCHE/TENIR, COMBATTRE.
 Outils de formation : copier, coller, déplacer, enregistrer [Officiel/Fans].
-Panneau RECRUTEMENT pour acheter des unités.
+
+[Choix, retours de l'étape 4] **Barre du bas = recrutement** (plus de panneau Armée ni de colonne
+RECRUTEMENT) :
+- l'or est affiché en grand dans la barre du bas, à côté de COMBATTRE, et se met à jour partout
+  dès un achat ;
+- chaque tuile de forme montre placées / possédées, la capacité et le prix unitaire, avec
+  **+1**, **+10** et **Max** ; un bouton impossible reste visible, grisé, et dit pourquoi (or,
+  capacité) ; acheter ne déclenche pas de peinture ;
+- une forme verrouillée montre et achète son déblocage, avec les mêmes prérequis que l'arbre ;
+- un achat est définitif : ANNULER ne l'annule pas ;
+- pas d'achat en Essai ni en Duel (tuiles sans boutons) ;
+- bouton **SAUVEGARDE** : exporter, importer, nouvelle campagne ;
+- sélection active : une ligne d'ordres apparaît au-dessus de la barre (voir §4, ordres par groupe).
+
+**Écrans** : aucun texte coupé ni bloc qui en recouvre un autre de 390x844 à 3840x2160. Sur petit
+écran, les boutons secondaires passent dans un menu et la barre du bas défile horizontalement,
+l'or, l'ordre et COMBATTRE restant visibles. Un test automatique le vérifie à 390x844, 600x535,
+1280x720 et 3840x2160.
 
 ## 6. Or [Fans, interprétation à confirmer]
 - Départ : 0 or, 5 Cercles gratuits.
@@ -67,13 +97,16 @@ Panneau RECRUTEMENT pour acheter des unités.
 
 ## 7. Arbre de compétences [Fans, démo]
 Achats définitifs. Format : `id` Nom, coût en or, prérequis, effet. Racine `circles` gratuite.
+Les déblocages de formes (`squares`, `triangles`, `diamonds`, `pentagons`, `hexagons`, `kites`,
+`chevrons`) s'achètent aussi depuis la tuile de la forme dans la barre du bas, aux mêmes conditions ;
+les effectifs (`*cap*`) fixent la capacité affichée sur chaque tuile [Choix, retours de l'étape 4].
 
 **Économie**
 - `e_chest` Trésor de guerre, 150, circles : +10 % d'or des batailles
 - `e_mastery` Maîtrise, 260, e_chest : +20 % d'or sur les niveaux 3 étoiles
 - `e_bounties` Primes, 700, e_mastery : +10 or par unité lourde/élite tuée
 - `a_arms` Armes combinées, 900, e_chest : +5 % cadence par type d'unité présent
-- `a_reserves` Réserves, 450, a_arms : garder jusqu'à 25 % de l'armée, à déployer dans les 15 premières s
+- `a_reserves` Réserves, 450, a_arms : garder jusqu'à 25 % de l'armée, à déployer dans les 30 premières s [Choix, retours de l'étape 4 ; 15 s auparavant]
 
 **Cercle et Roi**
 - `ccap1/2/3` Effectifs I-III, 40/250/1050, en chaîne depuis circles : +300/+600/+1100

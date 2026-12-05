@@ -68,6 +68,13 @@ export class Walls {
   /** Champ de navigation par équipe : coût jusqu'à l'ennemi, et case suivante (-1 = aucune). */
   dist = new Float32Array(TEAM_COUNT);
   next = new Int32Array(TEAM_COUNT);
+  /**
+   * Champs vers les points de passage des trajets (ordres par groupe) : un par point,
+   * index (trajet x PATH_POINTS + point) x cases. Recalculés quand un bloc tombe.
+   */
+  wpNext = new Int32Array(0);
+  private wpDist = new Float32Array(0);
+  wpSlots = 0;
   /** Un bloc est tombé depuis le dernier calcul du champ. */
   dirty = true;
   /** Ticks depuis le dernier calcul du champ. */
@@ -109,8 +116,18 @@ export class Walls {
       this.done = new Uint8Array(cells);
       this.source = new Uint8Array(cells);
     }
+    this.wpSlots = 0;
+    this.wpNext = new Int32Array(0);
+    this.wpDist = new Float32Array(0);
     this.dirty = true;
     this.age = 0;
+  }
+
+  /** Réserve les champs des points de passage (après configure, si le champ a des murs). */
+  configurePaths(slots: number): void {
+    this.wpSlots = this.any ? slots : 0;
+    this.wpNext = new Int32Array(this.wpSlots * this.cells).fill(-1);
+    this.wpDist = new Float32Array(this.wpSlots * this.cells);
   }
 
   cellX(x: number): number {
@@ -228,8 +245,6 @@ export class Walls {
    */
   buildFlow(team: number, posX: Float32Array, posY: Float32Array, teams: Uint8Array, count: number): void {
     const cells = this.cells;
-    const cols = this.cols;
-    const rows = this.rows;
     const base = team * cells;
     const dist = this.dist;
     const next = this.next;
@@ -248,6 +263,29 @@ export class Walls {
       dist[base + c] = 0;
       size = this.push(size, c, 0);
     }
+    this.run(team, dist, next, base, size);
+  }
+
+  /** Champ du point de passage `slot` pour `team` : chemin vers la case de (x, y). */
+  buildFlowTo(slot: number, team: number, x: number, y: number): void {
+    const cells = this.cells;
+    const base = slot * cells;
+    this.wpDist.fill(Infinity, base, base + cells);
+    this.wpNext.fill(-1, base, base + cells);
+    this.done.fill(0);
+    this.source.fill(0);
+    const c = this.cellAt(x, y);
+    this.source[c] = 1;
+    this.wpDist[base + c] = 0;
+    this.run(team, this.wpDist, this.wpNext, base, this.push(0, c, 0));
+  }
+
+  /** Dijkstra depuis les sources déjà poussées dans le tas. */
+  private run(team: number, dist: Float32Array, next: Int32Array, base: number, size: number): void {
+    const cols = this.cols;
+    const rows = this.rows;
+    const done = this.done;
+    const source = this.source;
     while (size > 0) {
       const u = this.heap[0]!;
       const du = this.heapKey[0]!;

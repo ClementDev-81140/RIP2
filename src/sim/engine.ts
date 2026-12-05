@@ -49,7 +49,7 @@ import { type BattleSetup, type FieldRect, placeReserve, setupCapacity, spawnBat
 import { type StepContext, stepWorld } from './step.ts';
 import { TeamGrid } from './teamgrid.ts';
 import { Walls } from './walls.ts';
-import { World } from './world.ts';
+import { PATH_POINTS, World } from './world.ts';
 
 /**
  * Simulation pure (sans API de worker ni de DOM) : utilisable dans le worker,
@@ -95,6 +95,7 @@ export class SimEngine implements StepContext {
     this.grid.configure(w.minX, w.minY, w.maxX, w.maxY, 2 * MAX_UNIT_RADIUS);
     this.teamGrid.configure(w.minX, w.minY, w.maxX, w.maxY, COMBAT.caseCiblage, COMBAT.facteurGrossier);
     this.walls.configure(w.minX, w.minY, w.maxX, w.maxY, setup.walls);
+    this.walls.configurePaths(w.pathCount * PATH_POINTS);
     for (let t = 0; t < TEAM_COUNT; t++) {
       const a = setup.armies[t];
       this.reserve[t] = a?.reserve ? [...a.reserve] : [];

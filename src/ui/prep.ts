@@ -1,12 +1,13 @@
-// Écran de préparation : palette, pinceaux, gomme, sélection (copier, coller, déplacer), annulation,
-// formations enregistrées, choix de la bataille d'essai, ordre MARCHE/TENIR et bouton COMBATTRE.
+// Écran de préparation : cases de forme (sélection et achats), pinceaux, gomme, sélection (copier,
+// coller, déplacer, ordres par groupe), annulation, formations enregistrées, choix de la bataille,
+// ordre MARCHE/TENIR et bouton COMBATTRE.
 import { ECONOMIE } from '../data/campaign.ts';
-import { ORDER_NAMES, type OrderId } from '../data/combat.ts';
+import { ORDER_NAMES, ORDRES_GROUPE, type OrderId } from '../data/combat.ts';
 import { PREP_COLORS } from '../data/colors.ts';
 import { PRACTICE_BATTLES, PREP, type PracticeBattle } from '../data/prep.ts';
 import { KIND_COUNT, UNITS } from '../data/units.ts';
 import { enemyFormation, playerFormation } from '../prep/battle.ts';
-import { type CellRect, Formation, History, type Pattern, rectFromCorners } from '../prep/formation.ts';
+import { type CellRect, Formation, type GroupDef, History, type Pattern, clampWait, rectFromCorners, simplifyTrace } from '../prep/formation.ts';
 import { FormationStore, browserStore, parsePattern } from '../prep/storage.ts';
 import type { Camera } from '../render/camera.ts';
 import { shapeOutline } from '../render/shapes.ts';
@@ -27,8 +28,46 @@ const TOOL_HINTS: Readonly<Record<ToolId, string>> = {
   petit: `Glisser pour peindre (${PREP.pinceauPetit}×${PREP.pinceauPetit} cases) · double-clic sur un Cercle : Roi`,
   grand: `Glisser pour peindre (${PREP.pinceauGrand}×${PREP.pinceauGrand} cases) · double-clic sur un Cercle : Roi`,
   gomme: 'Cliquer ou glisser sur les unités pour les retirer une par une',
-  selection: 'Encadrer des unités, puis les faire glisser pour les déplacer · Copier, Coller, Supprimer',
+  selection: 'Encadrer des unités : les déplacer, les copier, ou leur donner un ordre (MARCHE, TENIR, ATTENDRE, TRAJET)',
 };
+
+/** État d'achat d'une forme, affiché dans sa case (campagne seulement). */
+export interface ShopTile {
+  readonly unlocked: boolean;
+  readonly cap: number;
+  /** Nombre maximal recrutable maintenant (or et capacité). */
+  readonly max: number;
+  /** Pourquoi l'achat est impossible (vide sinon) ; pour une forme verrouillée : prérequis ou prix. */
+  readonly reason: string;
+  readonly unlockCost: number;
+  readonly unlockOk: boolean;
+}
+
+/** Achats depuis les cases de forme (fourni par la campagne ; absent en bataille d'essai et en duel). */
+export interface TileShop {
+  shopTile(kind: number): ShopTile;
+  buy(kind: number, n: number): void;
+  unlock(kind: number): void;
+}
+
+interface Tile {
+  root: HTMLElement;
+  choice: HTMLButtonElement;
+  count: HTMLElement;
+  cap: HTMLElement;
+  price: HTMLElement;
+  buyRow: HTMLElement;
+  buy: HTMLButtonElement[];
+  unlock: HTMLButtonElement;
+}
+
+/** Bouton indisponible qui reste cliquable pour donner la raison (utile au doigt, sans infobulle). */
+function setAvailable(b: HTMLButtonElement, ok: boolean, title: string, reason: string): void {
+  b.classList.toggle('indispo', !ok);
+  b.setAttribute('aria-disabled', String(!ok));
+  b.dataset.raison = ok ? '' : reason;
+  b.title = ok ? title : reason;
+}
 
 export interface PrepCallbacks {
   /** La formation du joueur ou l'armée ennemie a changé (réafficher). */
@@ -42,7 +81,7 @@ export interface PrepCallbacks {
 const fr = (v: number): string => v.toLocaleString('fr-FR');
 
 /** Fenêtres de l'écran de préparation (une seule ouverte à la fois). */
-export const PANELS = ['niveaux', 'formations', 'menu', 'ameliorations'] as const;
+export const PANELS = ['niveaux', 'formations', 'sauvegarde', 'ameliorations'] as const;
 
 function $(id: string): HTMLElement {
   const e = document.getElementById(id);
@@ -74,7 +113,7 @@ export function shapeIcon(kind: number): SVGSVGElement {
 }
 
 interface Drag {
-  kind: 'peinture' | 'gomme' | 'vue' | 'cadre' | 'deplacement' | 'collage';
+  kind: 'peinture' | 'gomme' | 'vue' | 'cadre' | 'deplacement' | 'collage' | 'trajet';
   startX: number;
   startY: number;
   lastX: number;
@@ -85,6 +124,8 @@ interface Drag {
   /** Peinture différée (appui sur une case occupée : on attend un glissement). */
   pending: boolean;
   moved: boolean;
+  /** Tracé du trajet (monde). */
+  pts: number[];
 }
 
 export class PrepScreen implements ToolHandler {
@@ -98,6 +139,10 @@ export class PrepScreen implements ToolHandler {
   clipboard: Pattern | null = null;
   /** Mode collage : le prochain appui pose le presse-papiers. */
   pasting = false;
+  /** Mode tracé : les appuis sur le champ dessinent le trajet du groupe sélectionné. */
+  tracing = false;
+  /** Achats depuis les cases (campagne) ; null = pas d'achat. */
+  shop: TileShop | null = null;
   readonly history = new History();
   readonly store = new FormationStore(browserStore());
   enabled = true;
@@ -124,7 +169,10 @@ export class PrepScreen implements ToolHandler {
   private overlayDirty = true;
 
   // Éléments d'interface.
-  private readonly tiles: { root: HTMLButtonElement; count: HTMLElement }[] = [];
+  private readonly tiles: Tile[] = [];
+  /** Centres des groupes (x, y, nombre) pour la version `centersVersion` de la formation. */
+  private readonly centers = new Float64Array(3 * ORDRES_GROUPE.groupesMax);
+  private centersVersion = -1;
   private readonly toolButtons = new Map<ToolId, HTMLButtonElement>();
 
   constructor(camera: Camera, overlay: HTMLCanvasElement, cb: PrepCallbacks) {
@@ -142,6 +190,7 @@ export class PrepScreen implements ToolHandler {
     this.buildLaunch();
     this.buildLevels();
     this.buildFormations();
+    this.buildGroups();
     this.setTool('petit');
     this.selectKind(0);
     this.refresh();
@@ -162,20 +211,91 @@ export class PrepScreen implements ToolHandler {
     root.replaceChildren();
     for (let k = 0; k < KIND_COUNT; k++) {
       const u = UNITS[k]!;
-      const b = make('button', 'tuile');
-      b.type = 'button';
-      b.dataset.forme = u.id;
-      b.setAttribute('role', 'radio');
-      b.title = `${u.nom} : ${u.role}, ${fr(u.or)} or (touche ${k + 1})`;
-      b.setAttribute('aria-label', u.nom);
-      // Tuile carrée : l'icône et le nombre d'unités encore à poser ; nom et prix en infobulle.
-      const icon = shapeIcon(k);
-      const count = make('span', 'tuile-compte', '0');
-      b.append(icon, count);
-      b.addEventListener('click', () => this.selectKind(k));
-      root.append(b);
-      this.tiles.push({ root: b, count });
+      // Case : bouton de choix (icône, placées / possédées), capacité et prix, achats +1 / +10 / Max
+      // ou déblocage. Les achats sont des boutons séparés : ils ne choisissent pas la forme et ne peignent pas.
+      const tile = make('div', 'tuile');
+      tile.dataset.forme = u.id;
+      const choice = make('button', 'tuile-choix');
+      choice.type = 'button';
+      choice.setAttribute('role', 'radio');
+      choice.setAttribute('aria-label', u.nom);
+      const count = make('span', 'tuile-compte', '0 / 0');
+      choice.append(shapeIcon(k), count);
+      choice.addEventListener('click', () => this.selectKind(k));
+      const infos = make('div', 'tuile-infos');
+      const cap = make('span', 'tuile-cap');
+      const price = make('span', 'tuile-prix', `${fr(u.or)} or`);
+      infos.append(cap, price);
+      const buyRow = make('div', 'tuile-achat');
+      const buy: HTMLButtonElement[] = [];
+      for (const n of [1, 10, 0]) {
+        const b = make('button', '', n > 0 ? `+${n}` : 'Max');
+        b.type = 'button';
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.buyClick(k, b, n);
+        });
+        buy.push(b);
+        buyRow.append(b);
+      }
+      const unlock = make('button', 'tuile-debloquer', 'Débloquer');
+      unlock.type = 'button';
+      unlock.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (unlock.dataset.raison) this.cb.message(unlock.dataset.raison);
+        else this.shop?.unlock(k);
+      });
+      tile.append(choice, infos, buyRow, unlock);
+      root.append(tile);
+      this.tiles.push({ root: tile, choice, count, cap, price, buyRow, buy, unlock });
     }
+  }
+
+  private buyClick(k: number, b: HTMLButtonElement, n: number): void {
+    if (!this.shop) return;
+    if (b.dataset.raison) {
+      this.cb.message(b.dataset.raison);
+      return;
+    }
+    const max = this.shop.shopTile(k).max;
+    this.shop.buy(k, n > 0 ? n : max);
+  }
+
+  /** Panneau des ordres du groupe (outil Sélection). */
+  private buildGroups(): void {
+    const range = $('ordres-attente') as HTMLInputElement;
+    range.max = String(ORDRES_GROUPE.attenteMax);
+    range.addEventListener('input', () => {
+      $('ordres-attente-val').textContent = this.waitText(Number(range.value));
+    });
+    range.addEventListener('change', () => {
+      if (range.getAttribute('aria-disabled') === 'true') return;
+      this.applyGroup({ attente: clampWait(Number(range.value)) });
+    });
+    $('ordres-tracer').addEventListener('click', () => {
+      const b = $('ordres-tracer') as HTMLButtonElement;
+      if (b.dataset.raison) {
+        this.cb.message(b.dataset.raison);
+        return;
+      }
+      this.tracing = !this.tracing;
+      if (this.tracing) this.cb.message(`Tracez le trajet sur le champ : glisser, ou toucher jusqu\u2019à ${ORDRES_GROUPE.pointsMax} points`);
+      this.overlayDirty = true;
+      this.refresh();
+    });
+    $('ordres-sans-trajet').addEventListener('click', () => this.applyGroup({ trajet: [] }));
+    $('ordres-retirer').addEventListener('click', () => {
+      const ids = this.selectionIds();
+      if (ids.length === 0) return;
+      this.history.record(this.player, () => this.player.clearGroupOrder(ids));
+      this.tracing = false;
+      this.cb.message('La sélection reprend l\u2019ordre de l\u2019armée');
+      this.changed();
+    });
+  }
+
+  private waitText(s: number): string {
+    return s > 0 ? `${clampWait(s)} s` : 'non';
   }
 
   private buildTools(): void {
@@ -264,6 +384,7 @@ export class PrepScreen implements ToolHandler {
   setTool(t: ToolId): void {
     this.tool = t;
     this.pasting = false;
+    this.tracing = false;
     if (t !== 'selection') this.selection = null;
     for (const [id, b] of this.toolButtons) {
       b.classList.toggle('actif', id === t);
@@ -277,17 +398,71 @@ export class PrepScreen implements ToolHandler {
     this.kind = k;
     this.tiles.forEach((t, i) => {
       t.root.classList.toggle('actif', i === k);
-      t.root.setAttribute('aria-checked', String(i === k));
+      t.choice.setAttribute('aria-checked', String(i === k));
     });
     if (this.tool !== 'petit' && this.tool !== 'grand') this.setTool('petit');
   }
 
+  /**
+   * MARCHE / TENIR : pour la sélection si des unités sont sélectionnées (ordre de groupe),
+   * sinon pour toute l'armée (et les unités sans ordre de groupe).
+   */
   setOrder(o: OrderId): void {
+    if (!this.enabled) return;
+    if (this.selectionIds().length > 0) {
+      this.applyGroup({ ordre: o });
+      return;
+    }
     this.order = o;
-    $('btn-marche').classList.toggle('actif', o === 'marche');
-    $('btn-tenir').classList.toggle('actif', o === 'tenir');
-    $('btn-marche').setAttribute('aria-pressed', String(o === 'marche'));
-    $('btn-tenir').setAttribute('aria-pressed', String(o === 'tenir'));
+    this.refreshOrderButtons();
+    this.saveDraft();
+  }
+
+  /** Ordre de toute l'armée (sans toucher aux groupes). */
+  setArmyOrder(o: OrderId): void {
+    this.order = o;
+    this.refreshOrderButtons();
+  }
+
+  private refreshOrderButtons(): void {
+    const ids = this.selectionIds();
+    const o = ids.length > 0 ? this.baseDef(ids).ordre : this.order;
+    const scope = ids.length > 0 ? 'la sélection' : 'toute l\u2019armée';
+    for (const [id, v] of [['btn-marche', 'marche'], ['btn-tenir', 'tenir']] as const) {
+      const b = $(id);
+      b.classList.toggle('actif', o === v);
+      b.setAttribute('aria-pressed', String(o === v));
+      b.title = v === 'marche' ? `MARCHE pour ${scope} : avancer et pousser au contact (M)` : `TENIR pour ${scope} : garder sa place tout le combat (M)`;
+    }
+    $('lancement').classList.toggle('pour-selection', ids.length > 0);
+  }
+
+  // ---------------------------------------------------------------- ordres par groupe
+
+  /** Unités dans la sélection courante. */
+  selectionIds(): number[] {
+    return this.selection && !this.pasting ? this.player.idsInRect(this.selection) : [];
+  }
+
+  /** Ordre de départ pour modifier la sélection : celui de son groupe commun, sinon l'ordre de l'armée. */
+  private baseDef(ids: readonly number[]): GroupDef {
+    const { g } = this.player.groupOf(ids);
+    const d = g >= 0 ? this.player.groups[g] : null;
+    return d ?? { ordre: this.order, attente: 0, trajet: [] };
+  }
+
+  /** Modifie l'ordre de la sélection (nouveau groupe, ou son groupe s'il est choisi en entier). Annulable. */
+  applyGroup(patch: Partial<GroupDef>): void {
+    const ids = this.selectionIds();
+    if (ids.length === 0) {
+      this.cb.message('Sélectionnez d\u2019abord des unités (outil Sélection)');
+      return;
+    }
+    const def: GroupDef = { ...this.baseDef(ids), ...patch };
+    let g = -1;
+    this.history.record(this.player, () => (g = this.player.setGroupOrder(ids, def)));
+    if (g < 0) this.cb.message(`${ORDRES_GROUPE.groupesMax} groupes au plus : retirez l\u2019ordre d\u2019un groupe d\u2019abord`);
+    this.changed();
   }
 
   setBattle(id: string): void {
@@ -319,6 +494,7 @@ export class PrepScreen implements ToolHandler {
       this.history.clear();
       this.selection = null;
       this.pasting = false;
+      this.tracing = false;
     } else {
       this.player.setOwned(owned);
     }
@@ -330,7 +506,9 @@ export class PrepScreen implements ToolHandler {
 
   undo(): void {
     if (this.history.undo(this.player)) {
-      this.selection = null;
+      // La sélection reste (on peut corriger un ordre de suite), sauf si elle ne contient plus rien.
+      this.tracing = false;
+      if (this.selection && this.player.idsInRect(this.selection).length === 0) this.selection = null;
       this.changed();
     } else {
       this.cb.message('Rien à annuler');
@@ -447,9 +625,12 @@ export class PrepScreen implements ToolHandler {
       case 'KeyV':
         this.setTool('selection');
         return true;
-      case 'KeyM':
-        this.setOrder(this.order === 'marche' ? 'tenir' : 'marche');
+      case 'KeyM': {
+        const ids = this.selectionIds();
+        const cur = ids.length > 0 ? this.baseDef(ids).ordre : this.order;
+        this.setOrder(cur === 'marche' ? 'tenir' : 'marche');
         return true;
+      }
       case 'Enter':
         this.fight();
         return true;
@@ -458,6 +639,12 @@ export class PrepScreen implements ToolHandler {
         this.deleteSelection();
         return true;
       case 'Escape':
+        if (this.tracing) {
+          this.tracing = false;
+          this.overlayDirty = true;
+          this.refresh();
+          return true;
+        }
         if (this.pasting || this.selection) {
           this.pasting = false;
           this.selection = null;
@@ -491,14 +678,7 @@ export class PrepScreen implements ToolHandler {
   /** Compteurs, palette et boutons. */
   refresh(): void {
     const f = this.player;
-    for (let k = 0; k < KIND_COUNT; k++) {
-      const t = this.tiles[k]!;
-      const u = UNITS[k]!;
-      t.count.textContent = fr(f.remaining(k));
-      t.root.title = `${u.nom} : ${u.role}, ${fr(u.or)} or · ${fr(f.placed[k]!)} posés / ${fr(f.owned[k]!)} (touche ${k + 1})`;
-      t.root.classList.toggle('epuise', f.remaining(k) <= 0);
-      t.root.disabled = f.owned[k]! <= 0;
-    }
+    for (let k = 0; k < KIND_COUNT; k++) this.refreshTile(k);
     let owned = 0;
     for (let k = 0; k < KIND_COUNT; k++) owned += f.owned[k]!;
     $('cpt-joueur').textContent = `Armée : ${fr(f.count)} / ${fr(owned)} placées`;
@@ -527,8 +707,76 @@ export class PrepScreen implements ToolHandler {
     ($('btn-coller') as HTMLButtonElement).disabled = !this.clipboard;
     $('btn-coller').classList.toggle('actif', this.pasting);
     ($('btn-combattre') as HTMLButtonElement).disabled = f.count === 0;
-    $('astuce').textContent = this.pasting ? 'Cliquez pour coller la copie · Échap : annuler' : TOOL_HINTS[this.tool];
+    this.refreshOrderButtons();
+    this.refreshGroupPanel();
+    $('astuce').textContent = this.pasting
+      ? 'Cliquez pour coller la copie · Échap : annuler'
+      : this.tracing
+        ? `Trajet : glisser, ou toucher jusqu\u2019à ${ORDRES_GROUPE.pointsMax} points · Échap : terminer`
+        : TOOL_HINTS[this.tool];
     for (const b of document.querySelectorAll<HTMLButtonElement>('.niveau')) b.classList.toggle('actif', b.dataset.niveau === this.battle.id);
+  }
+
+  private refreshTile(k: number): void {
+    const f = this.player;
+    const t = this.tiles[k]!;
+    const u = UNITS[k]!;
+    const owned = f.owned[k]!;
+    const info = this.shop?.shopTile(k) ?? null;
+    t.count.textContent = `${fr(f.placed[k]!)} / ${fr(owned)}`;
+    t.choice.title = `${u.nom} : ${u.role} · ${fr(f.placed[k]!)} placées sur ${fr(owned)} possédées (touche ${k + 1})`;
+    t.root.classList.toggle('epuise', f.remaining(k) <= 0);
+    t.root.classList.toggle('verrouille', info !== null && !info.unlocked);
+    t.choice.disabled = owned <= 0;
+    t.cap.textContent = info ? (info.unlocked ? `max ${fr(info.cap)}` : 'verrouillée') : 'essai';
+    t.cap.title = info ? (info.unlocked ? `Capacité : ${fr(info.cap)} au plus` : info.reason) : 'Bataille d\u2019essai : réserve d\u2019essai, pas d\u2019achat';
+    t.price.title = `${fr(u.or)} or l\u2019unité`;
+    t.buyRow.hidden = !info || !info.unlocked;
+    t.unlock.hidden = !info || info.unlocked;
+    if (info && info.unlocked) {
+      const max = info.max;
+      const why = (n: number): string => (max >= n ? '' : info.reason || 'Or ou capacité insuffisants');
+      setAvailable(t.buy[0]!, max >= 1, `Recruter 1 ${u.nom} pour ${fr(u.or)} or`, why(1));
+      setAvailable(t.buy[1]!, max >= 10, `Recruter 10 ${u.nom} pour ${fr(10 * u.or)} or`, why(10));
+      setAvailable(t.buy[2]!, max >= 1, `Recruter ${fr(max)} ${u.nom} pour ${fr(max * u.or)} or`, why(1));
+    } else if (info) {
+      t.unlock.replaceChildren(make('span', '', 'Débloquer'), make('span', 'tuile-prix', `${fr(info.unlockCost)} or`));
+      setAvailable(t.unlock, info.unlockOk, info.reason, info.reason);
+    }
+  }
+
+  /** Panneau des ordres : visible avec l'outil Sélection quand des unités sont sélectionnées. */
+  private refreshGroupPanel(): void {
+    const ids = this.tool === 'selection' ? this.selectionIds() : [];
+    const panel = $('ordres');
+    const show = this.enabled && ids.length > 0;
+    // Pas de recadrage quand la ligne d'ordres apparaît : le terrain bougerait sous la sélection.
+    if (panel.hidden === show) panel.hidden = !show;
+    if (!show) {
+      this.tracing = false;
+      return;
+    }
+    const f = this.player;
+    const { g, whole } = f.groupOf(ids);
+    const def = this.baseDef(ids);
+    const n = fr(ids.length);
+    $('ordres-titre').textContent = whole ? `Groupe ${g + 1} · ${n} unités` : g >= 0 ? `${n} unités du groupe ${g + 1}` : `Sélection · ${n} unités`;
+    const range = $('ordres-attente') as HTMLInputElement;
+    const tenir = def.ordre === 'tenir';
+    const noMove = 'Un groupe en TENIR garde sa place tout le combat : choisissez MARCHE d\u2019abord';
+    if (document.activeElement !== range) range.value = String(def.attente);
+    $('ordres-attente-val').textContent = tenir ? '–' : this.waitText(def.attente);
+    range.disabled = tenir;
+    range.setAttribute('aria-disabled', String(tenir));
+    range.title = tenir ? noMove : 'Attente avant de marcher (1 à 60 s ; tout à gauche : pas d\u2019attente)';
+    const tracer = $('ordres-tracer') as HTMLButtonElement;
+    setAvailable(tracer, !tenir, `Tracer le trajet sur le champ : glisser, ou toucher jusqu\u2019à ${ORDRES_GROUPE.pointsMax} points`, noMove);
+    if (tenir) this.tracing = false;
+    tracer.classList.toggle('actif', this.tracing);
+    const pts = def.trajet.length / 2;
+    tracer.textContent = this.tracing ? `TRAJET · ${pts} / ${ORDRES_GROUPE.pointsMax}` : pts > 0 ? `TRAJET · ${pts} pt${pts > 1 ? 's' : ''}` : 'TRAJET';
+    ($('ordres-sans-trajet') as HTMLButtonElement).disabled = pts === 0 || tenir;
+    ($('ordres-retirer') as HTMLButtonElement).disabled = !ids.some((id) => f.grp[id]! >= 0);
   }
 
   // ---------------------------------------------------------------- outil (pointeur sur le champ)
@@ -565,6 +813,16 @@ export class PrepScreen implements ToolHandler {
     const f = this.player;
     // Double-clic / double-tape sur un Cercle : Roi (sauf avec la gomme).
     const onUnit = f.unitAtWorld(wx, wy) >= 0;
+    if (this.tracing) {
+      const c = PREP.champ;
+      const px = Math.min(c.maxX, Math.max(c.minX, wx));
+      const py = Math.min(c.maxY, Math.max(c.minY, wy));
+      this.drag = { kind: 'trajet', startX: x, startY: y, lastX: x, lastY: y, wx: px, wy: py, pending: false, moved: false, pts: [px, py] };
+      this.hoverX = x;
+      this.hoverY = y;
+      this.overlayDirty = true;
+      return;
+    }
     if (this.tool !== 'gomme' && !this.pasting && this.isDoubleTap(x, y, onUnit)) {
       if (!this.kingAllowed) {
         if (onUnit) {
@@ -583,7 +841,7 @@ export class PrepScreen implements ToolHandler {
         }
       }
     }
-    const d: Drag = { kind: 'vue', startX: x, startY: y, lastX: x, lastY: y, wx, wy, pending: false, moved: false };
+    const d: Drag = { kind: 'vue', startX: x, startY: y, lastX: x, lastY: y, wx, wy, pending: false, moved: false, pts: [] };
     if (this.pasting) {
       d.kind = 'collage';
     } else if (this.tool === 'vue') {
@@ -677,6 +935,17 @@ export class PrepScreen implements ToolHandler {
         return;
       case 'collage':
         return;
+      case 'trajet': {
+        const c = PREP.champ;
+        const px = Math.min(c.maxX, Math.max(c.minX, wx));
+        const py = Math.min(c.maxY, Math.max(c.minY, wy));
+        // Un point tous les ~1 case : assez pour simplifier le tracé, sans en garder des milliers.
+        if (Math.hypot(px - d.wx, py - d.wy) >= f.cell) d.pts.push(px, py);
+        else return;
+        d.wx = px;
+        d.wy = py;
+        return;
+      }
     }
     d.wx = wx;
     d.wy = wy;
@@ -728,6 +997,26 @@ export class PrepScreen implements ToolHandler {
         );
         this.changed();
         this.saveDraft();
+        break;
+      }
+      case 'trajet': {
+        const ids = this.selectionIds();
+        if (ids.length === 0) {
+          this.tracing = false;
+          break;
+        }
+        const max = ORDRES_GROUPE.pointsMax;
+        let pts: number[];
+        if (d.moved && d.pts.length >= 4) {
+          // Tracé à main levée : arrivée + points les plus marqués ; le départ est la place du groupe.
+          pts = simplifyTrace(d.pts, max, 3 * f.cell);
+          this.tracing = false;
+        } else {
+          // Appui simple : ajoute un point de passage.
+          pts = [...this.baseDef(ids).trajet, d.pts[0]!, d.pts[1]!].slice(-2 * max);
+          if (pts.length >= 2 * max) this.tracing = false;
+        }
+        this.applyGroup({ trajet: pts });
         break;
       }
       case 'vue':
@@ -814,6 +1103,109 @@ export class PrepScreen implements ToolHandler {
     }
   }
 
+  private refreshCenters(): void {
+    if (this.centersVersion === this.player.version) return;
+    this.centersVersion = this.player.version;
+    this.player.groupCenters(this.centers);
+  }
+
+  /**
+   * Dessine les groupes : flèche du trajet depuis leur centre et étiquette (numéro, ordre, durée).
+   * `time` < 0 : préparation ; sinon temps du combat (compte à rebours de l'attente).
+   */
+  private drawGroups(ctx: CanvasRenderingContext2D, dpr: number, time: number): void {
+    const f = this.player;
+    this.refreshCenters();
+    const sel = time < 0 && this.tool === 'selection' ? f.groupOf(this.selectionIds()).g : -1;
+    const fontPx = Math.round(12 * dpr);
+    ctx.font = `700 ${fontPx}px system-ui, sans-serif`;
+    ctx.textBaseline = 'middle';
+    for (let g = 0; g < f.groups.length; g++) {
+      const def = f.groups[g];
+      const n = this.centers[3 * g + 2]!;
+      if (!def || n <= 0) continue;
+      const cx = this.centers[3 * g]!;
+      const cy = this.centers[3 * g + 1]!;
+      const color = g === sel ? PREP_COLORS.groupeChoisi : time >= 0 ? PREP_COLORS.groupeFaible : PREP_COLORS.groupe;
+      // Flèche : centre du groupe -> points de passage, pointe sur le dernier.
+      if (def.trajet.length >= 2 && def.ordre === 'marche') {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        let ok = this.project(cx, cy);
+        if (ok) ctx.moveTo(this.pt.x, this.pt.y);
+        let px = this.pt.x;
+        let py = this.pt.y;
+        let lx = px;
+        let ly = py;
+        for (let i = 0; ok && i + 1 < def.trajet.length; i += 2) {
+          ok = this.project(def.trajet[i]!, def.trajet[i + 1]!);
+          if (!ok) break;
+          lx = px;
+          ly = py;
+          px = this.pt.x;
+          py = this.pt.y;
+          ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        if (ok) {
+          const a = Math.atan2(py - ly, px - lx);
+          const h = 10 * dpr;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px - h * Math.cos(a - 0.45), py - h * Math.sin(a - 0.45));
+          ctx.lineTo(px - h * Math.cos(a + 0.45), py - h * Math.sin(a + 0.45));
+          ctx.closePath();
+          ctx.fill();
+          // Points de passage numérotés discrètement (petits ronds).
+          for (let i = 0; i + 1 < def.trajet.length - 2; i += 2) {
+            if (!this.project(def.trajet[i]!, def.trajet[i + 1]!)) continue;
+            ctx.beginPath();
+            ctx.arc(this.pt.x, this.pt.y, 3 * dpr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      // Étiquette : « 2 · attend 12 s » ; en combat, compte à rebours de l'attente.
+      let text: string;
+      if (time >= 0) {
+        const left = def.ordre === 'marche' ? def.attente - time : 0;
+        if (left <= 0 && def.ordre === 'marche') continue;
+        text = def.ordre === 'tenir' ? `${g + 1} · TENIR` : `${g + 1} · départ ${Math.ceil(left)} s`;
+      } else {
+        const parts = [def.ordre === 'tenir' ? 'TENIR' : def.attente > 0 ? `attend ${def.attente} s` : 'MARCHE'];
+        if (def.ordre === 'marche' && def.trajet.length > 0) parts.push('trajet');
+        text = `${g + 1} · ${parts.join(' · ')}`;
+      }
+      if (!this.project(cx, cy)) continue;
+      const w = ctx.measureText(text).width + 10 * dpr;
+      const hgt = fontPx + 8 * dpr;
+      const x0 = this.pt.x - w / 2;
+      const y0 = this.pt.y - hgt / 2;
+      ctx.fillStyle = PREP_COLORS.etiquetteFond;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.beginPath();
+      ctx.roundRect(x0, y0, w, hgt, 4 * dpr);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = PREP_COLORS.etiquetteTexte;
+      ctx.fillText(text, x0 + 5 * dpr, this.pt.y);
+    }
+  }
+
+  /** Combat : flèches des trajets et compte à rebours des groupes qui attendent. */
+  drawBattleOrders(time: number): void {
+    const ctx = this.octx;
+    if (!ctx) return;
+    const cv = this.overlay;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (!this.player.groups.some((g) => g !== null)) return;
+    this.drawGroups(ctx, Math.min(window.devicePixelRatio || 1, 2), Math.max(0, time));
+    this.overlayDirty = true;
+  }
+
   /** Redessine le calque si nécessaire (appelé à chaque image ; la caméra peut avoir bougé). */
   drawOverlay(force: boolean): void {
     const ctx = this.octx;
@@ -845,6 +1237,22 @@ export class PrepScreen implements ToolHandler {
         ctx.fill();
         ctx.stroke();
       }
+      ctx.setLineDash([]);
+    }
+
+    // Ordres par groupe : numéro, durée, flèche du trajet.
+    this.drawGroups(ctx, dpr, -1);
+    const d = this.drag;
+    if (d?.kind === 'trajet' && d.pts.length >= 4) {
+      ctx.strokeStyle = PREP_COLORS.groupeChoisi;
+      ctx.setLineDash([4 * dpr, 4 * dpr]);
+      ctx.beginPath();
+      for (let i = 0; i + 1 < d.pts.length; i += 2) {
+        if (!this.project(d.pts[i]!, d.pts[i + 1]!)) break;
+        if (i === 0) ctx.moveTo(this.pt.x, this.pt.y);
+        else ctx.lineTo(this.pt.x, this.pt.y);
+      }
+      ctx.stroke();
       ctx.setLineDash([]);
     }
 

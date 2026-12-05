@@ -1,4 +1,4 @@
-import { CHARGE, COMBAT, ORDER_MARCHE, ROI } from '../data/combat.ts';
+import { CHARGE, COMBAT, ORDER_MARCHE, ORDRES_GROUPE, ROI } from '../data/combat.ts';
 import { TEAM_COUNT } from '../data/colors.ts';
 import { EFFETS } from '../data/skills.ts';
 import { SIEGE_A_DISTANCE, TERRAIN } from '../data/terrain.ts';
@@ -22,6 +22,8 @@ import type { Rng } from './rng.ts';
 import type { TeamGrid } from './teamgrid.ts';
 import type { Walls } from './walls.ts';
 import {
+  NO_PATH,
+  PATH_POINTS,
   PHASE_EGALITE,
   PHASE_EN_COURS,
   PHASE_VICTOIRE_CYAN,
@@ -97,6 +99,15 @@ export function stepWorld(ctx: StepContext, dt: number): void {
   if (hasWalls) {
     if (walls.dirty || walls.age >= TERRAIN.ticksNavigation) {
       for (let t = 0; t < TEAM_COUNT; t++) walls.buildFlow(t, posX, posY, team, n);
+      // Points de passage : la cible ne bouge pas, on ne recalcule que si un bloc est tombé.
+      if (walls.dirty) {
+        for (let p = 0; p < w.pathCount; p++) {
+          for (let s = 0; s < w.pathLen[p]!; s++) {
+            const slot = p * PATH_POINTS + s;
+            walls.buildFlowTo(slot, w.pathTeam[p]!, w.pathX[slot]!, w.pathY[slot]!);
+          }
+        }
+      }
       walls.dirty = false;
       walls.age = 0;
     } else {
@@ -176,6 +187,12 @@ export function stepWorld(ctx: StepContext, dt: number): void {
   const leash = COMBAT.laisseTenir;
   const recall = COMBAT.rappelTenir;
   const stopFrac = COMBAT.margeTir;
+  const pathEngage = ORDRES_GROUPE.engagementTrajet;
+  const arrive2 = ORDRES_GROUPE.arriveeTrajet * ORDRES_GROUPE.arriveeTrajet;
+  const fMinX = w.minX;
+  const fMaxX = w.maxX;
+  const fMinY = w.minY;
+  const fMaxY = w.maxY;
 
   for (let i = 0; i < n; i++) {
     const x = posX[i]!;
@@ -275,12 +292,59 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     let desY = 0;
     let braced = 0;
     let wallHit = -1;
-    // Murs : sans cible, ou cible derrière un mur et hors de portée, on suit le champ de navigation.
-    const nav = hasWalls && w.order[tm] === ORDER_MARCHE && (t < 0 || (w.blocked[i] === 1 && !inRange));
+    // Ordre propre à l'unité (ordres par groupe) : TENIR, ou attente avant de marcher.
+    const waiting = tick < w.waitUntil[i]!;
+    const holding = waiting || w.uOrder[i] !== ORDER_MARCHE;
+    // Trajet : point de passage personnel = point du groupe + décalage de l'unité dans le groupe.
+    let pathMove = false;
+    let wpX = 0;
+    let wpY = 0;
+    let wpSlot = -1;
+    const pid = w.pathId[i]!;
+    if (!holding && pid !== NO_PATH) {
+      const len = w.pathLen[pid]!;
+      const offX = w.anchorX[i]! - w.pathCX[pid]!;
+      const offY = w.anchorY[i]! - w.pathCY[pid]!;
+      let s = w.pathStep[i]!;
+      while (s < len) {
+        const slot = pid * PATH_POINTS + s;
+        let px = w.pathX[slot]! + offX;
+        let py = w.pathY[slot]! + offY;
+        px = px < fMinX + 1 ? fMinX + 1 : px > fMaxX - 1 ? fMaxX - 1 : px;
+        py = py < fMinY + 1 ? fMinY + 1 : py > fMaxY - 1 ? fMaxY - 1 : py;
+        // Segment précédent : depuis la position peinte, ou depuis le point d'avant.
+        const qx = s === 0 ? w.anchorX[i]! : w.pathX[slot - 1]! + offX;
+        const qy = s === 0 ? w.anchorY[i]! : w.pathY[slot - 1]! + offY;
+        const ex = x - px;
+        const ey = y - py;
+        // Atteint (assez près) ou dépassé (au-delà du point, dans le sens du segment) : point suivant.
+        if (ex * ex + ey * ey <= arrive2 || ex * (px - qx) + ey * (py - qy) > 0) {
+          s++;
+          w.pathBlocked[i] = 0;
+          continue;
+        }
+        wpX = px;
+        wpY = py;
+        wpSlot = slot;
+        break;
+      }
+      w.pathStep[i] = s;
+      if (s < len) {
+        // En route, on ne se détourne que pour un ennemi tout proche ou à portée de tir.
+        const engageAt = range > pathEngage ? range : pathEngage;
+        pathMove = !(t >= 0 && edge <= engageAt);
+        if (pathMove && hasWalls && periodic) w.pathBlocked[i] = walls.lineClear(tm, x, y, wpX, wpY) ? 0 : 1;
+      }
+    }
+    // Murs : sans cible, ou cible derrière un mur et hors de portée, on suit le champ de navigation
+    // (vers l'ennemi, ou vers le point de passage si un mur coupe la ligne droite).
+    const nav = hasWalls && !holding && (pathMove ? w.pathBlocked[i] === 1 : t < 0 || (w.blocked[i] === 1 && !inRange));
+    const field = pathMove ? walls.wpNext : walls.next;
+    const fieldBase = pathMove ? wpSlot * navCells : tm * navCells;
     let navNext = -1;
     if (nav) {
       const c = walls.cellAt(x, y);
-      navNext = walls.next[tm * navCells + c]!;
+      navNext = field[fieldBase + c]!;
       if (navNext >= 0) {
         // Bloc solide sur le chemin et à portée : on le frappe.
         const steps = K_SIEGE[k] === 1 ? Math.ceil(range / walls.size) + 1 : 1;
@@ -291,7 +355,7 @@ export function stepWorld(ctx: StepContext, dt: number): void {
             if (walls.attackableBy(tm, probe) && walls.edgeDistance(probe, x, y) - radius[i]! <= reach) wallHit = probe;
             break;
           }
-          probe = walls.next[tm * navCells + probe]!;
+          probe = field[fieldBase + probe]!;
         }
       }
     }
@@ -299,7 +363,7 @@ export function stepWorld(ctx: StepContext, dt: number): void {
       braced = 1;
     } else if (nav && navNext >= 0) {
       // Vise le centre de la case suivante (ou celle d'après si elle est libre : trajet plus lisse).
-      const after = walls.next[tm * navCells + navNext]!;
+      const after = field[fieldBase + navNext]!;
       const aim = after >= 0 && !walls.solidFor(tm, after) && !walls.solidFor(tm, navNext) ? after : navNext;
       const ax = walls.centerX(aim) - x;
       const ay = walls.centerY(aim) - y;
@@ -308,7 +372,16 @@ export function stepWorld(ctx: StepContext, dt: number): void {
         desX = (ax / al) * speed;
         desY = (ay / al) * speed;
       }
-    } else if (w.order[tm] === ORDER_MARCHE) {
+    } else if (pathMove) {
+      // Trajet : droit vers le point de passage personnel.
+      const ax = wpX - x;
+      const ay = wpY - y;
+      const al = Math.sqrt(ax * ax + ay * ay);
+      if (al > 1e-6) {
+        desX = (ax / al) * speed;
+        desY = (ay / al) * speed;
+      }
+    } else if (!holding) {
       if (t >= 0) {
         if (ranged) {
           if (edge > range * stopFrac) {
@@ -334,8 +407,8 @@ export function stepWorld(ctx: StepContext, dt: number): void {
           desY = (ay / al) * speed;
         }
       }
-      // Resserrement du front : dérive latérale vers l'axe de l'armée (unités en mouvement).
-      if (desX !== 0 || desY !== 0) {
+      // Resserrement du front : dérive latérale vers l'axe de l'armée (unités en mouvement, hors trajet).
+      if ((desX !== 0 || desY !== 0) && pid === NO_PATH) {
         if (!inRange) {
           let lat = (axisY[tm]! - y) * tighten;
           const cap = tightenMax * speed;
@@ -350,15 +423,17 @@ export function stepWorld(ctx: StepContext, dt: number): void {
         }
       }
     } else {
-      // TENIR : on garde sa position peinte ; la mêlée peut s'en écarter d'une courte laisse.
+      // TENIR (ou attente) : on garde sa position peinte. En TENIR, la mêlée peut s'en écarter
+      // d'une courte laisse ; pendant une attente, chacun reste à sa place et frappe ce qui est à portée.
       const ax = w.anchorX[i]! - x;
       const ay = w.anchorY[i]! - y;
       const fromAnchor = Math.sqrt(ax * ax + ay * ay);
+      const lsh = waiting ? 0 : leash;
       braced = 1;
-      if (!ranged && t >= 0 && !inRange && edge <= range + leash && fromAnchor < leash) {
+      if (!ranged && t >= 0 && !inRange && edge <= range + lsh && fromAnchor < lsh) {
         desX = ux * speed;
         desY = uy * speed;
-      } else if (!(t >= 0 && inRange && fromAnchor < leash)) {
+      } else if (!(t >= 0 && inRange && fromAnchor < lsh)) {
         desX = ax * recall;
         desY = ay * recall;
         const dl = Math.sqrt(desX * desX + desY * desY);

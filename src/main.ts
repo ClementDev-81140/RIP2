@@ -106,6 +106,8 @@ declare global {
     __RIP2_TEST__?: {
       worldToCss(x: number, y: number): [number, number] | null;
       importSave(text: string): boolean;
+      /** Ordres par groupe de la formation peinte (numéro, ordre, attente, trajet, nombre d'unités), ordre de l'armée. */
+      orders(): { army: string; groups: { g: number; ordre: string; attente: number; trajet: number[]; n: number }[] };
     };
   }
 }
@@ -652,8 +654,10 @@ function start(): void {
     prevTeam0 = -1;
     prevTeam1 = -1;
     const o = s.armies;
-    hud.setOrders(`${ORDER_NAMES[o[0].order === 1 ? 'tenir' : 'marche']} · ${ORDER_NAMES[o[1].order === 1 ? 'tenir' : 'marche']}`);
-    $('ctrl-ordre').textContent = ORDER_NAMES[o[0].order === 1 ? 'tenir' : 'marche'];
+    const ng = o[0].groups?.length ?? 0;
+    const mine = `${ORDER_NAMES[o[0].order === 1 ? 'tenir' : 'marche']}${ng > 0 ? ` · ${ng} groupe${ng > 1 ? 's' : ''}` : ''}`;
+    hud.setOrders(`${mine} · ${ORDER_NAMES[o[1].order === 1 ? 'tenir' : 'marche']}`);
+    $('ctrl-ordre').textContent = mine;
     send({ type: 'init', setup: s });
     send({ type: 'speed', speed });
     setPaused(false);
@@ -823,6 +827,31 @@ function start(): void {
 
   // Boutons communs.
   for (const m of CAMERA_MODES) document.getElementById(`btn-${m}`)?.addEventListener('click', () => setCamera(m));
+  // Hauteur des contrôles du combat : sur écran étroit, les caméras se placent au-dessus (CSS --controle-h).
+  const controle = $('controle');
+  const basEl = $('bas');
+  const measureBottom = (): void => {
+    const root = document.documentElement.style;
+    const c = controle.getBoundingClientRect();
+    root.setProperty('--controle-h', `${c.height}px`);
+    const b = basEl.getBoundingClientRect(); // après --controle-h (le bas peut remonter au-dessus des contrôles)
+    // Hauteur occupée en bas (bandeau ou contrôles) : les messages s'affichent au-dessus.
+    const top = Math.min(b.height > 0 ? b.top : innerHeight, c.height > 0 ? c.top : innerHeight);
+    root.setProperty('--bas-h', `${Math.max(0, innerHeight - top)}px`);
+  };
+  const bottomObserver = new ResizeObserver(measureBottom);
+  bottomObserver.observe(controle);
+  bottomObserver.observe(basEl);
+  addEventListener('resize', measureBottom);
+  // Petit écran : menu déroulant des boutons secondaires (fermé après chaque choix).
+  const plus = $('btn-plus');
+  const setPlus = (open: boolean): void => {
+    $('secondaires').classList.toggle('ouvert', open);
+    plus.setAttribute('aria-expanded', String(open));
+    plus.classList.toggle('actif', open);
+  };
+  plus.addEventListener('click', () => setPlus(!$('secondaires').classList.contains('ouvert')));
+  for (const b of $('secondaires').querySelectorAll('button')) b.addEventListener('click', () => setPlus(false));
   $('btn-cadrer').addEventListener('click', frameField);
   $('btn-infos').addEventListener('click', toggleInfos);
   $('btn-duel').addEventListener('click', () => duel.toggle());
@@ -876,6 +905,13 @@ function start(): void {
   }
 
   window.__RIP2_TEST__ = {
+    orders: () => ({
+      army: prep.order,
+      groups: prep.player.activeGroups().map((g) => {
+        const d = prep.player.groups[g]!;
+        return { g, ordre: d.ordre, attente: d.attente, trajet: [...d.trajet], n: prep.player.groupSize(g) };
+      }),
+    }),
     importSave: (text) => {
       const ok = campaign?.importText(text) ?? false;
       syncCampaignState();
@@ -913,6 +949,7 @@ function start(): void {
     state.particles = renderer.effects.particleCount;
     renderer.render(camera, alpha);
     if (mode === 'preparation') prep.drawOverlay(true);
+    else if (mode === 'combat') prep.drawBattleOrders(state.battleTime);
     state.frames++;
     state.tool = prep.tool;
     hud.onFrame(now, paused);

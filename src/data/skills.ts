@@ -25,7 +25,7 @@ export const EFFETS = {
   /** a_arms : cadence par type d'unité présent au début de la bataille. */
   armesCombinees: 0.05,
   /** a_reserves : part de l'armée (en nombre d'unités) gardée en réserve, fenêtre de déploiement (s). */
-  reserves: { fraction: 0.25, duree: 15 },
+  reserves: { fraction: 0.25, duree: 30 },
   /** c_voice : rayon de l'aura du Roi. */
   voix: 2,
   /** c_kingsarmor : dégâts subis par le Roi (-90 %). */

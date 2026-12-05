@@ -1,4 +1,4 @@
-import { ORDER_MARCHE, ROI } from '../data/combat.ts';
+import { ORDER_MARCHE, ORDRES_GROUPE, ROI } from '../data/combat.ts';
 import { TEAM_COUNT } from '../data/colors.ts';
 import { KIND_COUNT, MOVEMENT, UNITS } from '../data/units.ts';
 import type { EventBuffer } from './events.ts';
@@ -10,6 +10,12 @@ const BASE_DAMAGE = Float32Array.from(UNITS, (u) => u.degats);
 const BASE_ZONE = Float32Array.from(UNITS, (u) => u.rayonZone);
 const BASE_HP = Float32Array.from(UNITS, (u) => u.pv);
 const CIRCLE = UNITS.findIndex((u) => u.peutEtreRoi);
+
+/** Trajets (ordres par groupe) : deux armées, ORDRES_GROUPE.groupesMax chacune. */
+export const MAX_PATHS = 2 * ORDRES_GROUPE.groupesMax;
+export const PATH_POINTS = ORDRES_GROUPE.pointsMax;
+/** pathId d'une unité sans trajet. */
+export const NO_PATH = 255;
 
 /** État de la bataille (en-tête des instantanés). */
 export const PHASE_EN_COURS = 0;
@@ -86,6 +92,16 @@ export class World {
   readonly lanceLeft: Uint8Array;
   /** 1 si un mur coupe la ligne de vue vers la cible (navigation). */
   readonly blocked: Uint8Array;
+  // Ordres par unité (ordres par groupe ; par défaut, l'ordre de l'armée).
+  /** ORDER_MARCHE ou ORDER_TENIR. */
+  readonly uOrder: Uint8Array;
+  /** Attente : l'unité tient sa place tant que tick < waitUntil. */
+  readonly waitUntil: Int32Array;
+  /** Trajet suivi (index dans path*), NO_PATH sans trajet ; point de passage en cours. */
+  readonly pathId: Uint8Array;
+  readonly pathStep: Uint8Array;
+  /** 1 si un mur coupe la ligne droite vers le point de passage (recalculé périodiquement). */
+  readonly pathBlocked: Uint8Array;
   // Tampons de travail.
   readonly pushX: Float32Array;
   readonly pushY: Float32Array;
@@ -93,6 +109,16 @@ export class World {
   /** Colonnes recopiées au compactage (listes construites une fois). */
   private readonly f32Columns: readonly Float32Array[];
   private readonly u8Columns: readonly Uint8Array[];
+  private readonly i32Columns: readonly Int32Array[];
+
+  // Trajets : PATH_POINTS points (x, y) par trajet, centre du groupe au départ, équipe.
+  readonly pathX = new Float32Array(MAX_PATHS * PATH_POINTS);
+  readonly pathY = new Float32Array(MAX_PATHS * PATH_POINTS);
+  readonly pathLen = new Uint8Array(MAX_PATHS);
+  readonly pathCX = new Float32Array(MAX_PATHS);
+  readonly pathCY = new Float32Array(MAX_PATHS);
+  readonly pathTeam = new Uint8Array(MAX_PATHS);
+  pathCount = 0;
 
   // Par équipe.
   readonly order = new Uint8Array(TEAM_COUNT);
@@ -185,6 +211,11 @@ export class World {
     this.frenzyT = f();
     this.lanceLeft = u();
     this.blocked = u();
+    this.uOrder = u();
+    this.waitUntil = new Int32Array(capacity);
+    this.pathId = u();
+    this.pathStep = u();
+    this.pathBlocked = u();
     this.fallenX = f();
     this.fallenY = f();
     this.fallenTeam = u();
@@ -203,8 +234,9 @@ export class World {
     ];
     this.u8Columns = [
       this.kind, this.team, this.hasApproach, this.charged, this.king, this.braced, this.spawned,
-      this.pavise, this.lanceLeft, this.blocked,
+      this.pavise, this.lanceLeft, this.blocked, this.uOrder, this.pathId, this.pathStep, this.pathBlocked,
     ];
+    this.i32Columns = [this.waitUntil];
     this.resetMods();
   }
 
@@ -289,6 +321,7 @@ export class World {
     this.startValue.fill(0);
     this.losses.fill(0);
     this.fallenCount = 0;
+    this.pathCount = 0;
     this.resetMods();
   }
 
@@ -338,12 +371,47 @@ export class World {
     this.frenzyT[i] = 0;
     this.lanceLeft[i] = this.tFx.lance[o]!;
     this.blocked[i] = 0;
+    this.uOrder[i] = this.order[team]!;
+    this.waitUntil[i] = 0;
+    this.pathId[i] = NO_PATH;
+    this.pathStep[i] = 0;
+    this.pathBlocked[i] = 0;
     this.alive[team]!++;
     if (!spawned) {
       this.value[team]! += def.or;
       this.startValue[team]! += def.or;
     }
     return i;
+  }
+
+  /** Donne l'ordre `order` à toute l'armée `team` (unités présentes et à venir), sans attente ni trajet. */
+  setTeamOrder(team: number, order: number): void {
+    this.order[team] = order;
+    for (let i = 0; i < this.count; i++) {
+      if (this.team[i] !== team) continue;
+      this.uOrder[i] = order;
+      this.waitUntil[i] = 0;
+      this.pathId[i] = NO_PATH;
+    }
+  }
+
+  /**
+   * Ajoute un trajet pour `team` : points (x0, y0, x1, y1…), centre du groupe (cx, cy).
+   * Renvoie son index, ou NO_PATH si la table est pleine ou le trajet vide.
+   */
+  addPath(team: number, points: readonly number[], cx: number, cy: number): number {
+    const n = Math.min(PATH_POINTS, Math.floor(points.length / 2));
+    if (n <= 0 || this.pathCount >= MAX_PATHS) return NO_PATH;
+    const p = this.pathCount++;
+    for (let s = 0; s < n; s++) {
+      this.pathX[p * PATH_POINTS + s] = points[2 * s]!;
+      this.pathY[p * PATH_POINTS + s] = points[2 * s + 1]!;
+    }
+    this.pathLen[p] = n;
+    this.pathCX[p] = cx;
+    this.pathCY[p] = cy;
+    this.pathTeam[p] = team;
+    return p;
   }
 
   /** Couronne l'unité i (un seul Roi par armée ; seul un Cercle peut l'être). */
@@ -404,6 +472,7 @@ export class World {
       if (j < 0 || j === i) continue;
       for (let a = 0; a < f32.length; a++) f32[a]![j] = f32[a]![i]!;
       for (let a = 0; a < u8.length; a++) u8[a]![j] = u8[a]![i]!;
+      for (let a = 0; a < this.i32Columns.length; a++) this.i32Columns[a]![j] = this.i32Columns[a]![i]!;
       this.target[j] = this.target[i]!;
     }
     this.count = w;

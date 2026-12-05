@@ -197,7 +197,7 @@ describe('Roi', () => {
       200,
     );
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1; // TENIR : les ennemis attendent
+    w.setTeamOrder(TEAM_ENEMY, 1); // TENIR : les ennemis attendent
     w.crown(0);
     for (let t = 0; t < 30; t++) e.step();
     expect(w.target[1]).toBeGreaterThanOrEqual(0);
@@ -242,8 +242,8 @@ describe('Projectiles simulés', () => {
       ['cercle', TEAM_ENEMY, 8, 0],
     ]);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1; // TENIR : la cible ne bouge pas d'elle-même
-    w.order[TEAM_PLAYER] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1); // TENIR : la cible ne bouge pas d'elle-même
+    w.setTeamOrder(TEAM_PLAYER, 1);
     let fired = -1;
     for (let t = 0; t < 120 && fired < 0; t++) {
       e.step();
@@ -268,8 +268,8 @@ describe('Projectiles simulés', () => {
       ['hexagone', TEAM_ENEMY, 8, 0],
     ]);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
-    w.order[TEAM_PLAYER] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
+    w.setTeamOrder(TEAM_PLAYER, 1);
     w.cooldown[1] = 999;
     const hp0 = w.hp[1]!;
     let fired = -1;
@@ -290,8 +290,8 @@ describe('Projectiles simulés', () => {
     for (let i = 0; i < 9; i++) units.push(['cercle', TEAM_ENEMY, -4 + i * 1.0, 0]);
     const e = customEngine(units);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
-    w.order[TEAM_PLAYER] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
+    w.setTeamOrder(TEAM_PLAYER, 1);
     w.cooldown[0] = 0;
     let shots = 0;
     for (let t = 0; t < 30; t++) {
@@ -308,8 +308,8 @@ describe('Projectiles simulés', () => {
     for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) units.push(['carre', TEAM_ENEMY, 6 + i * 1.0, -2 + j * 1.0]);
     const e = customEngine(units);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
-    w.order[TEAM_PLAYER] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
+    w.setTeamOrder(TEAM_PLAYER, 1);
     w.cooldown[0] = 0;
     let explosions = 0;
     for (let t = 0; t < 120 && explosions === 0; t++) {
@@ -328,8 +328,8 @@ describe('Projectiles simulés', () => {
     for (let j = 0; j < 4; j++) units.push(['cercle', TEAM_ENEMY, 1.6, -1.5 + j * 1.0]);
     const e = customEngine(units);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
-    w.order[TEAM_PLAYER] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
+    w.setTeamOrder(TEAM_PLAYER, 1);
     w.cooldown[0] = 0;
     for (let i = 1; i < w.count; i++) w.cooldown[i] = 99; // les Cercles ne ripostent pas
     e.step();
@@ -354,7 +354,7 @@ describe('Charge de cavalerie', () => {
       ['carre', TEAM_ENEMY, 0, 0],
     ]);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
     w.cooldown[1] = 999; // le Carré ne frappe pas
     w.cooldown[0] = 0;
     const hp0 = w.hp[1]!;
@@ -377,7 +377,7 @@ describe('Charge de cavalerie', () => {
       ['cercle', TEAM_ENEMY, 0, 0],
     ]);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
     w.cooldown[1] = 999;
     w.hp[1] = 1000; // survit au choc pour qu'on mesure le recul
     let maxPush = 0;

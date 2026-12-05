@@ -14,7 +14,9 @@
     "sim": "node scripts/sim.ts",
     "parcours": "node scripts/parcours-etape3.ts",
     "progression": "node scripts/progression.ts",
-    "parcours:etape4": "node scripts/parcours-etape4.ts"
+    "parcours:etape4": "node scripts/parcours-etape4.ts",
+    "parcours:retours": "node scripts/parcours-retours.ts",
+    "test:chevauchements": "node scripts/chevauchements.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

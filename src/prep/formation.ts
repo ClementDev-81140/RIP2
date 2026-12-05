@@ -1,7 +1,9 @@
 // Formation peinte sur une grille de cases (écran de préparation). Logique pure, sans DOM :
 // testée par Vitest et utilisée pour l'armée du joueur comme pour l'armée ennemie d'essai.
+import { ORDER_MARCHE, ORDER_TENIR, ORDRES_GROUPE, type OrderId } from '../data/combat.ts';
 import { PREP, type Zone } from '../data/prep.ts';
 import { KIND_COUNT, UNITS, kindIndex } from '../data/units.ts';
+import type { GroupOrder } from '../sim/setup.ts';
 
 /** Côté (en cases) du carré occupé par une forme : 1 pour un Cercle, 3 pour un Hexagone. */
 export function footprint(kind: number, cell: number = PREP.case): number {
@@ -21,15 +23,89 @@ export function rectFromCorners(ca: number, ra: number, cb: number, rb: number):
   return { c0: Math.min(ca, cb), r0: Math.min(ra, rb), c1: Math.max(ca, cb) + 1, r1: Math.max(ra, rb) + 1 };
 }
 
+/** Ordre d'un groupe d'unités peintes : MARCHE ou TENIR, attente (s), trajet (x, y en monde). */
+export interface GroupDef {
+  readonly ordre: OrderId;
+  readonly attente: number;
+  readonly trajet: readonly number[];
+}
+
+/** Ordre d'un groupe dans un motif : le trajet est en cases, relatif au coin du motif. */
+export interface PatternGroup {
+  readonly ordre: OrderId;
+  readonly attente: number;
+  readonly trajet: readonly number[];
+}
+
 /**
  * Motif copié ou enregistré : triplets (forme, dc, dr) relatifs au coin du motif,
- * avec l'index (dans les triplets) du Roi éventuel.
+ * avec l'index (dans les triplets) du Roi éventuel. Les ordres par groupe sont facultatifs
+ * (les motifs enregistrés avant leur ajout restent lisibles) : `groupes`, et pour chaque unité
+ * l'index de son groupe dans `groupeCases` (-1 = ordre de l'armée).
  */
 export interface Pattern {
   readonly cells: readonly number[];
   readonly width: number;
   readonly height: number;
   readonly king: number;
+  readonly groupes?: readonly PatternGroup[];
+  readonly groupeCases?: readonly number[];
+}
+
+/** État complet d'une formation (annulation). */
+export interface FormationState {
+  readonly king: number;
+  /** Quadruplets (forme, colonne, rangée, groupe). */
+  readonly units: readonly number[];
+  readonly groups: readonly (GroupDef | null)[];
+}
+
+/**
+ * Réduit un tracé à main levée (x, y, x, y… en monde) à au plus `maxPts` points de passage :
+ * le point d'arrivée, précédé des points qui s'écartent le plus de la corde (plus de `tol`).
+ * Le point de départ du tracé n'est pas gardé : le groupe part de sa place.
+ */
+export function simplifyTrace(pts: readonly number[], maxPts: number = ORDRES_GROUPE.pointsMax, tol = 0): number[] {
+  const n = Math.floor(pts.length / 2);
+  if (n === 0 || maxPts <= 0) return [];
+  const last = n - 1;
+  const keep = [0, last];
+  // Ajoute à chaque fois le point le plus éloigné de son segment, tant qu'il reste de la place.
+  while (keep.length - 1 < maxPts) {
+    let best = -1;
+    let bestD = tol;
+    for (let s = 0; s + 1 < keep.length; s++) {
+      const a = keep[s]!;
+      const b = keep[s + 1]!;
+      const ax = pts[2 * a]!;
+      const ay = pts[2 * a + 1]!;
+      const dx = pts[2 * b]! - ax;
+      const dy = pts[2 * b + 1]! - ay;
+      const len2 = dx * dx + dy * dy;
+      for (let i = a + 1; i < b; i++) {
+        const px = pts[2 * i]! - ax;
+        const py = pts[2 * i + 1]! - ay;
+        const t = len2 > 0 ? Math.max(0, Math.min(1, (px * dx + py * dy) / len2)) : 0;
+        const d = Math.hypot(px - t * dx, py - t * dy);
+        if (d > bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+    }
+    if (best < 0) break;
+    keep.push(best);
+    keep.sort((x, y) => x - y);
+  }
+  const out: number[] = [];
+  for (let s = 1; s < keep.length; s++) out.push(pts[2 * keep[s]!]!, pts[2 * keep[s]! + 1]!);
+  return out;
+}
+
+/** Ramène une durée d'attente dans les bornes (0 = aucune attente). */
+export function clampWait(s: number): number {
+  if (!(s > 0)) return 0;
+  return Math.min(ORDRES_GROUPE.attenteMax, Math.max(ORDRES_GROUPE.attenteMin, Math.round(s)));
 }
 
 export interface PasteResult {
@@ -42,6 +118,9 @@ export interface PasteResult {
 export interface Placements {
   readonly placements: number[];
   readonly king: number;
+  /** Ordres par groupe (index compactés) et groupe de chaque triplet (-1 = ordre de l'armée). */
+  readonly groups: GroupOrder[];
+  readonly unitGroups: number[];
 }
 
 /**
@@ -58,6 +137,10 @@ export class Formation {
   readonly kinds: number[] = [];
   readonly col: number[] = [];
   readonly row: number[] = [];
+  /** Groupe de chaque unité (-1 = ordre de l'armée). */
+  readonly grp: number[] = [];
+  /** Ordres par groupe (index = numéro du groupe - 1) ; un groupe sans unité est libre. */
+  readonly groups: (GroupDef | null)[] = new Array<GroupDef | null>(ORDRES_GROUPE.groupesMax).fill(null);
   /** Index du Roi (-1 sans Roi). */
   king = -1;
   /** Unités placées par forme. */
@@ -179,12 +262,13 @@ export class Formation {
   }
 
   /** Pose sans vérifier la réserve (annulation, déplacement). Renvoie l'index ou -1. */
-  private placeRaw(kind: number, c: number, r: number): number {
+  private placeRaw(kind: number, c: number, r: number, g = -1): number {
     if (!this.canPlace(kind, c, r)) return -1;
     const id = this.kinds.length;
     this.kinds.push(kind);
     this.col.push(c);
     this.row.push(r);
+    this.grp.push(g);
     this.fill(id, id + 1);
     this.placed[kind]!++;
     this.version++;
@@ -192,9 +276,9 @@ export class Formation {
   }
 
   /** Pose une unité si la case est libre et s'il en reste en réserve. Renvoie l'index ou -1. */
-  place(kind: number, c: number, r: number): number {
+  place(kind: number, c: number, r: number, g = -1): number {
     if (this.remaining(kind) <= 0) return -1;
-    return this.placeRaw(kind, c, r);
+    return this.placeRaw(kind, c, r, g);
   }
 
   /** Retire l'unité `id` (la dernière unité prend sa place dans les tableaux). */
@@ -208,12 +292,14 @@ export class Formation {
       this.kinds[id] = this.kinds[last]!;
       this.col[id] = this.col[last]!;
       this.row[id] = this.row[last]!;
+      this.grp[id] = this.grp[last]!;
       this.fill(id, id + 1);
       if (this.king === last) this.king = id;
     }
     this.kinds.pop();
     this.col.pop();
     this.row.pop();
+    this.grp.pop();
     this.version++;
   }
 
@@ -331,33 +417,155 @@ export class Formation {
   }
 
   clear(): void {
-    if (this.kinds.length === 0 && this.king < 0) return;
+    if (this.kinds.length === 0 && this.king < 0 && this.groups.every((g) => g === null)) return;
     this.occ.fill(0);
     this.kinds.length = 0;
     this.col.length = 0;
     this.row.length = 0;
+    this.grp.length = 0;
+    this.groups.fill(null);
     this.placed.fill(0);
     this.king = -1;
     this.version++;
   }
 
-  /** État complet : [roi, forme, colonne, rangée, ...]. */
-  serialize(): number[] {
-    const out: number[] = [this.king];
-    for (let i = 0; i < this.kinds.length; i++) out.push(this.kinds[i]!, this.col[i]!, this.row[i]!);
+  // ---------------------------------------------------------------- ordres par groupe
+
+  /** Nombre d'unités du groupe g. */
+  groupSize(g: number): number {
+    let n = 0;
+    for (let i = 0; i < this.grp.length; i++) if (this.grp[i] === g) n++;
+    return n;
+  }
+
+  /** Groupes qui ont au moins une unité (numéros 0…groupesMax-1). */
+  activeGroups(): number[] {
+    const used = new Uint8Array(this.groups.length);
+    for (const g of this.grp) if (g >= 0) used[g] = 1;
+    const out: number[] = [];
+    for (let g = 0; g < used.length; g++) if (used[g] && this.groups[g]) out.push(g);
     return out;
   }
 
+  /** Premier numéro de groupe libre (aucune unité), ou -1 si les groupesMax sont pris. */
+  private freeGroup(): number {
+    const used = new Uint8Array(this.groups.length);
+    for (const g of this.grp) if (g >= 0) used[g] = 1;
+    for (let g = 0; g < used.length; g++) if (!used[g]) return g;
+    return -1;
+  }
+
+  /**
+   * Groupe commun aux unités `ids` (-1 s'il n'y en a pas un seul), et vrai si elles en sont
+   * toutes les unités (le groupe entier est choisi).
+   */
+  groupOf(ids: readonly number[]): { g: number; whole: boolean } {
+    if (ids.length === 0) return { g: -1, whole: false };
+    const g = this.grp[ids[0]!]!;
+    for (const id of ids) if (this.grp[id] !== g) return { g: -1, whole: false };
+    return { g, whole: g >= 0 && this.groupSize(g) === ids.length };
+  }
+
+  /**
+   * Donne l'ordre `def` aux unités `ids`. Si elles forment exactement un groupe, il est modifié ;
+   * sinon elles forment un nouveau groupe. Renvoie le numéro du groupe, ou -1 (plus de groupe libre).
+   */
+  setGroupOrder(ids: readonly number[], def: GroupDef): number {
+    if (ids.length === 0) return -1;
+    const cur = this.groupOf(ids);
+    let g = cur.whole ? cur.g : -1;
+    if (g < 0) {
+      // Les unités choisies quittent leurs groupes : on cherche une place après ce départ.
+      const saved = ids.map((id) => this.grp[id]!);
+      for (const id of ids) this.grp[id] = -1;
+      g = this.freeGroup();
+      if (g < 0) {
+        ids.forEach((id, n) => (this.grp[id] = saved[n]!));
+        return -1;
+      }
+    }
+    const pts = Math.min(ORDRES_GROUPE.pointsMax, Math.floor(def.trajet.length / 2)) * 2;
+    this.groups[g] = { ordre: def.ordre, attente: clampWait(def.attente), trajet: def.trajet.slice(0, pts) };
+    for (const id of ids) this.grp[id] = g;
+    this.version++;
+    return g;
+  }
+
+  /** Les unités `ids` reprennent l'ordre de l'armée. */
+  clearGroupOrder(ids: readonly number[]): void {
+    let changed = false;
+    for (const id of ids) {
+      if (this.grp[id]! >= 0) {
+        this.grp[id] = -1;
+        changed = true;
+      }
+    }
+    if (changed) this.version++;
+  }
+
+  /** Toute l'armée reprend l'ordre de l'armée (aucun groupe). */
+  clearAllGroups(): void {
+    if (this.grp.every((g) => g < 0) && this.groups.every((g) => g === null)) return;
+    this.grp.fill(-1);
+    this.groups.fill(null);
+    this.version++;
+  }
+
+  /**
+   * Centres de tous les groupes en un passage : out[3g] = x, out[3g+1] = y, out[3g+2] = nombre d'unités.
+   */
+  groupCenters(out: Float64Array): void {
+    out.fill(0);
+    for (let i = 0; i < this.grp.length; i++) {
+      const g = this.grp[i]!;
+      if (g < 0) continue;
+      out[3 * g] = out[3 * g]! + this.centerX(i);
+      out[3 * g + 1] = out[3 * g + 1]! + this.centerY(i);
+      out[3 * g + 2] = out[3 * g + 2]! + 1;
+    }
+    for (let g = 0; 3 * g + 2 < out.length; g++) {
+      const n = out[3 * g + 2]!;
+      if (n > 0) {
+        out[3 * g] = out[3 * g]! / n;
+        out[3 * g + 1] = out[3 * g + 1]! / n;
+      }
+    }
+  }
+
+  /** Centre (monde) des unités du groupe g, ou null s'il est vide. */
+  groupCenter(g: number): [number, number] | null {
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    for (let i = 0; i < this.grp.length; i++) {
+      if (this.grp[i] !== g) continue;
+      sx += this.centerX(i);
+      sy += this.centerY(i);
+      n++;
+    }
+    return n > 0 ? [sx / n, sy / n] : null;
+  }
+
+  /** État complet (annulation). */
+  serialize(): FormationState {
+    const units: number[] = [];
+    for (let i = 0; i < this.kinds.length; i++) units.push(this.kinds[i]!, this.col[i]!, this.row[i]!, this.grp[i]!);
+    return { king: this.king, units, groups: this.groups.slice() };
+  }
+
   /** Restaure un état produit par serialize() (annulation). */
-  restore(data: readonly number[]): void {
+  restore(data: FormationState): void {
     this.occ.fill(0);
     this.kinds.length = 0;
     this.col.length = 0;
     this.row.length = 0;
+    this.grp.length = 0;
     this.placed.fill(0);
     this.king = -1;
-    for (let i = 1; i + 2 < data.length; i += 3) this.placeRaw(data[i]!, data[i + 1]!, data[i + 2]!);
-    const k = data[0] ?? -1;
+    const u = data.units;
+    for (let i = 0; i + 3 < u.length; i += 4) this.placeRaw(u[i]!, u[i + 1]!, u[i + 2]!, u[i + 3]!);
+    for (let g = 0; g < this.groups.length; g++) this.groups[g] = data.groups[g] ?? null;
+    const k = data.king;
     this.king = k >= 0 && k < this.kinds.length ? k : -1;
     this.version++;
   }
@@ -378,12 +586,34 @@ export class Formation {
     const ids = this.idsInRect(rect);
     if (ids.length === 0) return null;
     const cells: number[] = [];
+    const groupeCases: number[] = [];
+    const groupes: PatternGroup[] = [];
+    const local = new Map<number, number>();
     let king = -1;
     for (const id of ids) {
       if (id === this.king) king = cells.length / 3;
       cells.push(this.kinds[id]!, this.col[id]! - rect.c0, this.row[id]! - rect.r0);
+      const g = this.grp[id]!;
+      const def = g >= 0 ? this.groups[g] : null;
+      if (!def) {
+        groupeCases.push(-1);
+        continue;
+      }
+      let lg = local.get(g);
+      if (lg === undefined) {
+        lg = groupes.length;
+        local.set(g, lg);
+        // Trajet en cases, relatif au coin du rectangle (il suit le motif quand on le colle ailleurs).
+        const trajet: number[] = [];
+        for (let i = 0; i + 1 < def.trajet.length; i += 2) {
+          trajet.push((def.trajet[i]! - this.zone.minX) / this.cell - rect.c0, (def.trajet[i + 1]! - this.zone.minY) / this.cell - rect.r0);
+        }
+        groupes.push({ ordre: def.ordre, attente: def.attente, trajet });
+      }
+      groupeCases.push(lg);
     }
-    return { cells, width: rect.c1 - rect.c0, height: rect.r1 - rect.r0, king };
+    const base = { cells, width: rect.c1 - rect.c0, height: rect.r1 - rect.r0, king };
+    return groupes.length > 0 ? { ...base, groupes, groupeCases } : base;
   }
 
   /** Motif de toute la formation, relatif au coin de la zone (formations enregistrées). */
@@ -398,8 +628,33 @@ export class Formation {
   paste(p: Pattern, c: number, r: number, withKing = false): PasteResult {
     let placed = 0;
     let skipped = 0;
+    // Chaque groupe du motif devient un nouveau groupe (s'il en reste de libres), trajet décalé.
+    const map: number[] = [];
+    const pg = p.groupes ?? [];
+    const used = new Uint8Array(this.groups.length);
+    for (const g of this.grp) if (g >= 0) used[g] = 1;
+    for (const def of pg) {
+      let g = -1;
+      for (let s = 0; s < used.length; s++) {
+        if (!used[s]) {
+          g = s;
+          used[s] = 1;
+          break;
+        }
+      }
+      map.push(g);
+      if (g < 0) continue;
+      const trajet: number[] = [];
+      const n = Math.min(ORDRES_GROUPE.pointsMax, Math.floor(def.trajet.length / 2));
+      for (let i = 0; i < n; i++) {
+        trajet.push(this.zone.minX + (c + def.trajet[2 * i]!) * this.cell, this.zone.minY + (r + def.trajet[2 * i + 1]!) * this.cell);
+      }
+      this.groups[g] = { ordre: def.ordre === 'tenir' ? 'tenir' : 'marche', attente: clampWait(def.attente), trajet };
+    }
     for (let i = 0; i + 2 < p.cells.length; i += 3) {
-      const id = this.place(p.cells[i]!, c + p.cells[i + 1]!, r + p.cells[i + 2]!);
+      const lg = p.groupeCases?.[i / 3] ?? -1;
+      const g = lg >= 0 && lg < map.length ? map[lg]! : -1;
+      const id = this.place(p.cells[i]!, c + p.cells[i + 1]!, r + p.cells[i + 2]!, g);
       if (id >= 0) {
         placed++;
         if (withKing && p.king === i / 3 && UNITS[p.cells[i]!]!.peutEtreRoi) this.king = id;
@@ -430,13 +685,26 @@ export class Formation {
   move(rect: CellRect, dc: number, dr: number): { moved: number; kept: number; dropped: number } {
     const ids = this.idsInRect(rect);
     if (ids.length === 0 || (dc === 0 && dr === 0)) return { moved: 0, kept: ids.length, dropped: 0 };
-    const items: { kind: number; c: number; r: number; king: boolean }[] = [];
-    for (const id of ids) items.push({ kind: this.kinds[id]!, c: this.col[id]!, r: this.row[id]!, king: id === this.king });
+    const items: { kind: number; c: number; r: number; g: number; king: boolean }[] = [];
+    for (const id of ids) items.push({ kind: this.kinds[id]!, c: this.col[id]!, r: this.row[id]!, g: this.grp[id]!, king: id === this.king });
+    // Un groupe déplacé en entier emporte son trajet.
+    const moving = new Int32Array(this.groups.length);
+    for (const it of items) if (it.g >= 0) moving[it.g]!++;
+    for (let g = 0; g < this.groups.length; g++) {
+      const def = this.groups[g];
+      if (!def || moving[g] === 0 || moving[g] !== this.groupSize(g)) continue;
+      const t = def.trajet.slice();
+      for (let i = 0; i + 1 < t.length; i += 2) {
+        t[i] = t[i]! + dc * this.cell;
+        t[i + 1] = t[i + 1]! + dr * this.cell;
+      }
+      this.groups[g] = { ...def, trajet: t };
+    }
     for (const it of items) this.remove(this.unitAt(it.c, it.r));
     const failed: typeof items = [];
     let moved = 0;
     for (const it of items) {
-      const id = this.placeRaw(it.kind, it.c + dc, it.r + dr);
+      const id = this.placeRaw(it.kind, it.c + dc, it.r + dr, it.g);
       if (id < 0) failed.push(it);
       else {
         moved++;
@@ -445,7 +713,7 @@ export class Formation {
     }
     let kept = 0;
     for (const it of failed) {
-      const id = this.placeRaw(it.kind, it.c, it.r);
+      const id = this.placeRaw(it.kind, it.c, it.r, it.g);
       if (id >= 0) {
         kept++;
         if (it.king) this.king = id;
@@ -472,15 +740,31 @@ export class Formation {
   /** Positions (centres des carrés) à transmettre à la simulation. */
   toPlacements(): Placements {
     const placements: number[] = [];
-    for (let i = 0; i < this.kinds.length; i++) placements.push(this.kinds[i]!, this.centerX(i), this.centerY(i));
-    return { placements, king: this.king };
+    const unitGroups: number[] = [];
+    const groups: GroupOrder[] = [];
+    const local = new Int32Array(this.groups.length).fill(-1);
+    for (let i = 0; i < this.kinds.length; i++) {
+      placements.push(this.kinds[i]!, this.centerX(i), this.centerY(i));
+      const g = this.grp[i]!;
+      const def = g >= 0 ? this.groups[g] : null;
+      if (!def) {
+        unitGroups.push(-1);
+        continue;
+      }
+      if (local[g]! < 0) {
+        local[g] = groups.length;
+        groups.push({ order: def.ordre === 'tenir' ? ORDER_TENIR : ORDER_MARCHE, wait: def.attente, path: def.trajet.slice() });
+      }
+      unitGroups.push(local[g]!);
+    }
+    return { placements, king: this.king, groups, unitGroups };
   }
 }
 
 /** Pile d'annulation : un état par coup de pinceau (appui -> relâchement) ou par action. */
 export class History {
-  private readonly stack: number[][] = [];
-  private pending: { state: number[]; version: number } | null = null;
+  private readonly stack: FormationState[] = [];
+  private pending: { state: FormationState; version: number } | null = null;
   private readonly max: number;
 
   constructor(max: number = PREP.annulerMax) {

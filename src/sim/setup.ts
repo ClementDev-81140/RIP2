@@ -1,11 +1,21 @@
-import { DEMO_COMPOSITION, DEMO_RANKS, FIELD, type DuelArmy } from '../data/battle.ts';
-import { COMBAT, ORDER_MARCHE, ORDER_TENIR } from '../data/combat.ts';
+import { DEMO_COMPOSITION, DEMO_RANKS, FIELD, SIM, type DuelArmy } from '../data/battle.ts';
+import { COMBAT, ORDER_MARCHE, ORDER_TENIR, ORDRES_GROUPE } from '../data/combat.ts';
 import { TEAM_ENEMY, TEAM_PLAYER } from '../data/colors.ts';
 import { KIND_COUNT, UNITS, kindIndex, type ShapeId } from '../data/units.ts';
 import type { TeamMods } from './mods.ts';
 import type { Rng } from './rng.ts';
 import type { WallLayout } from './walls.ts';
-import type { World } from './world.ts';
+import { NO_PATH, type World } from './world.ts';
+
+/** Ordre d'un groupe d'unités peintes (outil Sélection). */
+export interface GroupOrder {
+  /** ORDER_MARCHE ou ORDER_TENIR. */
+  readonly order: number;
+  /** Attente avant de marcher (s), 0 = aucune. */
+  readonly wait: number;
+  /** Trajet : points de passage (x0, y0, x1, y1…), au plus ORDRES_GROUPE.pointsMax ; vide = aucun. */
+  readonly path: readonly number[];
+}
 
 /** Une armée à placer : nombre d'unités par forme (index = type), ordre, Roi. */
 export interface ArmySetup {
@@ -24,6 +34,10 @@ export interface ArmySetup {
   readonly reserve?: readonly number[];
   /** Zone où la réserve peut être déployée. */
   readonly reserveZone?: FieldRect;
+  /** Ordres par groupe (au plus ORDRES_GROUPE.groupesMax). */
+  readonly groups?: readonly GroupOrder[];
+  /** Groupe de chaque unité peinte (même ordre que les triplets), -1 = ordre de l'armée. */
+  readonly unitGroups?: readonly number[];
 }
 
 /** Rectangle du champ de bataille. */
@@ -194,6 +208,42 @@ function placePainted(world: World, placements: readonly number[], team: number)
   return { minX, minY, maxX, maxY };
 }
 
+/**
+ * Ordres par groupe : ordre, fin d'attente (en ticks, arrondie au tick le plus proche) et trajet
+ * (un par groupe, centré sur le groupe au départ) recopiés sur chaque unité du groupe.
+ */
+function applyGroups(world: World, army: ArmySetup, team: number, first: number): void {
+  const groups = army.groups!.slice(0, ORDRES_GROUPE.groupesMax);
+  const ug = army.unitGroups!;
+  const n = Math.min(ug.length, world.count - first);
+  const sx = new Float64Array(groups.length);
+  const sy = new Float64Array(groups.length);
+  const sn = new Int32Array(groups.length);
+  for (let p = 0; p < n; p++) {
+    const g = ug[p]!;
+    if (!(g >= 0 && g < groups.length)) continue;
+    sx[g]! += world.posX[first + p]!;
+    sy[g]! += world.posY[first + p]!;
+    sn[g]!++;
+  }
+  const pathOf = new Int32Array(groups.length);
+  for (let g = 0; g < groups.length; g++) {
+    const path = groups[g]!.path;
+    pathOf[g] = sn[g]! > 0 && path.length >= 2 ? world.addPath(team, path, sx[g]! / sn[g]!, sy[g]! / sn[g]!) : NO_PATH;
+  }
+  for (let p = 0; p < n; p++) {
+    const g = ug[p]!;
+    if (!(g >= 0 && g < groups.length)) continue;
+    const def = groups[g]!;
+    const i = first + p;
+    world.uOrder[i] = def.order === ORDER_TENIR ? ORDER_TENIR : ORDER_MARCHE;
+    const wait = Math.min(ORDRES_GROUPE.attenteMax, Math.max(0, def.wait));
+    world.waitUntil[i] = Math.round(wait * SIM.tickHz);
+    world.pathId[i] = pathOf[g]!;
+    world.pathStep[i] = 0;
+  }
+}
+
 /** Couronne le Cercle le plus proche du centre de l'armée `team` (premier index en cas d'égalité). */
 function crownCentralCircle(world: World, team: number): void {
   const circle = kindIndex('cercle');
@@ -241,6 +291,7 @@ export function spawnBattle(world: World, setup: BattleSetup, rng: Rng): void {
     const army = setup.armies[t]!;
     const team = teams[t]!;
     const first = world.count;
+    world.order[team] = army.order; // ordre par défaut de chaque unité ajoutée
     if (army.placements) {
       const e = placePainted(world, army.placements, team);
       if (world.count > first) {
@@ -254,7 +305,7 @@ export function spawnBattle(world: World, setup: BattleSetup, rng: Rng): void {
       depth = Math.max(depth, d.depth);
       width = Math.max(width, d.width);
     }
-    world.order[team] = army.order;
+    if (army.placements && army.groups && army.unitGroups) applyGroups(world, army, team, first);
     const ki = army.kingIndex;
     if (ki !== undefined) {
       if (ki >= 0 && first + ki < world.count) world.crown(first + ki);

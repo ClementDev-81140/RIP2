@@ -15,7 +15,6 @@
       <div class="haut-gauche">
         <div class="logo" aria-label="RIP2">RIP2</div>
         <div id="etiquette" class="etiquette seul-prep" aria-live="polite"></div>
-        <div id="or" class="or seul-prep" aria-label="Or disponible"><span id="or-montant">0</span> or</div>
       </div>
 
       <div id="compteur" class="panel">
@@ -32,10 +31,15 @@
       </div>
 
       <div class="haut-droite">
-        <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
-        <button id="btn-infos" type="button" title="Images/s, unités, coût de la simulation (I)">Infos</button>
-        <button id="btn-duel" type="button" title="Duel de test (T)">Duel</button>
-        <button id="btn-menu" type="button" class="seul-prep" title="Sauvegarde de la campagne : exporter, importer, recommencer">Menu</button>
+        <!-- Petit écran : les boutons secondaires passent dans un menu déroulant -->
+        <button id="btn-plus" type="button" class="btn-plus" aria-expanded="false" aria-controls="secondaires" title="Autres boutons : cadrer, infos, duel">
+          <span class="glyphe-menu" aria-hidden="true"></span>Menu
+        </button>
+        <div id="secondaires" class="secondaires">
+          <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
+          <button id="btn-infos" type="button" title="Images/s, unités, coût de la simulation (I)">Infos</button>
+          <button id="btn-duel" type="button" title="Duel de test (T)">Duel</button>
+        </div>
       </div>
     </header>
     <div id="astuce" class="astuce"></div>
@@ -73,7 +77,22 @@
         </div>
       </div>
 
+      <!-- Ordres du groupe sélectionné (outil Sélection) -->
+      <div id="ordres" class="panel seul-prep" role="group" aria-label="Ordres de la sélection" hidden>
+        <span id="ordres-titre" class="ordres-titre"></span>
+        <span class="ordres-aide">MARCHE / TENIR s'appliquent à la sélection</span>
+        <label class="ordres-attente" title="Le groupe garde sa place (et frappe ce qui est à portée), puis marche">
+          <span class="ordres-cle">ATTENDRE</span>
+          <input id="ordres-attente" type="range" min="0" max="60" step="1" value="0" aria-label="Attente avant de marcher, en secondes" />
+          <span id="ordres-attente-val" class="ordres-val">0 s</span>
+        </label>
+        <button id="ordres-tracer" type="button" title="Tracer le trajet sur le champ : glisser, ou toucher jusqu'à 3 points de passage">TRAJET</button>
+        <button id="ordres-sans-trajet" type="button" title="Retirer le trajet du groupe">Sans trajet</button>
+        <button id="ordres-retirer" type="button" title="La sélection reprend l'ordre de l'armée">Ordre de l'armée</button>
+      </div>
+
       <div id="dock" class="panel seul-prep">
+        <div id="dock-defile" class="dock-defile">
         <nav id="outils" class="dock-groupe dock-outils" aria-label="Outils de préparation">
           <div class="dock-rang">
             <button type="button" class="carre" data-outil="vue" title="Déplacer la vue (H)"><span class="glyphe vue" aria-hidden="true"></span>Vue</button>
@@ -93,16 +112,21 @@
         <span class="dock-sep" aria-hidden="true"></span>
         <div class="dock-groupe dock-actions">
           <div class="dock-rang">
-            <button id="btn-annuler" type="button" title="Annuler le dernier coup (Ctrl+Z)">ANNULER</button>
+            <button id="btn-annuler" type="button" title="Annuler le dernier coup de pinceau ou d'ordre (Ctrl+Z) ; un achat ne s'annule pas">ANNULER</button>
             <button id="btn-effacer" type="button" title="Retirer toutes les unités du champ">EFFACER</button>
           </div>
           <div class="dock-rang">
-            <button id="btn-ameliorations" type="button" title="Arbre des améliorations et recrutement">AMÉLIORATIONS</button>
+            <button id="btn-ameliorations" type="button" title="Arbre des améliorations">AMÉLIORATIONS</button>
             <button id="btn-niveaux" type="button" title="Choisir le niveau de campagne ou une bataille d'essai">NIVEAUX</button>
+          </div>
+          <div class="dock-rang">
             <button id="btn-formations" type="button" title="Enregistrer ou charger une formation">FORMATIONS</button>
+            <button id="btn-sauvegarde" type="button" title="Sauvegarde de la campagne : exporter, importer, nouvelle campagne">SAUVEGARDE</button>
           </div>
         </div>
+        </div>
         <div id="lancement" class="dock-groupe dock-lancement">
+          <div id="or" class="or" aria-label="Or disponible"><span id="or-montant">0</span></div>
           <div class="groupe ordre" role="group" aria-label="Ordre">
             <button id="btn-marche" type="button" class="actif" aria-pressed="true" title="L'armée avance et pousse au contact (M)">MARCHE</button>
             <button id="btn-tenir" type="button" aria-pressed="false" title="Chaque unité garde sa place peinte (M)">TENIR</button>
@@ -149,12 +173,11 @@
       <div id="niveaux-liste" class="liste"></div>
     </div>
 
-    <div id="menu" class="panel fenetre" hidden>
+    <div id="sauvegarde" class="panel fenetre" hidden>
       <div class="titre-ligne">
-        <div class="titre">Menu</div>
-        <button type="button" class="fermer" data-fermer="menu" aria-label="Fermer">×</button>
+        <div class="titre">Sauvegarde</div>
+        <button type="button" class="fermer" data-fermer="sauvegarde" aria-label="Fermer">×</button>
       </div>
-      <div class="titre sous-titre">Sauvegarde</div>
       <p id="save-resume" class="petit"></p>
       <div class="actions gauche">
         <button id="save-exporter" type="button" title="Télécharger la sauvegarde dans un fichier">Exporter</button>
@@ -184,14 +207,6 @@
             <button id="arbre-acheter" type="button" class="principal">Acheter</button>
           </div>
         </div>
-        <aside id="armee" class="recrutement" aria-label="Recrutement">
-          <div class="recrutement-tete">
-            <div class="titre">Recruter</div>
-            <span id="armee-or" class="or-texte"></span>
-          </div>
-          <div id="armee-liste" class="liste"></div>
-          <p class="petit">Les unités recrutées restent à vous : les soldats tombés reviennent après chaque bataille.</p>
-        </aside>
       </div>
     </div>
 

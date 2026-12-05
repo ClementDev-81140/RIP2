@@ -60,6 +60,12 @@ export const PREP_COLORS = {
   selectionFond: 'rgba(230, 237, 245, 0.07)',
   /** Pinceau hors zone ou réserve vide. */
   interdit: 'rgba(125, 138, 153, 0.8)',
+  /** Ordres par groupe : flèche du trajet (cyan éclairci), étiquette (fond sombre, texte clair). */
+  groupe: 'rgba(150, 242, 255, 0.95)',
+  groupeFaible: 'rgba(150, 242, 255, 0.45)',
+  groupeChoisi: 'rgba(238, 243, 248, 1)',
+  etiquetteFond: 'rgba(9, 13, 19, 0.88)',
+  etiquetteTexte: '#eef3f8',
 } as const;
 
 /** Effets visuels du combat (projectiles, particules, Roi). Les teintes d'équipe restent cyan / magenta. */

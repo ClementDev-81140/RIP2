@@ -45,7 +45,7 @@ export function prepSetup(
     maxTime,
     field: PREP.champ,
     armies: [
-      armyFromPlacements(a.placements, orderCode(playerOrder), a.king),
+      { ...armyFromPlacements(a.placements, orderCode(playerOrder), a.king), groups: a.groups, unitGroups: a.unitGroups },
       armyFromPlacements(b.placements, orderCode(enemyOrder), b.king),
     ],
   };

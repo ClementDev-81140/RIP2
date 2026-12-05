@@ -1,11 +1,12 @@
 // Interface de la campagne : sauvegarde, liste des niveaux (et batailles d'essai), arbre des
-// améliorations, recrutement de l'armée, export / import de la sauvegarde.
+// améliorations, achats depuis les cases de forme de la barre du bas (recrutement et déblocage),
+// export / import de la sauvegarde.
 // La logique (achats, gains, validation) est dans src/progress/ ; ce module ne fait qu'afficher.
 import { CAMPAIGN, type CampaignLevel, ECONOMIE, levelById } from '../data/campaign.ts';
 import { ORDER_NAMES } from '../data/combat.ts';
 import { PRACTICE_BATTLES, PREP, RESERVE_ESSAI, type PracticeBattle } from '../data/prep.ts';
 import { BRANCH_NAMES, ROOT_SKILL, SKILLS, SKILL_COUNT, type SkillBranch, type SkillDef, skillById, skillChildren } from '../data/skills.ts';
-import { KIND_COUNT, UNITS } from '../data/units.ts';
+import { UNITS } from '../data/units.ts';
 import { enemyFormation, ownedArray } from '../prep/battle.ts';
 import { type BattleOutcome, type Reward, applyBattle, buySkill, maxRecruit, perksOfSave, recruit, skillState } from '../progress/economy.ts';
 import type { Perks } from '../progress/perks.ts';
@@ -21,7 +22,7 @@ import {
   stars,
   writeSave,
 } from '../progress/save.ts';
-import { PANELS, type PrepScreen, shapeIcon } from './prep.ts';
+import { PANELS, type PrepScreen, type ShopTile, type TileShop } from './prep.ts';
 
 const fr = (v: number, d = 0): string => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -36,13 +37,6 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?
   if (cls) e.className = cls;
   if (text !== undefined) e.textContent = text;
   return e;
-}
-
-function button(text: string, cls = '', onClick?: () => void): HTMLButtonElement {
-  const b = make('button', cls, text);
-  b.type = 'button';
-  if (onClick) b.addEventListener('click', onClick);
-  return b;
 }
 
 function browserKeyValue(): KeyValueStore | null {
@@ -85,14 +79,8 @@ export function starIcons(n: number): HTMLSpanElement {
 
 const BRANCH_ORDER: readonly SkillBranch[] = ['economie', 'cercle', 'carre', 'triangle', 'losange'];
 
-/** Sections du recrutement : formes de base, puis formes lourdes et d'élite. */
-const RECRUE_SECTIONS: readonly (readonly [string, readonly number[]])[] = [
-  ['Formes de base', [0, 1, 2, 3].filter((k) => k < KIND_COUNT)],
-  ['Lourdes et élite', Array.from({ length: KIND_COUNT }, (_, k) => k).filter((k) => k > 3)],
-];
-
 /** Nœud de l'arbre qui débloque chaque forme (null pour le Cercle, disponible d'emblée). */
-function unlockSkill(kind: number): SkillDef | null {
+export function unlockSkill(kind: number): SkillDef | null {
   const id = UNITS[kind]!.id;
   return SKILLS.find((s) => s.effets.some((e) => e.type === 'debloque' && e.forme === id)) ?? null;
 }
@@ -109,7 +97,7 @@ export interface CampaignCallbacks {
  * État de la campagne affiché à l'écran : sauvegarde courante et contexte de la préparation
  * (niveau de campagne, ou bataille d'essai avec la réserve d'essai et sans or).
  */
-export class CampaignScreen {
+export class CampaignScreen implements TileShop {
   save: SaveState;
   /** Niveau de campagne en préparation ; null = bataille d'essai. */
   level: CampaignLevel | null = null;
@@ -129,9 +117,9 @@ export class CampaignScreen {
       this.renderSkills();
       prep.showPanel('ameliorations');
     });
-    $('btn-menu').addEventListener('click', () => {
+    $('btn-sauvegarde').addEventListener('click', () => {
       this.renderMenu();
-      prep.showPanel('menu');
+      prep.showPanel('sauvegarde');
     });
     $('btn-niveaux').addEventListener('click', () => this.renderLevels());
     $('save-exporter').addEventListener('click', () => this.exportFile());
@@ -161,12 +149,14 @@ export class CampaignScreen {
     if (this.level) this.applyContext();
     this.refreshHeader();
     if (!$('niveaux').hidden) this.renderLevels();
-    if (!$('menu').hidden) this.renderMenu();
+    if (!$('sauvegarde').hidden) this.renderMenu();
     if (!$('ameliorations').hidden) this.renderSkills();
     this.cb.saveChanged();
   }
 
   private applyContext(): void {
+    // Achats depuis la barre du bas : seulement en campagne (pas en bataille d'essai ni en duel).
+    this.prep.shop = this.level ? this : null;
     if (this.level) {
       const general = skillById('c_general');
       this.prep.setContext(
@@ -227,9 +217,11 @@ export class CampaignScreen {
   // ---------------------------------------------------------------- en-tête
 
   refreshHeader(): void {
-    $('or-montant').textContent = fr(this.save.or);
-    $('or').title = `Or disponible · ${this.save.competences.length} / ${SKILL_COUNT} améliorations acquises`;
     const campaign = this.level !== null;
+    $('or-montant').textContent = campaign ? `${fr(this.save.or)} or` : 'Essai : sans or';
+    $('or').title = campaign
+      ? `Or disponible · ${this.save.competences.length} / ${SKILL_COUNT} améliorations acquises`
+      : 'Bataille d\u2019essai : réserve d\u2019essai, pas d\u2019achat ni de gain';
     $('or').classList.toggle('essai', !campaign);
     const b = this.prep.battle;
     $('etiquette').textContent = campaign ? `Niveau ${this.level!.numero} · ${this.level!.nom}` : `Essai · ${b.nom}`;
@@ -292,67 +284,53 @@ export class CampaignScreen {
     return item;
   }
 
-  // ---------------------------------------------------------------- armée (recrutement) et sauvegarde
+  // ---------------------------------------------------------------- achats (cases de forme) et sauvegarde
 
-  /** Colonne « Recruter » de l'écran des améliorations : formes de base, formes lourdes, totaux. */
-  renderArmy(): void {
-    $('armee-or').textContent = `${fr(this.save.or)} or`;
-    const list = $('armee-liste');
-    list.replaceChildren();
-    const p = this.perks;
-    let total = 0;
-    for (const [titre, kinds] of RECRUE_SECTIONS) {
-      let n = 0;
-      for (const k of kinds) n += this.save.armee[k] ?? 0;
-      total += n;
-      const head = make('div', 'recrue-section');
-      head.append(make('span', '', titre), make('span', 'recrue-total', fr(n)));
-      list.append(head);
-      for (const k of kinds) list.append(this.recruitRow(k, p));
-    }
-    const foot = make('div', 'recrue-pied');
-    foot.append(make('span', '', 'Armée'), make('span', 'recrue-total', fr(total)));
-    list.append(foot);
-  }
-
-  private recruitRow(k: number, p: Perks): HTMLElement {
+  /** État d'achat d'une forme pour sa case dans la barre du bas. */
+  shopTile(k: number): ShopTile {
     const u = UNITS[k]!;
-    const row = make('div', 'recrue');
-    row.dataset.forme = u.id;
-    const icon = make('span', 'recrue-icone');
-    icon.append(shapeIcon(k));
-    const info = make('span', 'recrue-info');
+    const p = this.perks;
     const owned = this.save.armee[k] ?? 0;
     if (!p.debloque[k]) {
       const sk = unlockSkill(k);
-      info.append(make('span', 'recrue-nom', u.nom), make('span', 'petit', `À débloquer : « ${sk?.nom ?? '?'} » (${fr(sk?.cout ?? 0)} or)`));
-      row.classList.add('verrouille');
-      row.append(icon, info);
-      return row;
+      const st = sk ? skillState(this.save, sk.id) : 'verrouille';
+      const pre = sk?.prerequis ? skillById(sk.prerequis) : null;
+      const reason =
+        st === 'achetable'
+          ? `Débloquer : « ${sk!.nom} », ${fr(sk!.cout)} or`
+          : st === 'trop-cher'
+            ? `Il manque ${fr(sk!.cout - this.save.or)} or pour « ${sk!.nom} »`
+            : `« ${sk?.nom ?? '?'} » nécessite d\u2019abord « ${pre?.nom ?? '?'} » (arbre des améliorations)`;
+      return { unlocked: false, cap: 0, max: 0, reason, unlockCost: sk?.cout ?? 0, unlockOk: st === 'achetable' };
     }
     const cap = p.capacite[k]!;
-    const line = make('span', 'recrue-ligne');
-    line.append(make('span', 'recrue-nom', u.nom), make('span', 'recrue-compte', `${fr(owned)} / ${fr(cap)}`));
-    const bar = make('span', 'recrue-barre');
-    const fill = make('span');
-    fill.style.width = `${cap > 0 ? Math.min(100, (100 * owned) / cap) : 0}%`;
-    bar.append(fill);
-    info.append(line, bar);
-    const price = make('span', 'recrue-prix', `${fr(u.or)} or`);
     const max = maxRecruit(this.save, k);
-    const actions = make('span', 'recrue-actions');
-    for (const n of [1, 10]) {
-      const b = button(`+${n}`, '', () => this.recruit(k, n));
-      b.disabled = max < n;
-      b.title = `Recruter ${n} ${u.nom} pour ${fr(n * u.or)} or`;
-      actions.append(b);
+    const reason = owned >= cap ? `Capacité atteinte (${fr(cap)} ${u.nom} au plus) : améliorez-la dans l\u2019arbre` : max <= 0 ? `Il manque ${fr(u.or - this.save.or)} or` : '';
+    return { unlocked: true, cap, max, reason, unlockCost: 0, unlockOk: false };
+  }
+
+  /** Recrute n unités de la forme k (bouton +1, +10 ou Max d'une case). */
+  buy(kind: number, n: number): void {
+    const r = recruit(this.save, kind, n);
+    if (!r.ok) {
+      this.cb.message(r.raison);
+      return;
     }
-    const bm = button('Max', '', () => this.recruit(k, maxRecruit(this.save, k)));
-    bm.disabled = max <= 0;
-    bm.title = max > 0 ? `Recruter ${fr(max)} ${u.nom} pour ${fr(max * u.or)} or` : 'Capacité atteinte ou or insuffisant';
-    actions.append(bm);
-    row.append(icon, info, price, actions);
-    return row;
+    this.commit(r.save);
+    this.cb.message(`Recrutement : ${fr(n)} × ${UNITS[kind]!.nom}`);
+  }
+
+  /** Achète l'amélioration qui débloque la forme k (mêmes règles que l'arbre). */
+  unlock(kind: number): void {
+    const sk = unlockSkill(kind);
+    if (!sk) return;
+    const r = buySkill(this.save, sk.id);
+    if (!r.ok) {
+      this.cb.message(r.raison);
+      return;
+    }
+    this.commit(r.save);
+    this.cb.message(`Amélioration acquise : ${sk.nom} · ${UNITS[kind]!.nom} disponible`);
   }
 
   /** Menu : résumé de la campagne et sauvegarde. */
@@ -362,16 +340,6 @@ export class CampaignScreen {
     $('save-resume').textContent =
       `Campagne : ${won} / ${CAMPAIGN.length} niveaux gagnés · ${st} / ${3 * CAMPAIGN.length} étoiles · ` +
       `${this.save.competences.length} / ${SKILL_COUNT} améliorations · ${fr(this.save.or)} or · sauvegarde automatique (version ${this.save.version})`;
-  }
-
-  private recruit(kind: number, n: number): void {
-    const r = recruit(this.save, kind, n);
-    if (!r.ok) {
-      this.cb.message(r.raison);
-      return;
-    }
-    this.commit(r.save);
-    this.cb.message(`${fr(n)} ${UNITS[kind]!.nom} recrutés`);
   }
 
   private exportFile(): void {
@@ -422,7 +390,6 @@ export class CampaignScreen {
 
   renderSkills(): void {
     $('arbre-or').textContent = `${fr(this.save.or)} or`;
-    this.renderArmy();
     $('arbre-compte').textContent = `${this.save.competences.length} / ${SKILL_COUNT} acquises`;
     const root = $('arbre-racine');
     root.replaceChildren(this.node(skillById(ROOT_SKILL)!));

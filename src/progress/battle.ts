@@ -32,7 +32,7 @@ export function campaignSetup(
   const a = player.toPlacements();
   const b = enemy.toPlacements();
   const hasReserve = reserve.some((n) => n > 0);
-  const army = armyFromPlacements(a.placements, orderCode(playerOrder), perks.roi ? a.king : -1);
+  const army = { ...armyFromPlacements(a.placements, orderCode(playerOrder), perks.roi ? a.king : -1), groups: a.groups, unitGroups: a.unitGroups };
   return {
     seed: levelSeed(level),
     maxTime: level.dureeMax,

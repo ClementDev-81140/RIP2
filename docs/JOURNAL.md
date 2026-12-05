@@ -1,5 +1,78 @@
 # Journal de construction de RIP2
 
+## Retours de l'étape 4 : recrutement dans la barre, ordres par groupe, écrans (2026-12-05)
+
+Demande : les 3 points « Travail demandé » de `docs/RETOURS_ETAPE4.md`, rien d'autre. Le cahier des
+charges est mis à jour (§4 ordres par groupe, §5 barre du bas et écrans, §7 déblocages depuis les
+tuiles, réserves 30 s).
+
+### Fait
+- **Barre du bas = recrutement** (`index.html`, `src/ui/prep.ts`, `src/ui/campaign.ts`) :
+  - or en grand à côté de COMBATTRE (`#or`), mis à jour dès un achat, dans la barre, l'arbre et les niveaux ;
+  - chaque tuile : placées / possédées, `max` (capacité), prix unitaire, boutons **+1 / +10 / Max** ;
+    un bouton impossible reste visible, grisé (`indispo`, `aria-disabled`) et donne sa raison au clic
+    (« Or insuffisant… », « Capacité atteinte… améliorez-la dans l'arbre ») ; les boutons arrêtent
+    l'évènement, donc acheter ne peint pas ;
+  - forme verrouillée : bouton « Débloquer · N or », mêmes prérequis que l'arbre (`skillState`) ;
+  - achats hors historique : ANNULER ne rend pas l'or ; pas de boutons d'achat en Essai ni en Duel ;
+  - panneau Armée et colonne RECRUTEMENT de l'arbre supprimés ; bouton **SAUVEGARDE** (exporter,
+    importer, nouvelle campagne), retiré du menu.
+- **Ordres par groupe** (outil Sélection) :
+  - données `ORDRES_GROUPE` (`src/data/combat.ts`) : 16 groupes, 3 points de passage, attente 1-60 s ;
+  - simulation (`src/sim/world.ts`, `setup.ts`, `walls.ts`, `step.ts`, `engine.ts`) : tableaux typés
+    par unité (ordre, fin d'attente en ticks, trajet, étape), aucune allocation par tick. Pendant
+    l'attente, l'unité tient sa place (laisse nulle) et frappe ce qui est à portée ; ensuite MARCHE ou
+    TRAJET. Le trajet suit les points avec le cheminement autour des murs (un champ de distance par
+    point, calculé au lancement) ; un ennemi proche fait quitter le trajet pour combattre, puis le
+    trajet reprend ; au bout, le groupe marche. Sans groupe, la simulation est identique à avant
+    (même empreinte d'état) ;
+  - préparation (`src/prep/formation.ts`, `storage.ts`) : ligne d'ordres au-dessus de la barre quand
+    une sélection existe (MARCHE / TENIR, curseur ATTENDRE, TRAJET à tracer au doigt ou à la souris,
+    simplifié à 3 points, Sans trajet, Ordre de l'armée) ; sans sélection, MARCHE/TENIR valent pour
+    toute l'armée ; numéro, flèche et attente dessinés ; compte à rebours en combat ;
+  - copier, coller, déplacer, ANNULER, formations enregistrées et brouillon gardent les ordres ;
+    les anciens motifs sans ordres se chargent ; des ordres abîmés sont ignorés ;
+  - verrouillés après COMBATTRE en Campagne.
+- **Réserves** : fenêtre de déploiement 15 → 30 s (`EFFETS.reserves.duree`). Aucune stat d'unité changée.
+- **Écrans** (`src/ui/style.css`, `src/main.ts`) :
+  - ≤ 760 px : Cadrer / Infos / Duel dans un menu « Menu » ; l'or, MARCHE/TENIR et COMBATTRE
+    restent au-dessus ; outils, formes et actions défilent horizontalement ;
+  - écran étroit : la jauge HÉROÏQUE garde son texte (piste raccourcie) ;
+  - fenêtres limitées à l'écran, au-dessus de la barre ; messages au-dessus de la barre (hauteur
+    mesurée : `--bas-h`) ; en grand écran la barre prend la largeur de son contenu (plus de vide en 4K).
+- **Tests** : `tests/orders.test.ts` (attente à ±1 tick, trajet suivi, combat en route puis reprise,
+  attente + trajet, même graine = même résultat, ancien format), `tests/groups.test.ts` (groupes à
+  travers copier / coller / déplacer / annuler / enregistrer, anciens motifs, `toPlacements`, tracé,
+  réserves 30 s).
+- **Parcours navigateur** : `npm run parcours:retours` (achats, déblocage, ordres, combat, essai/duel)
+  et `npm run test:chevauchements` (aucun chevauchement ni texte coupé à 390×844, 600×535, 1280×720,
+  3840×2160, menu, fenêtres, combat, console).
+
+### Vérifié
+- `npm run typecheck` : 0 erreur. `npm test` : 205 / 205. `npm run build` : OK.
+- `npm run progression` : code 0, aucun niveau impossible ni gratuit.
+- `npm run bench:sim` (seul) : 5 000 unités 3,96 ms/tick, 30 000 unités 24,89 ms/tick (avant : 4,02 / 24,72).
+- `npm run test:chevauchements` : 77 / 77 (4K à l'échelle 0,5). `npm run parcours:retours` : 49 / 49.
+- `npm run parcours` (étape 3) : 41 / 41. `npm run parcours:etape4` : 48 / 48 (les contrôles du
+  panneau Armée sont remplacés par ceux de la barre et de SAUVEGARDE). Consoles vides.
+- Captures : `docs/captures/retours-*.png`.
+
+### Pas fait
+- Rien d'autre que les 3 points demandés (pas d'étape 5).
+
+### Choix pris
+- Interface des ordres propre à RIP2 (ligne au-dessus de la barre), d'après des demandes de joueurs ;
+  rien n'est repris du jeu d'origine.
+- Une sélection qui recouvre exactement un groupe le modifie ; sinon elle forme un nouveau groupe.
+- TENIR désactive ATTENDRE et TRAJET (un groupe qui tient tout le combat n'en a pas besoin).
+- La caméra ne se recadre pas quand la ligne d'ordres apparaît : le terrain bougerait sous la sélection.
+- Sur écran étroit, le compteur « Roi » de la jauge est masqué faute de place.
+
+### Problèmes connus
+- À 600×535 le terrain reste petit (la barre et les ordres prennent la moitié de la hauteur) ; zoom possible.
+- La 4K est vérifiée à l'échelle 0,5 (même mise en page CSS, moitié des pixels).
+- Un groupe sur un trajet qui croise un mur infranchissable passe par le chemin le plus court autour.
+
 ## Ajustements d'après les captures de référence (étapes 3 et 4, 2026-12-05)
 
 Sources : les trois images `war-march-one-*` de `docs/refs/` du dépôt `ClementDev-81140/RIP`

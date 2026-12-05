@@ -342,7 +342,7 @@ try {
   // ---------------------------------------------------------------- tactile
   const tctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: false });
   const tp = await open(tctx, 'tactile', '?essai');
-  await tp.locator('#palette .tuile').nth(1).tap();
+  await tp.locator('#palette .tuile-choix').nth(1).tap();
   const pts: [number, number][] = [];
   for (let i = 0; i <= 12; i++) pts.push(await css(tp, -20, -15 + (30 * i) / 12));
   await touchDrag(tp, pts);
@@ -351,7 +351,7 @@ try {
   const [cx, cy] = await css(tp, -20, 0);
   await tp.touchscreen.tap(cx, cy);
   await tp.waitForTimeout(60);
-  await tp.locator('#palette .tuile').nth(0).tap();
+  await tp.locator('#palette .tuile-choix').nth(0).tap();
   await tp.touchscreen.tap(...(await css(tp, -34, 0)));
   await tp.waitForTimeout(300);
   const [rx, ry] = await css(tp, -34, 0);

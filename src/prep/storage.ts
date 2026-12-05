@@ -2,7 +2,8 @@
 // Les données sont versionnées et validées à la lecture : un contenu abîmé est ignoré, jamais fatal.
 import { PREP } from '../data/prep.ts';
 import { KIND_COUNT } from '../data/units.ts';
-import type { Pattern } from './formation.ts';
+import { ORDRES_GROUPE } from '../data/combat.ts';
+import type { Pattern, PatternGroup } from './formation.ts';
 
 /** Sous-ensemble de l'API Storage (remplaçable dans les tests). */
 export interface KeyValueStore {
@@ -35,15 +36,43 @@ function validPattern(p: unknown): p is Pattern {
   return true;
 }
 
-/** Lit un motif (formation enregistrée ou brouillon) ; null si absent ou invalide. */
+/** Ordres par groupe d'un motif, ou null s'ils sont absents ou abîmés (le motif reste lisible sans eux). */
+function cleanGroups(o: Record<string, unknown>, units: number): { groupes: PatternGroup[]; groupeCases: number[] } | null {
+  const g = o.groupes;
+  const gc = o.groupeCases;
+  if (!Array.isArray(g) || !Array.isArray(gc) || gc.length !== units || g.length > ORDRES_GROUPE.groupesMax) return null;
+  const groupes: PatternGroup[] = [];
+  for (const d of g as unknown[]) {
+    if (typeof d !== 'object' || d === null) return null;
+    const r = d as Record<string, unknown>;
+    if ((r.ordre !== 'marche' && r.ordre !== 'tenir') || typeof r.attente !== 'number' || !Number.isFinite(r.attente)) return null;
+    if (!Array.isArray(r.trajet) || r.trajet.length % 2 !== 0 || r.trajet.length > 2 * ORDRES_GROUPE.pointsMax) return null;
+    if (!r.trajet.every((v: unknown) => typeof v === 'number' && Number.isFinite(v))) return null;
+    groupes.push({ ordre: r.ordre, attente: r.attente, trajet: r.trajet as number[] });
+  }
+  for (const v of gc as unknown[]) if (typeof v !== 'number' || !Number.isInteger(v) || v < -1 || v >= groupes.length) return null;
+  return { groupes, groupeCases: gc as number[] };
+}
+
+/**
+ * Lit un motif (formation enregistrée ou brouillon) ; null si absent ou invalide.
+ * Les motifs d'avant les ordres par groupe (sans `groupes`) restent lisibles.
+ */
 export function parsePattern(text: string | null): Pattern | null {
   if (!text) return null;
   try {
     const p: unknown = JSON.parse(text);
-    return validPattern(p) ? p : null;
+    return validPattern(p) ? withGroups(p) : null;
   } catch {
     return null;
   }
+}
+
+/** Motif validé : garde ses ordres par groupe s'ils sont valides, sinon les retire. */
+function withGroups(p: Pattern): Pattern {
+  const base: Pattern = { cells: p.cells, width: p.width, height: p.height, king: p.king };
+  const g = cleanGroups(p as unknown as Record<string, unknown>, p.cells.length / 3);
+  return g ? { ...base, ...g } : base;
 }
 
 export class FormationStore {
@@ -67,10 +96,12 @@ export class FormationStore {
     try {
       const data = JSON.parse(raw) as Partial<FileV1>;
       if (data.version !== 1 || !Array.isArray(data.formations)) return [];
-      return data.formations.filter(
-        (f): f is SavedFormation =>
-          typeof f === 'object' && f !== null && typeof f.nom === 'string' && typeof f.date === 'number' && validPattern(f.motif),
-      );
+      return data.formations
+        .filter(
+          (f): f is SavedFormation =>
+            typeof f === 'object' && f !== null && typeof f.nom === 'string' && typeof f.date === 'number' && validPattern(f.motif),
+        )
+        .map((f) => ({ ...f, motif: withGroups(f.motif) }));
     } catch {
       return [];
     }

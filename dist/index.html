@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="color-scheme" content="dark" />
+    <title>RIP2</title>
+    <link rel="icon" href="data:," />
+    <script type="module" crossorigin src="./assets/index-1jIH-pAK.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Byo26yBS.css">
+  </head>
+  <body>
+    <canvas id="scene" aria-label="Champ de bataille"></canvas>
+
+    <div id="hud" class="panel">
+      <div class="titre">RIP2</div>
+      <div class="ligne"><span class="cle">Images/s</span><span id="hud-fps" class="val">–</span></div>
+      <div class="ligne">
+        <span class="cle">Unités</span><span id="hud-unites" class="val">–</span>
+      </div>
+      <div class="ligne equipes">
+        <span class="cyan" id="hud-cyan">–</span><span class="sep">·</span><span class="magenta" id="hud-magenta">–</span>
+      </div>
+      <div class="ligne"><span class="cle">Bataille</span><span id="hud-bataille" class="val">–</span></div>
+      <div class="ligne"><span class="cle">Ordres</span><span id="hud-ordres" class="val">–</span></div>
+      <div class="ligne"><span class="cle">Valeur (or)</span><span id="hud-valeur" class="val">–</span></div>
+      <div class="ligne"><span class="cle">Projectiles</span><span id="hud-projectiles" class="val">–</span></div>
+      <div class="ligne"><span class="cle">Simulation</span><span id="hud-sim" class="val">–</span></div>
+      <div class="ligne petit"><span id="hud-gpu"></span></div>
+    </div>
+
+    <div id="barre" class="panel">
+      <div class="groupe" role="group" aria-label="Caméra">
+        <button id="btn-2d" type="button" title="Vue de dessus (C)">2D</button>
+        <button id="btn-3d" type="button" title="Vue en perspective (C)">3D</button>
+      </div>
+      <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
+      <button id="btn-pause" type="button" title="Pause (Espace)">Pause</button>
+      <button id="btn-recommencer" type="button" title="Recommencer (R)">Recommencer</button>
+      <button id="btn-duel" type="button" title="Composer un duel (T)">Duel</button>
+    </div>
+
+    <div id="duel" class="panel" hidden></div>
+
+    <div id="bandeau" class="panel" hidden>
+      <div id="bandeau-titre" class="bandeau-titre"></div>
+      <div id="bandeau-detail"></div>
+      <div class="actions">
+        <button id="bandeau-rejouer" type="button" class="principal">Rejouer</button>
+        <button id="bandeau-fermer" type="button">Fermer</button>
+      </div>
+    </div>
+
+    <div id="aide" class="panel petit">
+      Glisser : déplacer · Molette / pincer : zoom · Clic droit glissé : pivoter (3D) ·
+      ZQSD / flèches : déplacer · A / E : pivoter · C : caméra · F : cadrer · T : duel · R : rejouer
+    </div>
+
+    <div id="bench" class="panel" hidden>
+      <div class="titre">Banc d'essai</div>
+      <div id="bench-etat"></div>
+      <pre id="bench-resultat"></pre>
+    </div>
+
+    <div id="erreur" hidden></div>
+
+  </body>
+</html>

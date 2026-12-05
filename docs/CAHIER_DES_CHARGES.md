@@ -1,0 +1,162 @@
+# RIP2 : cahier des charges
+
+## 0. Fiabilité des informations
+- **[Officiel]** : page Steam du jeu original.
+- **[Fans]** : wikis de joueurs, en partie tirés de la démo. Non vérifié, parfois contradictoire.
+- **[Choix]** : décision prise pour RIP2 faute d'information. À corriger via `OBSERVATIONS.md`.
+
+## 1. Concept [Officiel]
+Auto-battler incrémental : on commence avec quelques formes et on bâtit une armée de dizaines
+de milliers. On peint ses troupes sur le champ de bataille, on choisit MARCHE ou TENIR, on lance
+le combat. Chaque soldat et chaque projectile est simulé individuellement. Les ennemis vaincus
+rapportent de l'or même en cas de défaite ; les soldats tombés reviennent à la bataille suivante.
+
+## 2. Direction visuelle
+- Minimaliste, formes géométriques, fond sombre, front de contact lumineux [Fans/Choix].
+- Joueur **cyan `#00E5FF`**, ennemi **magenta `#FF2BD6`** ; projectiles, particules, mini-barres,
+  zones de déploiement et interface d'équipe suivent la même règle.
+- Neutres (terrain, murs, eau) : gris et tons sombres désaturés, bien distincts des deux équipes [Choix].
+- Pas de chiffres de dégâts ni de barres de vie sur chaque soldat [Fans].
+- La forme doit rester reconnaissable en dézoomant (contour, taille).
+- Trois caméras : **2D** (dessus), **3D** (isométrique/perspective), **SURVOL** (cinématique/libre) [Officiel].
+- Contrôle de la vitesse de jeu (pause, x1, x2, x4) [Fans/Choix].
+
+## 3. Unités [Fans, données de la démo]
+| Unité | Rôle | Or | PV | Dégâts | Intervalle (s) | Portée | Vitesse | Particularités |
+|---|---|---|---|---|---|---|---|---|
+| Cercle | infanterie | 1 | 10 | 4 | 0,70 | 0,75 | 3 | seul pouvant devenir Roi |
+| Carré | mur | 3 | 28 | 6 | 0,90 | 1,5 | 3 | x1,5 contre Losange ; subit x0,70 des flèches, x0,35 de la cavalerie |
+| Triangle | archer | 3 | 12 | 7 | 2,47 | 16,5 | 3 | x1,75 contre Carré |
+| Losange | cavalerie | 5 | 40 | 11 | 1,15 | 1,4 | 5 | x1,5 contre Triangle ; subit x0,55 des flèches ; charge |
+| Pentagone | artillerie | 300 | 200 | 10 (zone) | 6,30 | 40 | 3 | x3 contre les structures |
+| Hexagone | colosse | 300 | 1800 | 14 (zone) | 1,20 | 4,5 | 3 | subit : mêlée x0,80, flèches x0,30, explosifs x0,50, cavalerie x0,30, carreaux x1,20 |
+| Cerf-volant | cavalerie lourde | 300 | 800 | 30 | 0,60 | 3,8 | 5 | x2 contre structures ; subit flèches x0,50, carreaux x0,42 |
+| Chevron | baliste d'élite | 1000 | 2400 | 400 (perçant) | 2,10 | 33 | 3 | x1,5 contre les grosses unités |
+
+Capacité de départ (puis augmentée par l'arbre) [Fans, valeurs de base déduites des totaux] :
+Cercle 100, Carré 50, Triangle 50, Losange 20, Pentagone 2, Hexagone 4, Cerf-volant 4,
+Chevron [Choix] 1.
+
+## 4. Combat
+- Chaque unité vise l'ennemi le plus proche ; la forme de la formation décide des affrontements [Fans].
+- **MARCHE** : l'armée avance, continue après le contact, le front se resserre.
+  **TENIR** : les unités gardent leur position peinte, largeur et profondeur conservées [Fans].
+- En Campagne, l'ordre est verrouillé après COMBATTRE [Fans].
+- Collisions et poussée : les lignes plient, des brèches s'ouvrent [Officiel/Fans].
+- **Roi** : double-clic sur un Cercle en préparation (après achat). 10x PV et dégâts, alliés proches
+  30 % plus rapides, un seul par armée [Fans].
+- Fin : une armée détruite. Limite de temps sur certains niveaux [Fans].
+
+## 5. Préparation [Fans]
+Palette des formes en bas ; pinceau petit (7x7 cases) et grand (8x8) ; glisser pour peindre dans sa
+zone, dans la limite des unités possédées ; ANNULER (dernier coup de pinceau) ; EFFACER ;
+compteur en haut ; boutons AMÉLIORATIONS, NIVEAUX, MARCHE/TENIR, COMBATTRE.
+Outils de formation : copier, coller, déplacer, enregistrer [Officiel/Fans].
+Panneau RECRUTEMENT pour acheter des unités.
+
+## 6. Or [Fans, interprétation à confirmer]
+- Départ : 0 or, 5 Cercles gratuits.
+- Niveau non réussi auparavant : chaque ennemi vaincu paie 40 % de sa valeur, victoire ou défaite.
+- Première victoire : prime de niveau en plus.
+- Niveau rejoué : 20 % de la valeur des ennemis vaincus.
+- Notes : DÉCISIVE +50 %, MAÎTRISÉ (3 étoiles) +50 %.
+- Aucune perte définitive de troupes.
+- [Choix] DÉCISIVE = victoire avec au moins 50 % de la valeur de son armée en vie.
+  HÉROÏQUE = victoire avec une armée valant moins que 80 % de l'armée ennemie.
+  MAÎTRISÉ = DÉCISIVE et HÉROÏQUE obtenues sur le même niveau.
+
+## 7. Arbre de compétences [Fans, démo]
+Achats définitifs. Format : `id` Nom, coût en or, prérequis, effet. Racine `circles` gratuite.
+
+**Économie**
+- `e_chest` Trésor de guerre, 150, circles : +10 % d'or des batailles
+- `e_mastery` Maîtrise, 260, e_chest : +20 % d'or sur les niveaux 3 étoiles
+- `e_bounties` Primes, 700, e_mastery : +10 or par unité lourde/élite tuée
+- `a_arms` Armes combinées, 900, e_chest : +5 % cadence par type d'unité présent
+- `a_reserves` Réserves, 450, a_arms : garder jusqu'à 25 % de l'armée, à déployer dans les 15 premières s
+
+**Cercle et Roi**
+- `ccap1/2/3` Effectifs I-III, 40/250/1050, en chaîne depuis circles : +300/+600/+1100
+- `c_general` Le Roi, 160, ccap1 · `c_voice` Voix de commandement, 200, c_general : rayon d'aura x2
+- `c_kingsarmor` Armure royale, 450, c_general : Roi subit -90 %
+- `c_blades` Lames vives I, 40, circles : +10 % attaque · `c_blades2` II, 700, c_blades : +50 % cadence
+- `c_latch` Agrippement, 250, ccap2 : ralentit lourds/élites de 25 %
+- `c_mitosis` Mitose, 300, ccap2 : 15 % qu'un Cercle tombé se divise en deux
+- `c_kegs` Barils de poudre, 350, c_mitosis : 6 % qu'un Cercle tombé explose
+
+**Carré et Hexagone**
+- `squares` Carrés, 5, circles · `scap1/2/3` 40/240/1150, en chaîne : +100/+200/+350
+- `s_pikes` Longues piques, 40, squares : +25 % portée
+- `s_wall` Mur de boucliers, 200, scap1 : -4 % de dégâts par Carré adjacent, max -32 %
+- `s_thorns` Épines, 400, s_wall : renvoie 50 % des dégâts de mêlée
+- `s_pavise` Pavois I, 450, scap1 : bloque le 1er projectile · `s_pavise2` II, 900, s_pavise : les 2 premiers
+- `s_mail` Cotte de mailles, 450, scap2 : +25 % PV
+- `hexagons` Hexagones, 350, scap2 · `hcap1` 700, hexagons : +6 · `hcap2` 1500, hcap1 : +10
+- `h_plate` Plaques de fer, 700, hcap1 : +30 % PV · `h_wide` Choc large, 1100, hexagons : +25 % rayon
+- `h_bastion` Bastion, 1300, h_plate : alliés proches subissent -25 %
+
+**Triangle, Pentagone, Chevron**
+- `triangles` Triangles, 5, circles · `tcap1/2/3` 45/280/2000, en chaîne : +100/+200/+350
+- `t_rapid` Tir rapide I, 40, triangles : +10 % · `t_rapid2` II, 1000, t_rapid : +15 %
+- `t_barbed` Flèches barbelées, 250, tcap1 : ralentit de 25 % pendant 2 s
+- `t_longbows` Arcs longs, 450, tcap1 : +15 % portée
+- `t_pierce` Flèches perçantes, 600, t_longbows : 2e cible à 10 %
+- `t_fire` Flèches enflammées, 900, t_barbed : brûlure
+- `pentagons` Pentagones, 350, tcap2 · `pcap1` 700, pentagons : +3 · `pcap2` 1500, pcap1 : +5
+- `p_longguns` Longs canons, 1300, pentagons : +20 % portée
+- `p_splash` Grande explosion, 1400, pcap1 : +15 % de zone
+- `chevrons` Chevron, 3000, pcap2
+
+**Losange et Cerf-volant**
+- `diamonds` Losanges, 5, circles · `dcap1/2/3` 50/280/1150, en chaîne : +50/+150/+200
+- `d_sabres` Sabres affûtés I, 40, diamonds : +10 % attaque · `d_sabres2` II, 800, d_sabres : +50 % cadence
+- `d_blooded` Baptême du sang, 400, dcap1 : cadence x2 pendant 4 s après une charge
+- `d_lance` Lance, 650, d_blooded : première charge plus longue et plus forte
+- `kites` Cerfs-volants, 350, dcap2 · `kcap1` 700, kites : +6 · `kcap2` 1500, kcap1 : +10
+- `k_mounts` Montures fraîches, 900, kites : cadence +70 %
+- `k_dread` Effroi, 1600, kcap2 : ennemis proches attaquent 40 % moins vite
+
+## 8. Modes [Officiel + Fans]
+1. **Campagne** : 50 niveaux, armée et or conservés.
+2. **Tactique** : armée imposée, ni recrutement ni or, pas de Roi ; puzzles de placement et d'ordres.
+3. **Commandement** : armée de campagne, ordres en temps réel et pouvoirs coûtant une ressource de bataille.
+   [Choix] pouvoirs : Ralliement (vitesse), Pluie de flèches, Rempart (dégâts subis réduits).
+4. **Rassemblement** : budget neuf à chaque bataille, on choisit son armée ; rien n'est conservé.
+5. **Bac à sable** : éditeur de niveaux (terrain, bâtiments, rivières, zones de déploiement, les deux
+   armées), sauvegarde, export/import JSON ; unités débloquées en les rencontrant ailleurs ;
+   écran des atouts regroupant les améliorations.
+
+## 9. Campagne (niveaux originaux)
+- Niveaux 1-10 : plaine, formations simples. 11-20 : flanc refusé, rivières et ponts.
+- 21-30 : hordes en vagues. 31-40 : couloirs, fortifications, noyau dur. 41-50 : variantes plus intenses.
+- Villes (murs, portes, brèches) aux niveaux 10, 20, 30, 40, 50 [Fans].
+- Repères de difficulté [Fans, démo à 25 niveaux, chiffres incohérents entre eux] :
+
+| Niveau | Valeur ennemie (or) | Prime 1re victoire |
+|---|---|---|
+| 1 | 5 | 30 |
+| 2 | 56 | 70 |
+| 5 | 508 | 185 |
+| 10 | 1725 | 600 |
+| 15 | 4620 | 1300 |
+| 20 | 11613 | 2250 |
+| 25 | 24012 | 3450 |
+
+[Choix] Étaler cette courbe sur 50 niveaux, jusqu'à des batailles d'environ 30 000 unités,
+puis ajuster avec un simulateur sans affichage. Compositions et cartes **inventées pour RIP2**.
+
+## 10. Sauvegarde, son, confort
+- Sauvegarde automatique dans le navigateur (localStorage/IndexedDB), versionnée, avec
+  export/import en fichier. La sauvegarde reste sur l'appareil qui joue.
+- Sons synthétisés par WebAudio ou créés pour le projet.
+- Jouable souris + clavier ; tactile (tablette) en bonus.
+- Succès locaux.
+
+## 11. Performance
+Le Raspberry Pi ne fait que distribuer les fichiers : le calcul se fait sur l'appareil qui joue.
+Objectifs sur PC : 60 images/s à 5 000 unités ; au moins 30 images/s à 30 000 sur un PC avec carte graphique.
+Inclure un banc d'essai accessible par `?bench=30000`.
+
+## 12. Hors périmètre pour l'instant
+Multijoueur ; types d'unités supplémentaires du jeu complet (des joueurs en citent 14,
+statistiques non disponibles).

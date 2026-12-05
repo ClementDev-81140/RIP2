@@ -1,0 +1,5 @@
+node_modules/
+*.log
+.DS_Store
+reference/
+# IMPORTANT : dist/ n'est PAS ignoré, le Raspberry Pi le sert directement.

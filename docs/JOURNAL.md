@@ -1,0 +1,247 @@
+# Journal de construction de RIP2
+
+## Étape 2 : combat (2026-12-05)
+
+### Fait
+- **Les 8 unités** dans `src/data/units.ts` avec les statistiques du cahier §3 (or, PV, dégâts,
+  intervalle, portée, vitesse) et tous les multiplicateurs (« x1,75 contre Carré », « subit x0,70 des
+  flèches »…). Ils sont précalculés dans une table `DAMAGE_MULT[attaquant × 8 + défenseur]`, vérifiée
+  par un test.
+- **Ciblage** : chaque unité vise l'ennemi vivant le plus proche, par une grille par équipe
+  (`TeamGrid`) avec recherche en anneaux. La cible est réévaluée tous les 6 ticks, de façon décalée
+  selon l'unité, et immédiatement si elle meurt. Une unité loin de tout ennemi marche vers le groupe
+  ennemi le plus proche (grille grossière).
+- **Mêlée**, **dégâts de zone** (Hexagone au corps à corps, boulet du Pentagone avec un événement
+  d'explosion) et **charge de cavalerie** (Losange, Cerf-volant). Après 5 unités de course lancée,
+  le premier coup fait x2 et repousse la cible selon les masses.
+- **Projectiles vraiment simulés** : flèches et boulets en cloche, avec temps de vol, visée au point
+  d'interception et dispersion tirée de la graine. Une cible qui s'écarte esquive (testé).
+  Les **carreaux perçants** du Chevron sont rectilignes et traversent jusqu'à 6 ennemis.
+- **Répartition du tir** : chaque unité porte les « dégâts en vol » qui la visent. Un archer ne
+  choisit pas une cible déjà condamnée par les flèches en l'air s'il en a une autre (voir Choix pris).
+- **Morts** retirées en fin de tick par compactage stable. Chaque mort produit un événement qui
+  donne de **petits éclats** à l'écran. Les explosions donnent une onde et des éclats gris.
+- **Poussée entre les lignes** : séparation pondérée par la masse. Une unité « en position »
+  (tireur arrêté, TENIR) pèse 6x plus lourd face à ses alliés, donc les rangs arrière ne la font pas
+  avancer.
+- **Ordres** :
+  - **MARCHE** : l'armée avance, continue de pousser au contact, et son front se resserre vers son
+    axe (de 25,5 à 21,5 de large avant le contact dans le préréglage MARCHE contre TENIR).
+  - **TENIR** : chaque unité garde sa place peinte. Elle peut s'en écarter d'une laisse de 1 unité
+    pour frapper, puis elle y revient. La largeur et la profondeur sont conservées (mesuré : écart
+    moyen à la place < 0,3 pendant la mêlée).
+- **Le Roi** : un Cercle par armée, 10x PV et dégâts, alliés dans un rayon de 8 plus rapides de 30 %
+  **au combat seulement** : seul un allié engagé (un ennemi dans son rayon de recherche) reçoit le
+  bonus, donc la formation reste groupée pendant l'approche (`ROI.auraSeulementAuCombat`).
+  Il est dessiné plus grand et plus clair, avec un halo au sol de la taille de l'aura.
+- **Duel de test** (bouton « Duel » ou touche T, ouvert d'office) :
+  - 7 préréglages, ou une composition libre par forme pour chaque camp, avec ordre, Roi et graine ;
+  - bouton « Lancer le duel » ;
+  - en fin de bataille, un bandeau affiche « Victoire cyan », « Victoire magenta » ou « Égalité »,
+    avec la durée, les survivants et la valeur restante en or ;
+  - l'adresse reprend le duel, ce qui permet de le partager :
+    `?duel=triangle:100/carre:100&ordres=marche,tenir&roi=1,0&graine=42`.
+
+  Le compteur affiche aussi l'état de la bataille, les ordres, la valeur des deux camps et le nombre
+  de projectiles.
+- **Simulateur sans affichage** `npm run sim` :
+  - un duel au choix : `--cyan … --magenta … --ordres … --roi … --graine … --repetitions …` ;
+  - le **rapport d'équilibre** à coût égal : `--rapport --budget 3000 --graines 2 --sortie …`.
+
+  Le résultat est dans `docs/EQUILIBRE.md`.
+- **`npm run bench:sim`** et **`?bench=N`** jouent maintenant une vraie bataille. Les fronts partent
+  à 10 unités l'un de l'autre (`FIELD.ecartBanc`) pour que la mesure se fasse en plein combat.
+  Le résultat donne aussi les morts et les projectiles pendant la mesure.
+- **Tests** : 61 au total, dont 26 nouveaux dans `tests/combat.test.ts` :
+  - multiplicateurs ;
+  - déterminisme (empreinte de l'état complet tick par tick, duel rejoué à l'identique) ;
+  - les 3 contres à coût égal (3 graines × 2 côtés) ;
+  - MARCHE et TENIR (avance, place gardée, front resserré, poussée après le contact) ;
+  - Roi (aura active au combat, inactive pendant l'approche) ;
+  - flèche esquivée ou touchée après son vol, carreau perçant, boulet de zone, zone de l'Hexagone ;
+  - aucune fuite de « dégâts en vol », charge x2 et recul ;
+  - fin de bataille et comptes de valeur, égalité au temps limite ;
+  - visée, lecture de l'adresse `?duel=`.
+
+  Les anciens tests ont été adaptés : moteur construit depuis une description de bataille, et
+  `TeamGrid` comparée à une recherche exhaustive.
+
+### Équilibre à coût égal (3 000 or, `docs/EQUILIBRE.md`)
+Taux de victoire moyen contre les 7 autres formes, MARCHE contre MARCHE, 4 batailles par paire.
+Les résultats ne varient pas d'une graine à l'autre :
+
+| Forme | Victoires moyennes | Remarque |
+|---|---|---|
+| Cercle | 71 % | perd seulement contre Triangle et Hexagone |
+| Carré | 57 % | perd contre Cercle, Triangle et Hexagone |
+| Triangle | 71 % | écrase aussi les Cercles (98 % de valeur gardée) |
+| Losange | 57 % | |
+| Pentagone | **0 %** | **signalé : trop faible ?** 10 Pentagones perdent contre tout |
+| Hexagone | **86 %** | **signalé : trop fort ?** seul le Chevron le bat |
+| Cerf-volant | **14 %** | **signalé : trop faible ?** ne bat que le Pentagone |
+| Chevron | 43 % | |
+
+Les 6 contres annoncés par le cahier sont tous tenus à 100 % : Triangle → Carré, Losange → Triangle,
+Carré → Losange, Chevron → Hexagone, Chevron → Cerf-volant, Hexagone → Triangle.
+**Aucune statistique n'a été modifiée.** Le test à coût égal défavorise sans doute les unités
+chères, car 10 unités à 300 or font face à 3 000 Cercles. À rediscuter avant d'y toucher.
+
+### Mesures réelles avec combat (même machine de test, sans GPU, SwiftShader)
+`npm run bench:sim` (simulation seule, combat compris) :
+
+| Unités | Fenêtre | ms/tick moyen | 95e centile | Budget utilisé |
+|---|---|---|---|---|
+| 5 000 | mêlée (3-13 s) | 3,83 | 4,43 | 11 % |
+| 5 000 | mêlée + tirs (30-45 s) | 0,72 | 1,61 | 2 % |
+| 30 000 | mêlée (3-13 s) | 23,17 | 25,09 | 70 % |
+| 30 000 | mêlée + tirs (30-45 s) | 19,12 | 22,59 | 57 % |
+
+Navigateur (`?bench=N`, HeadlessChrome 158, 1280×720, servi en HTTP simple par l'IP du réseau) :
+
+| ?bench | Caméra | Images/s | Sim ms/tick | Ticks/s | Abandonnés | Morts pendant la mesure | Projectiles max |
+|---|---|---|---|---|---|---|---|
+| 5000 | 2D | 5,3 | 3,25 | 30 | 0 | 2 510 | 410 |
+| 30000 | 2D | 2,9 | 23,78 | 29,8 | 6 | 11 449 | 440 |
+| 5000 | 3D | 3,7 | 2,87 | 30 | 0 | 3 158 | 448 |
+| 30000 | 3D | 2,5 | 18,22 | 30 | 0 | 22 937 | 1 871 |
+
+- La simulation tient 30 ticks/s à 30 000 unités en plein combat, avec environ 30 % de marge sur
+  ce processeur. Le bilan est le même qu'à l'étape 1 pour l'affichage : les images/s faibles
+  viennent du rendu logiciel (SwiftShader) sur 2 cœurs partagés avec le worker. **Les objectifs
+  60 images/s à 5 000 et 30 images/s à 30 000 ne sont toujours pas vérifiés**, faute de PC avec GPU.
+- Lors du **premier passage** de `?bench=30000` en 2D, la page s'est figée 21 s (0 image mesurée).
+  Le second passage a donné les chiffres ci-dessus et je n'ai pas pu reproduire le gel. Il faut le
+  surveiller sur une vraie machine.
+- La mesure commence 3 s après la première image. À 30 000 unités, ce moment dépend du temps de
+  chargement, donc la fenêtre ne tombe pas au même instant de la bataille d'un passage à l'autre.
+- Console vide sur toutes les pages (accueil, duels, Roi en 3D, unités lourdes, bancs). Toutes les
+  requêtes vont vers le serveur local, avec `isSecureContext` = false et aucun `SharedArrayBuffer`.
+
+### Pas fait (hors étape 2)
+- Préparation (achat, pinceaux, double-clic pour couronner le Roi), caméra SURVOL, vitesses x2/x4 :
+  étape 3. Dans le duel, le Roi est le Cercle le plus proche du centre de l'armée.
+- Structures : les bonus « x3 / x2 contre les structures » sont dans les données mais n'ont pas
+  encore de cible.
+- Compétences de l'arbre (§5 et suivants).
+
+### Choix pris
+- **Valeurs [Choix]**, toutes dans `src/data/` :
+  - **Unités** : portée mesurée de bord à bord, zone du boulet 2,5, zone de l'Hexagone 2,
+    6 cibles par carreau ;
+  - **Projectiles** : vitesses (flèche 16, boulet 13, carreau 34), dispersion de 5 % de la distance ;
+  - **Charge** : 5 unités de course, x2, recul 6 ;
+  - **Ordres** : laisse TENIR 1, pression au contact en MARCHE 0,35, resserrement 0,05 par s
+    (plafonné à 25 % de la vitesse) ;
+  - **Roi** : rayon d'affichage 0,6.
+- **Visée au point d'interception** (`interceptTime`, racine exacte). La première version visait la
+  position future calculée avec le temps de vol de la distance *actuelle*. Toutes les flèches
+  tombaient alors court sur une cible qui avance (40 % de touches au lieu de 70 %).
+- **Répartition du tir.** Sans elle, 100 archers visaient les 10 Carrés du premier rang et la moitié
+  des flèches tombait sur des morts. Les Triangles perdaient alors leur contre contre les Carrés
+  (0 victoire sur 4), ce qui contredisait le cahier. Avec la répartition, 69 % des flèches touchent
+  et le contre tient. Elle concerne les flèches seulement (une cible par tir).
+- Les morts sont retirées en fin de tick : deux unités qui se frappent au même tick se touchent
+  toutes les deux. C'est déterministe et indépendant de l'ordre des index.
+- Le temps de bataille s'arrête à la victoire. Le worker continue de tourner pour l'affichage.
+- La convergence latérale de l'étape 1 (décalage de toute l'armée) est remplacée par le vrai
+  ciblage et, en MARCHE, par le resserrement du front.
+- **Décisions de l'utilisateur après la première version** :
+  - l'aura du Roi ne joue qu'au combat. Avant, tous les alliés dans le rayon allaient 30 % plus vite
+    dès le départ, ce qui ouvrait un trou derrière le Roi et des brèches sur les côtés. Captures
+    après correction : `docs/captures/etape2-roi.png` (approche, bloc aligné) et
+    `etape2-roi-combat.png` (mêlée) ;
+  - en MARCHE, **chaque unité avance à sa propre vitesse** : la cavalerie d'une armée mixte arrive
+    donc la première au contact, c'est voulu.
+- L'égalité est déclarée à `COMBAT.dureeMaxDuel` = 300 s pour les duels, et aussi quand les deux
+  armées meurent au même tick. La grande bataille n'a pas de limite.
+
+### Problèmes connus
+- Dans la grande bataille de 30 000 unités, les archers sont aux derniers rangs et ne tirent
+  qu'après environ 30 s.
+- Le tampon d'événements contient 4 096 entrées par instantané. Au-delà, des éclats manquent à
+  l'écran (sans effet sur la simulation).
+
+## Étape 1 : fondations (2026-12-05)
+
+### Fait
+- Projet **TypeScript strict + Vite 8 + Vitest 5**. Scripts : `dev`, `build`, `preview`, `typecheck`,
+  `test`, `bench:sim`. `vite.config.ts` avec `base: './'`.
+- Les documents (`AGENTS.md`, `docs/`, `deploy/`) se trouvaient seulement sur la branche
+  `prompts-arena`. Ils ont été intégrés tels quels à cette branche, sans modification, pour qu'ils
+  arrivent dans `main` avec l'étape 1. `deploy/` n'a pas été modifié.
+- **Simulation** (`src/sim`) dans un Web Worker, pas fixe de 30 Hz, structure de tableaux typés,
+  grille spatiale (tri par comptage) et séparation entre unités pondérée par la masse.
+  Aléatoire à graine et déterminisme vérifié au bit près.
+- **Rendu** (`src/render`) WebGL2 instancié sans bibliothèque : 8 prismes de formes, un appel de
+  dessin par forme. Interpolation entre ticks, sol sombre avec grille, zones teintées cyan et magenta.
+- **Scène de démonstration** : 3 000 unités par défaut, cyan à gauche et magenta à droite, avec les
+  8 formes rangées par rangs. Les deux armées avancent l'une vers l'autre et se poussent, sans combat.
+- **Caméras 2D et 3D** : déplacement en glissant (le sol suit le curseur), zoom vers le curseur
+  (molette ou pincer), rotation 3D (clic droit, Maj + glisser, A/E en AZERTY), ZQSD/flèches.
+  Boutons 2D, 3D, Cadrer, Pause, Recommencer.
+- **Compteur** : images/s, unités (total, cyan, magenta), ms/tick et ticks/s réels, nom du GPU.
+- **Banc d'essai** `?bench=N` (option `&camera=3d`) : 3 s de préchauffage, puis 10 s de mesure.
+  Résultat affiché en français, exposé dans `window.__RIP2_BENCH__` et écrit dans la console.
+  `npm run bench:sim` mesure la simulation seule sous Node.
+- 34 tests : générateur aléatoire, horloge, grille comparée à une recherche exhaustive, avancée,
+  vitesses, séparation, non-traversée, déterminisme, instantanés, maillages, caméras, couleurs,
+  banc d'essai.
+- `docs/ARCHITECTURE.md` et `dist/` commité.
+
+### Mesures réelles (machine de test : sandbox Arena, sans GPU)
+- **Machine** : VM Linux x86_64, Intel Xeon @ 2,60 GHz, **2 cœurs logiques**, 3 Go de RAM,
+  **aucun GPU**. Navigateur : Chromium 158 sans affichage. WebGL2 passe par **SwiftShader**
+  (rendu logiciel sur le processeur). Fenêtre 1280 × 720, densité de pixels 1.
+- Jeu servi depuis `dist/` en HTTP simple, ouvert par l'IP réseau et non par `localhost` :
+  `isSecureContext = false`, `SharedArrayBuffer` absent, console vide.
+
+| `?bench=` | Caméra | Images/s moyennes | Simulation (ms/tick) | Ticks/s (cible 30) | Ticks abandonnés |
+|---|---|---|---|---|---|
+| 5 000 | 2D | 7,5 | 1,98 | 30 | 0 |
+| 30 000 | 2D | 3,1 | 15,96 | 30 | 0 |
+| 5 000 | 3D | 4,0 | 2,11 | 30 | 0 |
+| 30 000 | 3D | 2,5 | 19,33 | 30 | 0 |
+
+Simulation seule sous Node 22 (`npm run bench:sim`, même machine, 20 s de bataille) :
+5 000 unités = 2,58 ms/tick (95e centile 3,43) ; 30 000 unités = 14,83 ms/tick
+(95e centile 19,63), soit 44 % du budget de 33,3 ms.
+
+**Lecture** : la simulation tient 30 Hz à 30 000 unités sur ce processeur, sans tick abandonné.
+Les images/s, en revanche, mesurent le rasteriseur logiciel SwiftShader, qui partage les 2 cœurs
+avec la simulation. Elles **ne disent rien** des objectifs « 60 images/s à 5 000 » et
+« 30 images/s à 30 000 » sur un PC avec carte graphique. Ces objectifs restent **non vérifiés**
+tant que `?bench=5000` et `?bench=30000` n'ont pas été lancés sur une vraie machine.
+Aucune valeur n'a été extrapolée.
+
+### Pas fait (hors étape 1)
+- Combat, statistiques des unités, ordres MARCHE/TENIR, Roi (étape 2).
+- Préparation, pinceaux, caméra SURVOL, vitesses x2/x4 (étape 3). Une pause simple existe déjà.
+- Pas de mesure sur un PC avec GPU (aucun n'était disponible).
+
+### Choix pris
+- WebGL2 brut plutôt que Three.js : 8 appels de dessin instanciés suffisent, pas de dépendance d'exécution.
+- Échelle : 1 unité de monde ≈ un pas de soldat (rayon du Cercle 0,4). Vitesse en jeu =
+  vitesse « cahier » × 0,6 (`MOVEMENT.echelleVitesse`). Rayons, hauteurs et masses sont des [Choix]
+  regroupés dans `src/data/units.ts`.
+- **2 passes de séparation** par tick. Avec une seule passe, environ 10 % des paires
+  s'interpénétraient de plus de moitié au moment du contact ; avec deux, aucune (mesuré à 3 000 unités).
+  Chaque paire est traitée une seule fois, ce qui a fait passer le tick de 29,5 à 15,5 ms
+  à 30 000 unités.
+- La convergence latérale décale l'armée entière (écart entre les deux centres) au lieu d'attirer
+  chaque soldat vers le centre adverse : cela évitait que l'armée se comprime sur elle-même.
+- Orientation affichée toujours tournée vers l'adversaire. Elle sert uniquement au rendu et
+  n'influence pas la simulation.
+- Le rythme des ticks affiché est mesuré avec l'horloge du worker (tick et temps dans l'en-tête),
+  pas à la réception des messages. Un premier banc affichait à tort jusqu'à 127 ticks/s, à cause
+  d'instantanés en retard reçus pendant la mesure. Corrigé, et couvert par un test.
+- Worker en module ES (`worker.format: 'es'`) : il faut un navigateur récent
+  (Chrome/Edge 80+, Firefox 114+, Safari 15+).
+- Touches par position physique (`event.code`) : ZQSD en AZERTY = WASD en QWERTY.
+
+### Problèmes connus
+- Sans combat, les armées finissent par se contourner et continuer jusqu'au bord opposé.
+  C'est attendu à cette étape ; le ciblage de l'ennemi le plus proche viendra à l'étape 2.
+- La 2e passe de séparation réutilise la grille du tick : une paire très proche d'une frontière de
+  case peut être manquée pour cette passe (effet négligeable, rattrapé au tick suivant).
+- La simulation n'alloue rien par tick. L'échange avec le rendu crée seulement l'enveloppe JS du
+  tampon transféré et une vue `Float32Array` : c'est inévitable sans `SharedArrayBuffer`.

@@ -8,6 +8,8 @@ docs/JOURNAL.md. Réalise la section « Travail demandé », rien d'autre, dans 
 Si docs/RETOURS_EQUILIBRAGE.md n'est pas encore réalisé, fais-le d'abord, dans un commit séparé.
 Annonce ton plan, respecte la « définition de terminé », mets à jour le cahier des charges
 (§4 et §5) et montre des captures.
+À la fin, commite et envoie sur GitHub tout ce que tu as fait (code, tests, docs, captures, dist/),
+puis confirme le numéro du dernier commit présent sur la branche.
 ```
 
 ## Travail demandé

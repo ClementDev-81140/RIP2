@@ -1,8 +1,12 @@
 // Format des échanges entre le thread principal et le worker de simulation.
 // Les instantanés sont des ArrayBuffer transférés (zéro copie) et recyclés en aller-retour :
 // aucun SharedArrayBuffer, compatible avec un service en HTTP simple.
+//
+// Disposition d'un instantané (Float32Array) :
+//   [en-tête HEADER_FLOATS] [unités : capacité × 6] [projectiles : capacité × 6] [événements : capacité × 6]
 
 import { KIND_COUNT } from '../data/units.ts';
+import type { BattleSetup } from './setup.ts';
 
 /** Nombre de flottants réservés à l'en-tête d'un instantané. */
 export const HEADER_FLOATS = 32;
@@ -24,22 +28,47 @@ export const H_GENERATION = 10;
 export const H_STEPS = 11;
 /** Temps écoulé côté worker depuis l'initialisation (s) : mesure du rythme réel des ticks. */
 export const H_SIM_TIME = 12;
+export const H_PROJ_COUNT = 13;
+export const H_EVENT_COUNT = 14;
+/** PHASE_* de world.ts. */
+export const H_PHASE = 15;
 /** Nombre d'unités de chaque forme : H_KIND_COUNTS + k. Les instances sont rangées par forme. */
 export const H_KIND_COUNTS = 16;
+/** Début (en flottants) de la zone des projectiles et des événements. */
+export const H_PROJ_OFFSET = 24;
+export const H_EVENT_OFFSET = 25;
+/** Temps de bataille (s). */
+export const H_BATTLE_TIME = 26;
+/** Valeur en or des survivants, puis valeur de départ, par équipe. */
+export const H_VALUE0 = 27;
+export const H_VALUE1 = 28;
+export const H_START_VALUE0 = 29;
+export const H_START_VALUE1 = 30;
+/** Morts depuis le début. */
+export const H_DEATHS = 31;
 
-/** Flottants par unité : prevX, prevY, x, y, orientation (rad), équipe. */
+/** Unités : prevX, prevY, x, y, orientation (rad), drapeaux (équipe + 2 × Roi). */
 export const INSTANCE_FLOATS = 6;
 export const INSTANCE_BYTES = INSTANCE_FLOATS * 4;
+/** Projectiles : prevX, prevY, x, y, hauteur, code (équipe + 2 × type). */
+export const PROJ_FLOATS = 6;
+export const PROJ_BYTES = PROJ_FLOATS * 4;
 
-export function snapshotFloats(capacity: number): number {
-  return HEADER_FLOATS + capacity * INSTANCE_FLOATS;
+/** Capacités dérivées du nombre d'unités. */
+export function projectileCapacity(units: number): number {
+  return Math.max(256, Math.ceil(units * 0.6));
+}
+export const EVENT_CAPACITY = 4096;
+
+export function snapshotFloats(units: number): number {
+  return HEADER_FLOATS + units * INSTANCE_FLOATS + projectileCapacity(units) * PROJ_FLOATS + EVENT_CAPACITY * 6;
 }
 
-if (H_KIND_COUNTS + KIND_COUNT > HEADER_FLOATS) throw new Error('En-tête trop petit');
+if (H_KIND_COUNTS + KIND_COUNT > H_PROJ_OFFSET) throw new Error('En-tête trop petit');
 
 /** Messages thread principal -> worker (hors ArrayBuffer rendus, envoyés seuls). */
 export type ToWorker =
-  | { readonly type: 'init'; readonly units: number; readonly seed: number }
+  | { readonly type: 'init'; readonly setup: BattleSetup }
   | { readonly type: 'pause'; readonly paused: boolean };
 
 /** Nombre d'instantanés en circulation entre les deux threads. */

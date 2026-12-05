@@ -21,6 +21,9 @@ export interface BenchResult {
   simulationMsParTick: number;
   ticksParSeconde: number;
   ticksAbandonnes: number;
+  /** Combat pendant la mesure : morts, projectiles en vol (maximum). */
+  mortsPendantMesure: number;
+  projectilesMax: number;
   resolution: string;
   gpu: string;
   coeursLogiques: number;
@@ -54,7 +57,18 @@ export class BenchRunner {
   private timeStart = 0;
   private tickEnd = 0;
   private timeEnd = 0;
+  private deathsNow = 0;
+  private deathsAtStart = -1;
+  private projMax = 0;
   result: BenchResult | null = null;
+
+  /** À appeler à chaque instantané : morts cumulées et projectiles en vol. */
+  onCombat(deaths: number, projectiles: number): void {
+    this.deathsNow = deaths;
+    if (this.phase !== 'mesure') return;
+    if (this.deathsAtStart < 0) this.deathsAtStart = deaths;
+    if (projectiles > this.projMax) this.projMax = projectiles;
+  }
 
   constructor(units: number) {
     this.units = units;
@@ -95,6 +109,7 @@ export class BenchRunner {
         this.phase = 'mesure';
         this.measureStartMs = nowMs;
         this.droppedAtStart = this.droppedNow;
+        this.deathsAtStart = this.deathsNow;
       }
       return false;
     }
@@ -127,6 +142,8 @@ export class BenchRunner {
         1,
       ),
       ticksAbandonnes: Math.max(0, this.droppedNow - this.droppedAtStart),
+      mortsPendantMesure: Math.max(0, this.deathsNow - Math.max(0, this.deathsAtStart)),
+      projectilesMax: this.projMax,
       resolution: info.resolution,
       gpu: info.gpu,
       coeursLogiques: navigator.hardwareConcurrency || 0,
@@ -150,6 +167,7 @@ export function formatBenchResult(r: BenchResult): string {
     `Images/s moyennes : ${fr(r.imagesParSeconde)} (sur ${fr(r.dureeMesureS)} s)`,
     `Image : médiane ${fr(r.imageMedianeMs)} ms · 95e centile ${fr(r.image95eCentileMs)} ms · pire ${fr(r.imagePireMs)} ms`,
     `Simulation : ${fr(r.simulationMsParTick)} ms/tick · ${fr(r.ticksParSeconde)} ticks/s (cible ${SIM.tickHz}) · abandonnés : ${fr(r.ticksAbandonnes)}`,
+    `Combat pendant la mesure : ${fr(r.mortsPendantMesure)} morts · jusqu'à ${fr(r.projectilesMax)} projectiles en vol`,
     `GPU : ${r.gpu}`,
     `Cœurs logiques : ${r.coeursLogiques}`,
     `Navigateur : ${r.navigateur}`,

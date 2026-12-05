@@ -1,59 +1,97 @@
 import { SIM } from '../data/battle.ts';
+import { COMBAT } from '../data/combat.ts';
 import { TEAM_PLAYER } from '../data/colors.ts';
 import { KIND_COUNT, MAX_UNIT_RADIUS } from '../data/units.ts';
+import { CombatScratch } from './combat.ts';
+import { EVENT_FLOATS, EventBuffer } from './events.ts';
 import { SpatialGrid } from './grid.ts';
+import { Projectiles } from './projectiles.ts';
 import {
+  EVENT_CAPACITY,
+  H_BATTLE_TIME,
   H_COUNT,
+  H_DEATHS,
   H_DROPPED,
+  H_EVENT_COUNT,
+  H_EVENT_OFFSET,
   H_GENERATION,
   H_KIND_COUNTS,
   H_MAX_X,
   H_MAX_Y,
   H_MIN_X,
   H_MIN_Y,
+  H_PHASE,
+  H_PROJ_COUNT,
+  H_PROJ_OFFSET,
   H_SIM_MS,
   H_SIM_TIME,
+  H_START_VALUE0,
+  H_START_VALUE1,
   H_STEPS,
   H_TEAM0,
   H_TEAM1,
   H_TICK,
+  H_VALUE0,
+  H_VALUE1,
   HEADER_FLOATS,
   INSTANCE_FLOATS,
+  PROJ_FLOATS,
+  projectileCapacity,
 } from './protocol.ts';
 import { Rng } from './rng.ts';
-import { spawnDemoBattle } from './spawn.ts';
-import { stepWorld } from './step.ts';
+import { type BattleSetup, setupUnitCount, spawnBattle } from './setup.ts';
+import { type StepContext, stepWorld } from './step.ts';
+import { TeamGrid } from './teamgrid.ts';
 import { World } from './world.ts';
 
 /**
  * Simulation pure (sans API de worker ni de DOM) : utilisable dans le worker,
  * dans les tests et dans un script Node sans affichage.
  */
-export class SimEngine {
+export class SimEngine implements StepContext {
   readonly world: World;
   readonly grid: SpatialGrid;
+  readonly teamGrid: TeamGrid;
+  readonly projectiles: Projectiles;
+  readonly events = new EventBuffer(EVENT_CAPACITY);
+  readonly scratch = new CombatScratch();
+  rng = new Rng(1);
   readonly dt = 1 / SIM.tickHz;
   private readonly kindCursor = new Int32Array(KIND_COUNT);
 
   constructor(capacity: number) {
     this.world = new World(capacity);
     this.grid = new SpatialGrid(capacity);
+    this.teamGrid = new TeamGrid(capacity);
+    this.projectiles = new Projectiles(projectileCapacity(capacity));
   }
 
-  /** Recrée la bataille de démonstration. Même (units, seed) = même bataille. */
-  reset(units: number, seed: number): void {
+  /** Crée un moteur dimensionné pour cette bataille et la met en place. */
+  static fromSetup(setup: BattleSetup): SimEngine {
+    const e = new SimEngine(Math.max(1, setupUnitCount(setup)));
+    e.reset(setup);
+    return e;
+  }
+
+  /** Met en place la bataille. Même setup (graine comprise) = même bataille. */
+  reset(setup: BattleSetup): void {
     const w = this.world;
-    spawnDemoBattle(w, Math.min(units, w.capacity), new Rng(seed));
+    this.rng = new Rng(setup.seed);
+    spawnBattle(w, setup, this.rng);
+    this.projectiles.clear();
+    this.events.clear();
     // Cases de 2 x rayon max : les voisins en contact sont toujours dans les 3x3 cases.
     this.grid.configure(w.minX, w.minY, w.maxX, w.maxY, 2 * MAX_UNIT_RADIUS);
+    this.teamGrid.configure(w.minX, w.minY, w.maxX, w.maxY, COMBAT.caseCiblage, COMBAT.facteurGrossier);
   }
 
   step(): void {
-    stepWorld(this.world, this.grid, this.dt);
+    stepWorld(this, this.dt);
   }
 
   /**
-   * Écrit l'état visible dans `out` (voir protocol.ts), instances regroupées par forme.
+   * Écrit l'état visible dans `out` (voir protocol.ts) : unités regroupées par forme,
+   * projectiles, puis événements accumulés depuis le dernier instantané (vidés ensuite).
    */
   pack(
     out: Float32Array,
@@ -67,11 +105,7 @@ export class SimEngine {
     const n = w.count;
     const cursor = this.kindCursor;
     cursor.fill(0);
-    let team0 = 0;
-    for (let i = 0; i < n; i++) {
-      cursor[w.kind[i]!]!++;
-      if (w.team[i] === TEAM_PLAYER) team0++;
-    }
+    for (let i = 0; i < n; i++) cursor[w.kind[i]!]!++;
     let offset = 0;
     for (let k = 0; k < KIND_COUNT; k++) {
       const c = cursor[k]!;
@@ -79,11 +113,13 @@ export class SimEngine {
       cursor[k] = offset;
       offset += c;
     }
+    const projOffset = HEADER_FLOATS + w.capacity * INSTANCE_FLOATS;
+    const eventOffset = projOffset + this.projectiles.capacity * PROJ_FLOATS;
     out[H_TICK] = w.tick;
     out[H_COUNT] = n;
     out[H_SIM_MS] = simMs;
-    out[H_TEAM0] = team0;
-    out[H_TEAM1] = n - team0;
+    out[H_TEAM0] = w.alive[0]!;
+    out[H_TEAM1] = w.alive[1]!;
     out[H_MIN_X] = w.minX;
     out[H_MIN_Y] = w.minY;
     out[H_MAX_X] = w.maxX;
@@ -92,6 +128,15 @@ export class SimEngine {
     out[H_GENERATION] = generation;
     out[H_STEPS] = steps;
     out[H_SIM_TIME] = simTimeS;
+    out[H_PHASE] = w.phase;
+    out[H_PROJ_OFFSET] = projOffset;
+    out[H_EVENT_OFFSET] = eventOffset;
+    out[H_BATTLE_TIME] = w.time;
+    out[H_VALUE0] = w.value[0]!;
+    out[H_VALUE1] = w.value[1]!;
+    out[H_START_VALUE0] = w.startValue[0]!;
+    out[H_START_VALUE1] = w.startValue[1]!;
+    out[H_DEATHS] = w.deaths;
 
     const posX = w.posX;
     const posY = w.posY;
@@ -102,17 +147,43 @@ export class SimEngine {
       const o = HEADER_FLOATS + slot * INSTANCE_FLOATS;
       const t = w.team[i]!;
       const forward = t === TEAM_PLAYER ? 1 : -1;
-      // Orientation (affichage seulement) : toujours tournée vers l'adversaire,
-      // inclinée selon le déplacement latéral.
-      let fx = velX[i]! * forward;
-      const minF = 0.5 * w.maxSpeed[i]!;
-      if (fx < minF) fx = minF;
+      // Orientation (affichage seulement) : dans le sens du déplacement, ou vers la cible à l'arrêt.
+      let hx = velX[i]!;
+      let hy = velY[i]!;
+      if (hx * hx + hy * hy < 0.04 * w.maxSpeed[i]! * w.maxSpeed[i]!) {
+        const tg = w.target[i]!;
+        if (tg >= 0) {
+          hx = posX[tg]! - posX[i]!;
+          hy = posY[tg]! - posY[i]!;
+        } else {
+          hx = forward;
+          hy = 0;
+        }
+      }
       out[o] = w.prevX[i]!;
       out[o + 1] = w.prevY[i]!;
       out[o + 2] = posX[i]!;
       out[o + 3] = posY[i]!;
-      out[o + 4] = Math.atan2(velY[i]!, fx * forward);
-      out[o + 5] = t;
+      out[o + 4] = Math.atan2(hy, hx);
+      out[o + 5] = t + 2 * w.king[i]!;
     }
+
+    const p = this.projectiles;
+    out[H_PROJ_COUNT] = p.count;
+    for (let q = 0; q < p.count; q++) {
+      const o = projOffset + q * PROJ_FLOATS;
+      out[o] = p.prevX[q]!;
+      out[o + 1] = p.prevY[q]!;
+      out[o + 2] = p.x[q]!;
+      out[o + 3] = p.y[q]!;
+      out[o + 4] = p.z[q]!;
+      out[o + 5] = p.team[q]! + 2 * p.type[q]!;
+    }
+
+    const ev = this.events;
+    out[H_EVENT_COUNT] = ev.count;
+    const evFloats = ev.count * EVENT_FLOATS;
+    for (let a = 0; a < evFloats; a++) out[eventOffset + a] = ev.data[a]!;
+    ev.clear();
   }
 }

@@ -6,8 +6,8 @@
     <meta name="color-scheme" content="dark" />
     <title>RIP2</title>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-DIT_bbIF.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DkdMYeqv.css">
+    <script type="module" crossorigin src="./assets/index-Crm1tTPV.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Byo26yBS.css">
   </head>
   <body>
     <canvas id="scene" aria-label="Champ de bataille"></canvas>
@@ -21,6 +21,10 @@
       <div class="ligne equipes">
         <span class="cyan" id="hud-cyan">–</span><span class="sep">·</span><span class="magenta" id="hud-magenta">–</span>
       </div>
+      <div class="ligne"><span class="cle">Bataille</span><span id="hud-bataille" class="val">–</span></div>
+      <div class="ligne"><span class="cle">Ordres</span><span id="hud-ordres" class="val">–</span></div>
+      <div class="ligne"><span class="cle">Valeur (or)</span><span id="hud-valeur" class="val">–</span></div>
+      <div class="ligne"><span class="cle">Projectiles</span><span id="hud-projectiles" class="val">–</span></div>
       <div class="ligne"><span class="cle">Simulation</span><span id="hud-sim" class="val">–</span></div>
       <div class="ligne petit"><span id="hud-gpu"></span></div>
     </div>
@@ -33,11 +37,23 @@
       <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
       <button id="btn-pause" type="button" title="Pause (Espace)">Pause</button>
       <button id="btn-recommencer" type="button" title="Recommencer (R)">Recommencer</button>
+      <button id="btn-duel" type="button" title="Composer un duel (T)">Duel</button>
+    </div>
+
+    <div id="duel" class="panel" hidden></div>
+
+    <div id="bandeau" class="panel" hidden>
+      <div id="bandeau-titre" class="bandeau-titre"></div>
+      <div id="bandeau-detail"></div>
+      <div class="actions">
+        <button id="bandeau-rejouer" type="button" class="principal">Rejouer</button>
+        <button id="bandeau-fermer" type="button">Fermer</button>
+      </div>
     </div>
 
     <div id="aide" class="panel petit">
       Glisser : déplacer · Molette / pincer : zoom · Clic droit glissé : pivoter (3D) ·
-      ZQSD / flèches : déplacer · A / E : pivoter · C : caméra · F : cadrer
+      ZQSD / flèches : déplacer · A / E : pivoter · C : caméra · F : cadrer · T : duel · R : rejouer
     </div>
 
     <div id="bench" class="panel" hidden>

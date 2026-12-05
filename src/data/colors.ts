@@ -27,6 +27,17 @@ export const SCENE_COLORS = {
   zoneTint: 0.035,
 } as const;
 
+/** Effets visuels du combat (projectiles, particules, Roi). Les teintes d'équipe restent cyan / magenta. */
+export const EFFECT_COLORS = {
+  /** Mélange vers le blanc de la couleur d'équipe pour les projectiles (0-1). */
+  projectileWhiten: 0.45,
+  /** Boulets et éclats d'explosion : gris clair neutre. */
+  explosion: '#c8ced6',
+  /** Halo du Roi : mélange vers le blanc de la couleur d'équipe (0-1) et opacité. */
+  kingWhiten: 0.55,
+  kingAuraAlpha: 0.16,
+} as const;
+
 /** Convertit « #RRGGBB » en composantes 0-1. */
 export function hexToRgb01(hex: string): [number, number, number] {
   const m = /^#([0-9a-fA-F]{6})$/.exec(hex);

@@ -20,6 +20,11 @@ export class Hud {
   private readonly magenta = el('hud-magenta');
   private readonly sim = el('hud-sim');
   private readonly gpu = el('hud-gpu');
+  private readonly battle = el('hud-bataille');
+  private readonly orders = el('hud-ordres');
+  private readonly value = el('hud-valeur');
+  private readonly projectiles = el('hud-projectiles');
+  private battleAt = 0;
 
   private windowStart = -1;
   private frames = 0;
@@ -40,6 +45,19 @@ export class Hud {
     this.units.textContent = fr(total);
     this.cyan.textContent = `${fr(team0)} cyan`;
     this.magenta.textContent = `${fr(team1)} magenta`;
+  }
+
+  setOrders(text: string): void {
+    this.orders.textContent = text;
+  }
+
+  /** État de la bataille (rafraîchi au plus toutes les HUD.refreshMs). */
+  setBattle(nowMs: number, timeS: number, phaseText: string, v0: number, s0: number, v1: number, s1: number, proj: number, force = false): void {
+    if (!force && nowMs - this.battleAt < HUD.refreshMs) return;
+    this.battleAt = nowMs;
+    this.battle.textContent = `${phaseText} · ${fr(timeS, 1)} s`;
+    this.value.textContent = `${fr(v0)}/${fr(s0)} · ${fr(v1)}/${fr(s1)}`;
+    this.projectiles.textContent = fr(proj);
   }
 
   onSnapshot(simMs: number, steps: number, tick: number, simTimeS: number): void {

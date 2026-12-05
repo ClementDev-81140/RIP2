@@ -36,3 +36,28 @@ export const BENCH = {
   /** Durée de la mesure (s). */
   measureS: 10,
 } as const;
+
+/** Effets visuels (affichage seulement, aucune influence sur la simulation). */
+export const EFFECTS = {
+  /** Particules simultanées au maximum (au-delà, les nouvelles sont ignorées). */
+  particleCapacity: 12000,
+  /** Éclats par mort (Roi : multiplié par kingBurst). */
+  deathFragments: 4,
+  kingBurst: 8,
+  /** Durée de vie d'un éclat (s), min / max. */
+  fragmentLife: [0.35, 0.8] as const,
+  /** Vitesse initiale d'un éclat (unités/s), min / max. */
+  fragmentSpeed: [1.5, 4.5] as const,
+  /** Taille d'un éclat en fraction du rayon de l'unité morte. */
+  fragmentSize: 0.35,
+  /** Freinage des éclats (fraction de vitesse perdue par seconde). */
+  fragmentDrag: 3,
+  /** Explosion : durée de l'onde (s) et nombre d'éclats. */
+  explosionLife: 0.4,
+  explosionFragments: 8,
+  /** Projectiles : demi-longueur et demi-largeur affichées, par type (flèche, boulet, carreau). */
+  projectileHalfLength: [0.45, 0.32, 0.9] as const,
+  projectileHalfWidth: [0.06, 0.32, 0.1] as const,
+  /** Taille minimale d'un projectile à l'écran (pixels), pour rester visible en dézoomant. */
+  projectileMinPixels: 1.2,
+} as const;

@@ -12,6 +12,7 @@ export interface InputActions {
   frame(): void;
   restart(): void;
   togglePause(): void;
+  toggleDuel(): void;
 }
 
 /**
@@ -110,7 +111,7 @@ export class CameraInput {
   };
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     this.keys.add(e.code);
     if (e.repeat) return;
     switch (e.code) {
@@ -122,6 +123,9 @@ export class CameraInput {
         break;
       case 'KeyR':
         this.actions.restart();
+        break;
+      case 'KeyT':
+        this.actions.toggleDuel();
         break;
       case 'Space':
         e.preventDefault();

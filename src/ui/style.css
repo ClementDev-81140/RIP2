@@ -182,6 +182,120 @@ button.actif {
   background: var(--fond);
 }
 
+#duel {
+  top: 52px;
+  right: 10px;
+  width: 350px;
+  max-height: calc(100% - 110px);
+  overflow-y: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.titre-ligne {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+button.fermer {
+  min-height: 0;
+  padding: 0 8px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.champ {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.champ select,
+.champ input {
+  flex: 1;
+  min-width: 0;
+}
+
+select,
+input[type='number'] {
+  font: inherit;
+  font-size: 12px;
+  color: #e6edf5;
+  background: #0d131b;
+  border: 1px solid var(--bord);
+  border-radius: 4px;
+  padding: 3px 5px;
+  min-height: 26px;
+}
+
+input[type='number'] {
+  width: 100%;
+  text-align: right;
+}
+
+.duel-grille {
+  display: grid;
+  grid-template-columns: 1fr 88px 88px;
+  gap: 4px 6px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.duel-grille .entete {
+  text-align: center;
+  font-weight: 700;
+}
+
+.duel-grille .forme {
+  font-size: 12px;
+  color: var(--texte-faible);
+  white-space: nowrap;
+}
+
+.duel-grille .case {
+  text-align: center;
+}
+
+.duel-grille .valeur {
+  font-size: 11px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+
+button.principal {
+  color: #e6edf5;
+  border-color: #4b5b6e;
+  background: #223042;
+}
+
+#bandeau {
+  bottom: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 300px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bandeau-titre {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+
+#bandeau .actions {
+  justify-content: center;
+}
+
 [hidden] {
   display: none !important;
 }
@@ -189,5 +303,9 @@ button.actif {
 @media (max-width: 700px) {
   #aide {
     display: none;
+  }
+  #duel {
+    width: calc(100% - 20px);
+    max-height: calc(100% - 200px);
   }
 }

@@ -5,13 +5,15 @@ layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec3 a_normal;
 layout(location = 2) in float a_edge;
 layout(location = 3) in vec4 i_pos;   // prevX, prevY, x, y
-layout(location = 4) in vec2 i_misc;  // orientation, équipe
+layout(location = 4) in vec2 i_misc;  // orientation, drapeaux (équipe + 2 × Roi)
 uniform mat4 u_viewProj;
 uniform float u_alpha;
 uniform float u_radius;
 uniform float u_minRadius;
 uniform float u_height;
 uniform vec3 u_teamColor[2];
+uniform float u_kingScale;
+uniform float u_kingWhiten;
 out vec3 v_color;
 out vec3 v_normal;
 out float v_edge;
@@ -19,11 +21,15 @@ void main() {
   vec2 p = mix(i_pos.xy, i_pos.zw, u_alpha);
   float c = cos(i_misc.x);
   float s = sin(i_misc.x);
-  vec2 l = a_pos.xy * max(u_radius, u_minRadius);
+  float king = step(1.5, i_misc.y);
+  float team = mod(i_misc.y, 2.0);
+  vec2 l = a_pos.xy * max(u_radius, u_minRadius) * mix(1.0, u_kingScale, king);
   vec3 world = vec3(p + vec2(c * l.x - s * l.y, s * l.x + c * l.y), a_pos.z * u_height);
   v_normal = vec3(c * a_normal.x - s * a_normal.y, s * a_normal.x + c * a_normal.y, a_normal.z);
-  v_color = i_misc.y < 0.5 ? u_teamColor[0] : u_teamColor[1];
+  v_color = team < 0.5 ? u_teamColor[0] : u_teamColor[1];
+  v_color = mix(v_color, vec3(1.0), king * u_kingWhiten);
   v_edge = a_edge;
+  world.z *= mix(1.0, u_kingScale, king);
   gl_Position = u_viewProj * vec4(world, 1.0);
 }
 `;

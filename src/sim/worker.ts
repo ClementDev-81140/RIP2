@@ -4,6 +4,7 @@ import { SIM } from '../data/battle.ts';
 import { FixedClock } from './clock.ts';
 import { SimEngine } from './engine.ts';
 import { SNAPSHOT_POOL, snapshotFloats, type ToWorker } from './protocol.ts';
+import { type BattleSetup, setupUnitCount } from './setup.ts';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -78,10 +79,11 @@ function loop(): void {
   timer = setTimeout(loop, paused ? 50 : clock.msUntilNextStep());
 }
 
-function init(units: number, seed: number): void {
+function init(setup: BattleSetup): void {
   generation++;
+  const units = Math.max(1, setupUnitCount(setup));
   engine = new SimEngine(units);
-  engine.reset(units, seed);
+  engine.reset(setup);
   snapshotBytes = snapshotFloats(units) * 4;
   for (let i = 0; i < pool.length; i++) pool[i] = new ArrayBuffer(snapshotBytes);
   clock.reset();
@@ -102,7 +104,7 @@ ctx.onmessage = (e: MessageEvent<ArrayBuffer | ToWorker>): void => {
   }
   switch (data.type) {
     case 'init':
-      init(data.units, data.seed);
+      init(data.setup);
       break;
     case 'pause':
       paused = data.paused;

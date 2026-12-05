@@ -23,7 +23,12 @@ npm run typecheck  # vérification TypeScript
 npm test           # tests Vitest
 npm run build      # reconstruit dist/ (à commiter)
 npm run preview    # sert dist/ comme le Raspberry Pi
-npm run bench:sim  # coût de la simulation seule, sans affichage
+npm run bench:sim  # coût de la simulation seule (combat compris), sans affichage
+npm run sim -- --cyan triangle:100 --magenta carre:100 --repetitions 3   # un duel sans affichage
+npm run sim -- --rapport --sortie docs/EQUILIBRE.md                     # équilibre à coût égal
 ```
-Banc d'essai dans le navigateur : ajouter `?bench=5000` ou `?bench=30000` à l'adresse
-(et `&camera=3d` pour la vue 3D).
+Dans le navigateur :
+- banc d'essai : ajouter `?bench=5000` ou `?bench=30000` à l'adresse (et `&camera=3d` pour la vue 3D) ;
+- duel de test : bouton « Duel » (touche T), ou une adresse comme
+  `?duel=triangle:100/carre:100&ordres=marche,tenir&roi=0,0&graine=42` ;
+- `?graine=N` change la graine de la grande bataille.

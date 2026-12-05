@@ -1,8 +1,10 @@
-import { SCENE_COLORS, TEAM_COLORS, hexToRgb01 } from '../data/colors.ts';
+import { EFFECT_COLORS, SCENE_COLORS, TEAM_COLORS, hexToRgb01 } from '../data/colors.ts';
+import { ROI } from '../data/combat.ts';
 import { CAMERA } from '../data/settings.ts';
 import { KIND_COUNT, UNITS } from '../data/units.ts';
 import { H_COUNT, H_KIND_COUNTS, HEADER_FLOATS, INSTANCE_BYTES, INSTANCE_FLOATS } from '../sim/protocol.ts';
 import type { Camera } from './camera.ts';
+import { Effects } from './effects.ts';
 import { GROUND_FS, GROUND_VS, UNIT_FS, UNIT_VS } from './shaders.ts';
 import { VERTEX_FLOATS, buildShapeMesh } from './shapes.ts';
 
@@ -59,6 +61,8 @@ export class Renderer {
   private instanceCount = 0;
   private readonly bounds = new Float32Array([-100, -100, 100, 100]);
   private readonly clearColor = hexToRgb01(SCENE_COLORS.background);
+  /** Projectiles, éclats et halos du Roi. */
+  readonly effects: Effects;
   /** Nombre d'appels de dessin lors de la dernière image. */
   drawCalls = 0;
 
@@ -103,6 +107,8 @@ export class Renderer {
     const c0 = hexToRgb01(TEAM_COLORS[0]);
     const c1 = hexToRgb01(TEAM_COLORS[1]);
     gl.uniform3fv(uniform(gl, this.unitProg, 'u_teamColor'), new Float32Array([...c0, ...c1]));
+    gl.uniform1f(uniform(gl, this.unitProg, 'u_kingScale'), ROI.rayon / UNITS[0]!.rayon);
+    gl.uniform1f(uniform(gl, this.unitProg, 'u_kingWhiten'), EFFECT_COLORS.kingWhiten);
     const l = [-0.35, -0.55, 0.76];
     const ll = Math.hypot(l[0]!, l[1]!, l[2]!);
     gl.uniform3f(this.uLightDir, l[0]! / ll, l[1]! / ll, l[2]! / ll);
@@ -166,6 +172,7 @@ export class Renderer {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
     gl.bindVertexArray(null);
+    this.effects = new Effects(gl);
   }
 
   setBounds(minX: number, minY: number, maxX: number, maxY: number): void {
@@ -188,6 +195,7 @@ export class Renderer {
       this.instanceCapacityBytes = bytes;
     }
     if (count > 0) gl.bufferSubData(gl.ARRAY_BUFFER, 0, snapshot, HEADER_FLOATS, count * INSTANCE_FLOATS);
+    this.effects.ingest(snapshot);
   }
 
   /** Ajuste la taille du canevas à l'affichage (plafonné à 2x la densité de pixels). */
@@ -223,6 +231,8 @@ export class Renderer {
     gl.bindVertexArray(this.groundVao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     this.drawCalls++;
+    this.effects.prepare(alpha);
+    this.drawCalls += this.effects.renderGround(camera);
 
     // Unités.
     if (this.instanceCount > 0) {
@@ -253,5 +263,6 @@ export class Renderer {
       }
       gl.bindVertexArray(null);
     }
+    this.drawCalls += this.effects.render(camera, alpha);
   }
 }

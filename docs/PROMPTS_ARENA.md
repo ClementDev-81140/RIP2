@@ -19,7 +19,7 @@ et confirme le numéro du dernier commit.
 ## État et ordre (6 décembre 2026)
 | Ordre | Étape ou demande | Document | État |
 |---|---|---|---|
-| 1 à 7 | Fondations, combat, préparation, progression, 50 niveaux, modes, bac à sable | sections ci-dessous | Faites, dans la Pull Request #2 (pas encore fusionnée) |
+| 1 à 8 | Fondations, combat, préparation, progression, 50 niveaux, modes, bac à sable, finitions (sons, options, succès, optimisation) | sections ci-dessous | Faites, dans la Pull Request #2 (pas encore fusionnée). Étape 8 : dernier commit `a514e08` |
 | | Retours : recrutement, ordres par groupe, chevauchements | `RETOURS_ETAPE4.md` | Faits |
 | | Retours : équilibrage (place, or) | `RETOURS_EQUILIBRAGE.md` | Faits |
 | | Retours : pinceau, gomme, ordres, aperçu, HÉROÏQUE | `RETOURS_PREPARATION.md` | Faits |
@@ -28,8 +28,10 @@ et confirme le numéro du dernier commit.
 | c | Étape 10 : fondations du multijoueur, 8 couleurs, défi par code | section « Étape 10 » | À faire |
 | d | Étape 11 : duel en ligne via le relais du Pi | section « Étape 11 » | À faire |
 | e | Étape 12 : 2 contre 2 et spectateurs | section « Étape 12 » | À faire |
-| f | Étape 8 : finitions (sons, optimisation, vérification finale) | section « Étape 8 » | À faire, en dernier pour couvrir aussi le multijoueur |
+| f | Vérification finale des modes en ligne : relancer `npm run parcours:finitions` étendu au duel et au 2 contre 2 en ligne, mesurer la fluidité, mettre à jour `docs/ECARTS.md` | section « Étape 8 » | À faire après l'étape 12 |
 | plus tard | Mêlée 3 à 8, chasse au Roi, siège, tournoi, bannissement, tactique à deux | `MULTIJOUEUR.md` | Prompts à rédiger |
+
+Les écarts encore ouverts après l'étape 8 sont dans `docs/ECARTS.md` (Pentagone faible, plafond HÉROÏQUE du niveau 5, Pluie de flèches toujours de l'arrière-gauche, MARCHE/TENIR partagé entre les modes, petit champ pour 30 000 unités, fluidité sur un vrai PC non mesurée).
 
 La conception du multijoueur (décisions, règles, tunnel Cloudflare) est dans `docs/MULTIJOUEUR.md`.
 

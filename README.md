@@ -1,7 +1,8 @@
 # RIP2
 
 Jeu de bataille automatique dans le navigateur : on peint son armée de formes **magenta**,
-on donne un ordre, et on regarde des milliers de soldats affronter l'armée **cyan**.
+on donne un ordre, et on regarde des milliers de soldats affronter l'armée **cyan**. L'interface
+est magenta, comme votre armée : tout ce qui est cyan appartient à l'ennemi.
 Projet personnel, inspiré du genre de *We March as One* (dux), avec code, visuels,
 sons, textes et niveaux originaux.
 

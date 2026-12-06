@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { CAMPAIGN } from '../src/data/campaign.ts';
-import { UI_COLORS, hexToRgbList } from '../src/data/colors.ts';
+import { UI_COLORS, contrastRatio, hexToRgbList } from '../src/data/colors.ts';
 import { SKILLS } from '../src/data/skills.ts';
 import { KIND_COUNT, kindIndex } from '../src/data/units.ts';
 import { SAVE_KEY } from '../src/progress/save.ts';
@@ -69,10 +69,15 @@ async function battle(page: Page): Promise<void> {
   await page.waitForTimeout(300);
 }
 
-// Couleurs attendues, tirées des données : joueur, ennemi et accent (les deux derniers sont cyan).
-const MAGENTA = `rgb(${hexToRgbList(UI_COLORS.joueur)})`;
-const CYAN = `rgb(${hexToRgbList(UI_COLORS.ennemi)})`;
-if (UI_COLORS.accent !== UI_COLORS.ennemi) throw new Error('parcours écrit pour accent = couleur de l’ennemi');
+// Couleurs attendues, tirées des données : joueur (magenta), ennemi (cyan), interface (= joueur).
+const rgb = (hex: string): string => `rgb(${hexToRgbList(hex)})`;
+const MAGENTA = rgb(UI_COLORS.joueur);
+const CYAN = rgb(UI_COLORS.ennemi);
+const ACCENT = rgb(UI_COLORS.accent);
+const CLAIR = rgb('#EEF3F8'); // --texte-fort : bordure de la forme choisie
+/** « rgb(r, g, b) » → « #RRGGBB » (pour contrastRatio). */
+const hex = (c: string): string =>
+  '#' + (c.match(/\d+/g) ?? []).slice(0, 3).map((v) => Number(v).toString(16).padStart(2, '0')).join('');
 
 // Sauvegarde de départ au format v1 (aucune couleur stockée), niveau 4 débloqué.
 const army = new Array<number>(KIND_COUNT).fill(0);
@@ -139,7 +144,11 @@ try {
 
     // 2. Préparation : couleurs du joueur (magenta) et de l'interface (cyan).
     ok((await color(page, 'html', '--joueur')).toLowerCase() === UI_COLORS.joueur.toLowerCase(), 'variable --joueur posée depuis les données');
-    ok((await color(page, '#btn-combattre', 'background-color')) === CYAN, 'COMBATTRE : accent cyan');
+    const fondC = await color(page, '#btn-combattre', 'background-color');
+    const texteC = await color(page, '#btn-combattre', 'color');
+    ok(fondC === ACCENT && ACCENT === MAGENTA, 'COMBATTRE : interface magenta (comme le joueur)', fondC);
+    const ratio = contrastRatio(hex(texteC), hex(fondC));
+    ok(ratio >= 4.5, 'COMBATTRE : contraste du texte WCAG AA', `${ratio.toFixed(2)}:1`);
     // Tuile disponible (une tuile épuisée, toute placée, est grisée exprès) : classe retirée le temps de la mesure.
     const tile = page.locator('#palette .tuile:not(.verrouille)').first();
     const tileStroke = await tile.evaluate((e) => {
@@ -151,7 +160,27 @@ try {
       return v;
     });
     ok(tileStroke === MAGENTA, 'icône des tuiles disponibles : magenta (armée du joueur)', tileStroke);
-    ok((await color(page, '.tuile.actif', 'border-color')) === CYAN, 'tuile sélectionnée : accent cyan');
+    const bordT = await color(page, '.tuile.actif', 'border-color');
+    const ombreT = await color(page, '.tuile.actif', 'box-shadow');
+    ok(bordT === CLAIR && ombreT.includes(ACCENT), 'tuile choisie : bordure claire contre l’icône magenta, anneau magenta', `${bordT} · ${ombreT.slice(0, 40)}`);
+    ok((await color(page, '.titre', 'color')) === ACCENT || (await page.locator('.titre').count()) === 0, 'titres de panneau : magenta');
+    // Focus clavier : contour magenta.
+    await page.locator('#btn-combattre').focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => {
+      const e = (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement;
+      const g = globalThis as unknown as { getComputedStyle(x: unknown): { outlineColor: string; outlineStyle: string } };
+      const st = g.getComputedStyle(e);
+      return `${st.outlineStyle} ${st.outlineColor}`;
+    });
+    ok(focus.includes('solid') && focus.includes(ACCENT), 'focus clavier : contour magenta', focus);
+    // Survol d'un bouton : bordure magenta.
+    await page.locator('#btn-ameliorations').hover();
+    await page.waitForTimeout(150);
+    const survol = await color(page, '#btn-ameliorations', 'border-color');
+    ok(survol.startsWith(`rgba(${hexToRgbList(UI_COLORS.accent)}`), 'survol : bordure magenta', survol);
+    await page.mouse.move(5, 400);
     ok((await color(page, '#cpt-barre-joueur', 'background-color')) === MAGENTA, 'mini-barre du joueur : magenta');
     ok((await color(page, '#cpt-barre-ennemi', 'background-color')) === CYAN, 'mini-barre de l’ennemi : cyan');
 
@@ -179,9 +208,39 @@ try {
     const outils = (await page.locator('#ed-outils').textContent()) ?? '';
     ok(outils.includes('Zone magenta') && outils.includes('Zone cyan') && outils.includes('Pinceau cyan'), 'outils : zone magenta (joueur), zone cyan et pinceau cyan (ennemi)');
     ok((await color(page, '.ed-forme .icone-forme', 'fill')) === CYAN, 'formes du pinceau ennemi : cyan');
+    const bordF = await color(page, '.ed-forme.actif', 'border-color');
+    const ombreF = await color(page, '.ed-forme.actif', 'box-shadow');
+    ok(bordF === CLAIR && ombreF.includes(ACCENT) && bordF !== CYAN, 'forme choisie du pinceau ennemi : icône cyan, bordure claire, anneau magenta', `${bordF} · ${ombreF}`);
+    // Outil « Zone cyan » (ennemie) ≠ interface : l'aperçu de l'éditeur reste cyan, l'interface magenta.
+    ok(CYAN !== ACCENT, 'zone et pinceau de l’ennemi (cyan) distincts de l’interface (magenta)');
     ok(((await page.locator('#atouts-joueur-tout').textContent()) ?? '').includes('magenta'), 'atouts : « Tout magenta » pour le joueur');
     const store = await dump(page);
     ok(Object.keys(before).every((k) => k in store), 'stockage intact après le Bac à sable');
+
+    // 5. Options, succès et menu principal : interface magenta.
+    await page.goto(`${base}?mode=campagne`);
+    await ready(page);
+    await page.locator('#btn-options').click();
+    await page.waitForTimeout(200);
+    ok((await color(page, '#options-titre', 'color')) === ACCENT, 'options : titre magenta');
+    ok((await color(page, '#opt-volume', 'accent-color')) === ACCENT, 'options : curseurs magenta');
+    await page.keyboard.press('Escape');
+    await page.locator('#btn-succes').click();
+    await page.waitForTimeout(200);
+    ok((await color(page, '#succes .titre', 'color')) === ACCENT, 'succès : titre magenta');
+    if ((await page.locator('.succes-barre > span').count()) > 0) ok((await color(page, '.succes-barre > span', 'background-color')) === ACCENT, 'succès : jauges magenta');
+    await page.keyboard.press('Escape');
+    await page.locator('#btn-menu-principal').click();
+    await page.waitForTimeout(300);
+    ok((await color(page, '#menu-titre', 'color')) === ACCENT, 'menu principal : titre magenta');
+    const nom = page.locator('.menu-mode.actif .menu-mode-nom');
+    const cn = await color(page, '.menu-mode.actif .menu-mode-nom', 'color');
+    const fn = await nom.evaluate((e) => {
+      const g = globalThis as unknown as { getComputedStyle(x: unknown): { backgroundColor: string } };
+      return g.getComputedStyle((e as unknown as { parentElement: unknown }).parentElement).backgroundColor;
+    });
+    const rn = contrastRatio(hex(cn), hex(fn));
+    ok(cn === rgb(UI_COLORS.accentClair) && rn >= 4.5, 'menu principal : mode choisi en magenta clair, contraste AA', `${cn} sur ${fn} : ${rn.toFixed(2)}:1`);
   }
   ok(errors.length === 0, 'console sans erreur', errors.join(' | '));
   console.log(`${passes} OK, ${fails} NON`);

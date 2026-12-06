@@ -18,7 +18,7 @@ quand RIP2 les applique tels quels.
 ### §2 Direction visuelle
 | Point | État | Détail |
 |---|---|---|
-| Joueur magenta `#FF2BD6`, ennemi cyan `#00E5FF`, interface cyan | conforme | Inversion de `docs/RETOURS_COULEURS.md` faite (JOURNAL, « Inversion des couleurs ») ; simulation identique au bit près. |
+| Joueur magenta `#FF2BD6`, ennemi cyan `#00E5FF`, interface magenta | conforme | Inversion puis interface magenta (`docs/RETOURS_COULEURS.md`, JOURNAL « Inversion des couleurs » et « Interface magenta ») ; texte sombre sur magenta 6,3:1 (WCAG AA) ; or gardé pour argent, pouvoirs, erreurs ; simulation identique au bit près. |
 | Neutres gris et désaturés | conforme | Effets : éclats d'explosion gris neutre ; la salve de victoire, la chute d'un Roi et les pouvoirs sont de la couleur de l'armée. |
 | Pas de chiffres de dégâts ni de barres de vie par soldat | conforme | Mini-barres seulement pour les grosses unités blessées (choix de l'étape 2). |
 | Formes reconnaissables en dézoomant | conforme | Contour, taille minimale à l'écran. |
@@ -111,5 +111,6 @@ Multijoueur et unités supplémentaires : non faits, comme prévu.
 | Combat, résultat, sons de la référence | non vérifiable (aucune capture) |
 
 ## Hors de l'étape 8 (signalé, pas fait)
-- Inversion des couleurs d'équipe (`docs/RETOURS_COULEURS.md`) : attend sa propre demande.
+- Inversion des couleurs d'équipe (`docs/RETOURS_COULEURS.md`) : faite depuis, puis interface
+  passée au magenta (JOURNAL).
 - Identité visuelle (logo, favicon, manifeste) : étape 9.

@@ -31,3 +31,33 @@ puis commite et envoie tout sur GitHub et confirme le numéro du dernier commit.
 - Tests : adapter ceux qui vérifient les couleurs ; un test montre que la simulation donne le
   même résultat qu'avant (mêmes graines, même issue) ; parcours navigateur sans erreur console.
 - Anciennes sauvegardes : elles ne stockent aucune couleur, vérifie qu'elles se chargent.
+
+# Interface magenta (6 décembre 2026, suite)
+
+Demande du propriétaire : après l'inversion, l'ennemi et l'interface étaient tous deux cyan. La
+couleur d'interface devient **magenta**, comme l'armée du joueur ; l'ennemi reste **cyan**.
+
+## Travail demandé
+- Menus, COMBATTRE, tuile sélectionnée, boutons actifs, bordures, jauges, titres, survols, focus
+  clavier, menu principal, options et succès : magenta. Uniquement par la variable CSS d'interface
+  et `src/data/colors.ts`, aucune couleur en dur.
+- Bac à sable : pinceau et zone de l'ennemi restent cyan, ceux du joueur magenta ; la forme choisie
+  reste lisible (pas de cyan sur bordure cyan ni de magenta sur bordure magenta).
+- L'or reste réservé aux pouvoirs et aux erreurs.
+- Contraste du texte sur les boutons magenta : WCAG AA.
+- Zone de déploiement ennemie bien distincte de l'interface.
+- Simulation identique (mêmes graines), captures refaites.
+
+## Réalisé
+- `UI_COLORS.accent` = couleur du joueur ; `accentClair` `#FF6BE2` (magenta éclairci de 30 %, pour
+  le texte sur fond `--actif`) ; `texteSurAccent` `#08060A` (texte sur fond magenta : 6,31:1 ; le
+  blanc ne passe pas l’AA : 3,20:1) ; `or` `#E6C86E` (argent, prix, pouvoirs, erreurs, seuils).
+- Succès, annonces et indices de mode passent de l'or au magenta (ce sont de l'interface) ; l'or
+  garde l'argent, les étoiles, les pouvoirs du Commandement et les alertes.
+- **Forme ou tuile choisie** : bordure claire (`--texte-fort`) et anneau magenta à l'extérieur.
+  L'icône garde sa couleur d'équipe (magenta pour le joueur, cyan pour le pinceau ennemi) : ni
+  magenta sur magenta, ni cyan sur cyan.
+- Zone et pinceau ennemis restent cyan (`tint(ENNEMI)`) : teinte opposée à l'interface (écart de
+  teinte ≥ 90° vérifié par test entre ennemi, interface et or).
+- Avant/après : `docs/captures/couleurs-avant-*` (a514e08), `couleurs-interface-cyan-*` (6500c0d),
+  `couleurs-apres-*` (interface magenta), mêmes vues et mêmes graines.

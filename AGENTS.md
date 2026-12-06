@@ -27,7 +27,9 @@
 - Tout est créé ici : aucun fichier, code, son, musique, police, logo, texte ou niveau
   extrait ou recopié du jeu original.
 - Couleurs : joueur = magenta `#FF2BD6`, ennemi = cyan `#00E5FF` ; interface (boutons, sélection,
-  accents) cyan. Aucun bleu/rouge d'équipe. Valeurs dans `src/data/colors.ts` seulement (le CSS les
+  accents, titres, focus, survol) **magenta**, comme le joueur ; texte sombre `#08060A` sur fond
+  magenta (contraste WCAG AA vérifié par test). Or `#E6C86E` réservé à l'argent, aux pouvoirs et aux
+  erreurs. Rien d'interface en cyan : le cyan désigne toujours l'ennemi. Aucun bleu/rouge d'équipe. Valeurs dans `src/data/colors.ts` seulement (le CSS les
   reçoit par `--joueur`, `--ennemi`, `--accent`) ; dans le code, dire `joueur` / `ennemi`, jamais
   le nom d'une couleur.
 

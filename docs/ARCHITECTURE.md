@@ -237,9 +237,12 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
 
 ## Règles à garder
 - Toute valeur d'équilibrage ou de couleur va dans `src/data/`.
-- Magenta `#FF2BD6` = joueur, cyan `#00E5FF` = ennemi, cyan = interface. Valeurs dans
+- Magenta `#FF2BD6` = joueur, cyan `#00E5FF` = ennemi, magenta = interface (texte sombre
+  `UI_COLORS.texteSurAccent` sur fond magenta, contraste AA testé par `contrastRatio`), or =
+  argent, pouvoirs, erreurs. Valeurs dans
   `src/data/colors.ts` (`TEAM_COLORS`, `UI_COLORS`, calques dérivés par `tint`) ; `src/ui/theme.ts`
-  les recopie dans les variables CSS `--joueur`, `--ennemi`, `--accent` au démarrage. Dans le code :
+  les recopie dans les variables CSS `--joueur`, `--ennemi`, `--accent`, `--accent-clair`,
+  `--texte-sur-accent`, `--or` au démarrage. Dans le code :
   `joueur` / `ennemi` (`Winner`, `PHASE_VICTOIRE_JOUEUR`, classes `.joueur`), jamais une couleur.
 - Pas de CDN, de police distante, de service worker ni d'API réservée au HTTPS. `base: './'`.
 - Après toute modification : `npm run typecheck && npm test && npm run build`, puis commiter `dist/`.

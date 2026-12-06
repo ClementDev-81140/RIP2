@@ -1,5 +1,6 @@
 // Couleurs de RIP2. Règle absolue : joueur = magenta, ennemi = cyan (inversées à la demande du
-// propriétaire, docs/RETOURS_COULEURS.md) ; l'interface (boutons, sélection, accents) est cyan.
+// propriétaire, docs/RETOURS_COULEURS.md) ; l'interface (boutons, sélection, accents) est magenta,
+// comme le joueur ; l'or est réservé à l'argent, aux pouvoirs du Commandement et aux erreurs.
 // Les neutres (sol, grille, bordures) sont des gris sombres désaturés.
 // Toutes les couleurs d'équipe dérivent de TEAM_COLORS : changer ces deux valeurs suffit.
 
@@ -29,6 +30,24 @@ export function tintRgb(hex: string, whiten: number): string {
   return `${w(r)}, ${w(g)}, ${w(b)}`;
 }
 
+/** Couleur `hex` éclaircie vers le blanc, en « #RRGGBB ». */
+export function tintHex(hex: string, whiten: number): string {
+  return '#' + tintRgb(hex, whiten).split(', ').map((c) => Number(c).toString(16).padStart(2, '0').toUpperCase()).join('');
+}
+
+/** Luminance relative WCAG 2.x d'une couleur « #RRGGBB ». */
+export function luminance(hex: string): number {
+  const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = hexToRgb01(hex);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** Rapport de contraste WCAG entre deux couleurs « #RRGGBB » (1 à 21 ; AA texte normal : 4,5). */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 /** Couleur `hex` éclaircie vers le blanc, en rgba() d'opacité `alpha`. */
 export function tint(hex: string, whiten: number, alpha: number): string {
   return `rgba(${tintRgb(hex, whiten)}, ${alpha})`;
@@ -38,17 +57,25 @@ const JOUEUR = TEAM_COLORS[TEAM_PLAYER];
 const ENNEMI = TEAM_COLORS[TEAM_ENEMY];
 
 /**
- * Couleurs de l'interface HTML, recopiées dans les variables CSS au démarrage (`--accent`,
- * `--accent-clair`, `--joueur`, `--ennemi` et les versions `-rgb`, voir applyUiColors). Le CSS garde les mêmes valeurs par défaut
- * (vérifié par un test) pour le tout premier affichage.
+ * Couleurs de l'interface HTML, recopiées dans les variables CSS au démarrage par
+ * src/ui/theme.ts (`--accent`, `--accent-clair`, `--texte-sur-accent`, `--joueur`, `--ennemi`,
+ * `--or` et les versions `-rgb`). Le CSS garde les mêmes valeurs par défaut (vérifié par un test)
+ * pour le tout premier affichage.
  */
 export const UI_COLORS = {
-  /** Interface : boutons actifs, curseurs, COMBATTRE, sélection d'une tuile, logo. [RETOURS_COULEURS] */
-  accent: '#00E5FF',
+  /**
+   * Interface : menus, COMBATTRE, tuile choisie, boutons actifs, bordures, jauges, titres, survols,
+   * focus clavier, options, succès. Magenta, comme l'armée du joueur. [RETOURS_COULEURS]
+   */
+  accent: JOUEUR,
   /** Accent éclairci : COMBATTRE survolé. */
-  accentClair: '#5FF0FF',
+  accentClair: tintHex(JOUEUR, 0.3),
+  /** Texte posé sur un fond d'accent (COMBATTRE) : quasi noir, contraste WCAG AA vérifié par un test. */
+  texteSurAccent: '#08060A',
   joueur: JOUEUR,
   ennemi: ENNEMI,
+  /** Or : argent (or, prix, étoiles), pouvoirs du Commandement, alertes et erreurs. Jamais l'interface. */
+  or: '#E6C86E',
 } as const;
 
 export const SCENE_COLORS = {

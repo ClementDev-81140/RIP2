@@ -1,11 +1,23 @@
 // Inversion des couleurs d'équipe (docs/RETOURS_COULEURS.md) : joueur magenta, ennemi cyan,
-// interface cyan ; aucune couleur d'équipe en dur hors des données ; la simulation n'a pas bougé.
+// interface magenta comme le joueur, or pour l'argent, les pouvoirs et les erreurs ; aucune couleur d'équipe en dur hors des données ; la simulation n'a pas bougé.
 /// <reference types="node" />
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FIELD, SIM } from '../src/data/battle.ts';
 import { CAMPAIGN } from '../src/data/campaign.ts';
-import { COMMAND_COLORS, EDITOR_COLORS, PREP_COLORS, TEAM_COLORS, TEAM_ENEMY, TEAM_NAMES, TEAM_PLAYER, UI_COLORS, tint } from '../src/data/colors.ts';
+import {
+  COMMAND_COLORS,
+  EDITOR_COLORS,
+  PREP_COLORS,
+  TEAM_COLORS,
+  TEAM_ENEMY,
+  TEAM_NAMES,
+  TEAM_PLAYER,
+  UI_COLORS,
+  contrastRatio,
+  hexToRgb01,
+  tint,
+} from '../src/data/colors.ts';
 import { maxArmySetup } from '../src/progress/maxarmy.ts';
 import { SAVE_KEY, parseSave } from '../src/progress/save.ts';
 import { parseAchievements } from '../src/progress/succes.ts';
@@ -38,8 +50,10 @@ describe('Couleurs d’équipe inversées', () => {
     expect(TEAM_NAMES).toEqual(['Magenta', 'Cyan']);
   });
 
-  it('interface cyan ; calques de pose et d’ordres dérivés de la couleur du joueur', () => {
-    expect(UI_COLORS.accent).toBe(CYAN);
+  it('interface magenta comme le joueur ; calques de pose et d’ordres dérivés de la couleur du joueur', () => {
+    expect(UI_COLORS.accent).toBe(MAGENTA);
+    expect(UI_COLORS.accent).toBe(TEAM_COLORS[TEAM_PLAYER]);
+    expect(UI_COLORS.accentClair).toBe('#FF6BE2');
     expect(UI_COLORS.joueur).toBe(MAGENTA);
     expect(UI_COLORS.ennemi).toBe(CYAN);
     expect(PREP_COLORS.pinceau).toBe('rgba(255, 43, 214, 0.9)');
@@ -69,7 +83,7 @@ describe('Couleurs d’équipe inversées', () => {
     expect(files).toContain('index.html');
     expect(files).toContain('src/ui/style.css');
     expect(files).toContain('src/render/shaders.ts');
-    const team = /00e5ff|ff2bd6|0,\s*229,\s*255|255,\s*43,\s*214|5ff0ff|150,\s*242,\s*255|120,\s*240,\s*255/i;
+    const team = /00e5ff|ff2bd6|0,\s*229,\s*255|255,\s*43,\s*214|5ff0ff|ff6be2|031418|08060a|e6c86e|230,\s*200,\s*110|150,\s*242,\s*255|120,\s*240,\s*255/i;
     const bad: string[] = [];
     for (const f of files) {
       if (f.startsWith('src/data/')) continue;
@@ -80,6 +94,64 @@ describe('Couleurs d’équipe inversées', () => {
       });
     }
     expect(bad).toEqual([]);
+  });
+
+  it('contraste WCAG AA : texte sur les boutons magenta, texte magenta sur les fonds sombres', () => {
+    const css = source('src/ui/style.css');
+    const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    const v = (k: string): string => new RegExp(`--${k}:\\s*(#[0-9a-fA-F]{6});`).exec(root)?.[1] ?? '';
+    // COMBATTRE (fond accent, puis accent éclairci au survol) : texte quasi noir.
+    expect(contrastRatio(UI_COLORS.texteSurAccent, UI_COLORS.accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(UI_COLORS.texteSurAccent, UI_COLORS.accentClair)).toBeGreaterThanOrEqual(4.5);
+    // Le blanc sur magenta ne passerait pas : d'où le texte sombre.
+    expect(contrastRatio('#FFFFFF', UI_COLORS.accent)).toBeLessThan(4.5);
+    // Texte magenta (titres, menu, coûts acquis, Renforts) sur les fonds de l'interface.
+    for (const fond of ['fond', 'bouton', 'bouton-survol']) {
+      expect(v(fond), fond).not.toBe('');
+      expect(contrastRatio(UI_COLORS.accent, v(fond)), fond).toBeGreaterThanOrEqual(4.5);
+    }
+    // Fond actif (mode choisi du menu principal) : l'accent pur n'y suffit pas, l'accent éclairci oui.
+    expect(contrastRatio(UI_COLORS.accent, v('actif'))).toBeLessThan(4.5);
+    expect(contrastRatio(UI_COLORS.accentClair, v('actif'))).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(/\.menu-mode\.actif \.menu-mode-nom \{[^}]*color: var\(--accent-clair\)/);
+    // Nœud acquis de l'arbre : coût magenta sur un fond teinté à 10 % d'accent (au-dessus du panneau).
+    const mix = (a: string, b: string, t: number): string => {
+      const [ra, ga, ba] = hexToRgb01(a);
+      const [rb, gb, bb] = hexToRgb01(b);
+      return '#' + [ra + (rb - ra) * t, ga + (gb - ga) * t, ba + (bb - ba) * t].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+    };
+    expect(contrastRatio(UI_COLORS.accent, mix('#0c1118', UI_COLORS.accent, 0.1))).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(/button\.combattre \{[^}]*color: var\(--texte-sur-accent\)/);
+  });
+
+  it('la zone de l’ennemi se distingue de l’interface (teinte opposée), l’or reste à part', () => {
+    const hue = (hex: string): number => {
+      const [r, g, b] = hexToRgb01(hex);
+      const mx = Math.max(r, g, b);
+      const d = mx - Math.min(r, g, b);
+      const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return (h * 60 + 360) % 360;
+    };
+    const ecart = (a: string, b: string): number => Math.min(Math.abs(hue(a) - hue(b)), 360 - Math.abs(hue(a) - hue(b)));
+    expect(EDITOR_COLORS.zoneEnnemie).toBe(tint(UI_COLORS.ennemi, 0, 0.95));
+    expect(ecart(UI_COLORS.ennemi, UI_COLORS.accent)).toBeGreaterThan(90);
+    expect(ecart(UI_COLORS.or, UI_COLORS.accent)).toBeGreaterThan(90);
+    expect(ecart(UI_COLORS.or, UI_COLORS.ennemi)).toBeGreaterThan(90);
+    // L'or : alertes, argent, pouvoirs ; plus de succès dorés (interface).
+    const css = source('src/ui/style.css');
+    expect(css).toMatch(/\.alerte \{[^}]*var\(--or\)/);
+    expect(css).toMatch(/\.cmd-cout \{[^}]*var\(--or\)/);
+    expect(css).toMatch(/\.annonce-titre \{[^}]*var\(--accent\)/);
+    expect(COMMAND_COLORS.pouvoirRgb).toBe('255, 220, 120');
+  });
+
+  it('forme choisie lisible : bordure claire contre l’icône, anneau d’accent (tuiles et pinceau ennemi)', () => {
+    const css = source('src/ui/style.css');
+    for (const sel of ['.tuile.actif', '.ed-forme.actif']) {
+      const b = new RegExp(`\\${sel.replace('.actif', '\\.actif')} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+      expect(b, sel).toContain('border-color: var(--texte-fort)');
+      expect(b, sel).toMatch(/0 0 0 1px var\(--accent\)/);
+    }
   });
 
   it('les classes et identifiants du HTML ne nomment plus de couleur d’équipe', () => {

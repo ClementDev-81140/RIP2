@@ -1,5 +1,56 @@
 # Journal de construction de RIP2
 
+## Interface magenta (2026-12-06)
+
+Demande (suite de `docs/RETOURS_COULEURS.md`) : la couleur d'interface devient **magenta** comme
+l'armée du joueur ; l'ennemi reste **cyan** ; l'or reste aux pouvoirs et aux erreurs. Règle le
+premier point « À signaler » de l'entrée précédente (ennemi et interface de même couleur).
+
+### Fait
+- **Données** (`src/data/colors.ts`) : `UI_COLORS.accent` = couleur du joueur, `accentClair`
+  `#FF6BE2` (calculé par `tintHex`), `texteSurAccent` `#08060A`, `or` `#E6C86E`. Nouveaux
+  utilitaires `tintHex`, `luminance`, `contrastRatio` (formules WCAG 2.x). `src/ui/theme.ts`
+  recopie aussi `--texte-sur-accent`, `--or`, `--or-rgb` ; les valeurs par défaut du CSS restent
+  identiques aux données (test).
+- **CSS** : tout ce qui suivait `--accent` devient magenta sans autre changement (boutons actifs,
+  bordures, curseurs, jauges, COMBATTRE, menu, arbre). En plus :
+  - survol : bordure magenta ; focus clavier (`:focus-visible`) : contour magenta de 2 px ;
+  - titres de panneau (`.titre`) et titre du menu principal en magenta ;
+  - texte de COMBATTRE (et des fonds magenta) en `--texte-sur-accent` ;
+  - succès obtenus, annonce de succès, état des modes du menu, indices de mode : de l'or vers
+    l'accent (ce sont de l'interface) ; l'or garde argent, prix, étoiles, pouvoirs du Commandement,
+    seuil HÉROÏQUE, places pleines, alertes ;
+  - nom du mode choisi au menu en `--accent-clair` : le magenta pur n'a que 4,43:1 sur `--actif`.
+- **Forme ou tuile choisie** : bordure claire `--texte-fort` et anneau magenta à l'extérieur, au
+  lieu d'une bordure de la couleur d'accent. L'icône garde la couleur de son armée : la tuile
+  magenta du joueur n'est pas magenta sur magenta, la forme cyan du pinceau ennemi n'est plus cyan
+  sur cyan.
+- **Bac à sable** : zone et pinceau de l'ennemi restent cyan (`tint(ENNEMI)`), ceux du joueur
+  magenta. La zone ennemie est donc de la teinte opposée à l'interface (deuxième point « À
+  signaler » de l'entrée précédente : réglé sans la neutraliser).
+- **Captures** : les 79 captures des parcours dans `docs/captures/` refaites ; trois séries comparables
+  (`couleurs-avant-*` sur a514e08, `couleurs-interface-cyan-*` sur 6500c0d, `couleurs-apres-*`),
+  avec deux vues de plus : menu principal et options.
+
+### Vérifié
+- Contraste WCAG (test `tests/couleurs.test.ts`) : texte sombre sur magenta 6,31:1 (sur magenta
+  clair 8,12:1) ; le blanc sur magenta ne passe pas (3,20:1). Magenta sur les fonds sombres : de
+  6,31 à 4,95:1 ; sur `--actif`, magenta clair 5,70:1. Écart de teinte ≥ 90° entre ennemi,
+  interface et or.
+- `npm run typecheck`, `npm test` (375 tests), `npm run build`.
+- **Simulation identique** : `npm run sim:empreinte` donne les six mêmes empreintes (c9ea58b5,
+  21b26386, 1a07a896, f6a764b6, 3746b46c, 3842df03) ; les batailles à graine fixe de
+  `tests/couleurs.test.ts` donnent la même issue.
+- `npm run parcours:couleurs` : 33 contrôles (COMBATTRE magenta et contraste AA, tuile choisie,
+  titres, focus clavier, survol, forme choisie du pinceau ennemi, zone ennemie distincte, options,
+  succès, menu principal, ancienne sauvegarde, console sans erreur).
+- Autres parcours sans erreur console : Bac à sable 52, finitions 51, modes 48, préparation 47,
+  retours 58, équilibrage 23, étape 4 49, étape 5 29, chevauchements 77, étape 3 41.
+
+### À signaler
+- Le logo (`public/logo.svg`, losange `#FF00FF`) est maintenant de la même famille que
+  l'interface et le joueur ; alignement exact laissé à l'étape 9.
+
 ## Inversion des couleurs (2026-12-06)
 
 Demande (`docs/RETOURS_COULEURS.md`, point a de PROMPTS_ARENA) : le joueur devient **magenta**

@@ -16,7 +16,9 @@ rapportent de l'or même en cas de défaite ; les soldats tombés reviennent à 
 - Joueur **magenta `#FF2BD6`**, ennemi **cyan `#00E5FF`** (inversion demandée dans
   `docs/RETOURS_COULEURS.md`) ; unités, projectiles, particules, mini-barres, zones de déploiement,
   liseré des murs et portes, aperçus de pose, flèches d'ordres, jauges, tuiles et pouvoirs suivent
-  la même règle. Interface (boutons actifs, sélection, curseurs, COMBATTRE) : **cyan**.
+  la même règle. Interface (boutons actifs, sélection, curseurs, COMBATTRE, titres, focus) :
+  **magenta** comme le joueur, texte sombre sur fond magenta (WCAG AA) ; le cyan ne désigne que
+  l'ennemi ; or pour l'argent, les pouvoirs et les erreurs.
 - Neutres (terrain, murs, eau) : gris et tons sombres désaturés, bien distincts des deux équipes [Choix].
 - Pas de chiffres de dégâts ni de barres de vie sur chaque soldat [Fans].
 - La forme doit rester reconnaissable en dézoomant (contour, taille).

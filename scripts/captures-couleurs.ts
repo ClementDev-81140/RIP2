@@ -1,11 +1,12 @@
 /**
  * Captures avant/après de l'inversion des couleurs (docs/RETOURS_COULEURS.md) : mêmes vues, mêmes
  * graines. Préparation de campagne (tuiles, zones, jauge, flèche d'ordre), combat, résultat, arbre
- * des améliorations, éditeur du Bac à sable, Commandement (pouvoir visé), duel.
+ * des améliorations, menu principal, options, éditeur du Bac à sable, Commandement (pouvoir
+ * visé), duel.
  *
  * Usage : npm run build && npm run preview, puis
  *   node scripts/captures-couleurs.ts [url] [dossier] [préfixe]
- * (préfixe : « avant » ou « apres »). Lanceur personnalisé : RIP2_LANCEUR (voir parcours-etape3.ts).
+ * (préfixe : « avant », « interface-cyan » ou « apres »). Lanceur personnalisé : RIP2_LANCEUR (voir parcours-etape3.ts).
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { CAMPAIGN } from '../src/data/campaign.ts';
@@ -112,6 +113,19 @@ try {
   await page.locator('#btn-ameliorations').click();
   await page.waitForTimeout(400);
   await shot(page, 'ameliorations');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+
+  // Menu principal et options (couleur de l'interface).
+  await page.locator('#btn-menu-principal').click();
+  await page.waitForTimeout(400);
+  await shot(page, 'menu');
+  await page.locator('#menu-modes [data-jeu="campagne"]').click().catch(() => page.keyboard.press('Escape'));
+  await page.waitForTimeout(300);
+  await page.locator('#btn-options').click();
+  await page.waitForTimeout(300);
+  await page.locator('#opt-volume').focus();
+  await shot(page, 'options');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
 

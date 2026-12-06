@@ -8,10 +8,13 @@ export function uiColorVars(): Record<string, string> {
     '--accent': UI_COLORS.accent,
     '--accent-rgb': hexToRgbList(UI_COLORS.accent),
     '--accent-clair': UI_COLORS.accentClair,
+    '--texte-sur-accent': UI_COLORS.texteSurAccent,
     '--joueur': UI_COLORS.joueur,
     '--joueur-rgb': hexToRgbList(UI_COLORS.joueur),
     '--ennemi': UI_COLORS.ennemi,
     '--ennemi-rgb': hexToRgbList(UI_COLORS.ennemi),
+    '--or': UI_COLORS.or,
+    '--or-rgb': hexToRgbList(UI_COLORS.or),
   };
 }
 

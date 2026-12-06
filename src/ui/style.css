@@ -1,15 +1,17 @@
 /*
  * Interface de RIP2. Toutes les tailles sont en rem : la taille de base suit celle de l'écran,
  * de 1280x720 (~13 px) à la 4K (32 px au plus), pour garder les mêmes proportions partout.
- * Couleurs d'équipe : --joueur (magenta) et --ennemi (cyan) ; --accent (cyan) pour l'interface
- * (boutons actifs, sélection, curseurs). Le reste est neutre. Ces valeurs par défaut sont
+ * Couleurs d'équipe : --joueur (magenta) et --ennemi (cyan) ; --accent (magenta, comme le joueur)
+ * pour l'interface (menus, boutons actifs, sélection, curseurs, focus, survols, titres, succès) ;
+ * --or pour l'argent, les pouvoirs du Commandement et les erreurs. Le reste est neutre. Ces valeurs par défaut sont
  * remplacées au démarrage par celles de src/data/colors.ts (UI_COLORS) : n'en changer qu'ici ne
  * suffit pas, et un test vérifie qu'elles restent identiques.
  */
 :root {
-  --accent: #00e5ff;
-  --accent-rgb: 0, 229, 255;
-  --accent-clair: #5ff0ff;
+  --accent: #ff2bd6;
+  --accent-rgb: 255, 43, 214;
+  --accent-clair: #ff6be2;
+  --texte-sur-accent: #08060a;
   --joueur: #ff2bd6;
   --joueur-rgb: 255, 43, 214;
   --ennemi: #00e5ff;
@@ -26,8 +28,9 @@
   --bouton-survol: #1a2330;
   --actif: #1f2c3c;
   --cible: 2.4rem;
-  /* Or (monnaie) : jaune pâle, ni bleu ni rouge. */
+  /* Or : argent, pouvoirs du Commandement, erreurs ; jaune pâle, ni bleu ni rouge. */
   --or: #e6c86e;
+  --or-rgb: 230, 200, 110;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--texte);
 }
@@ -130,10 +133,14 @@ button {
 
 button:hover:not(:disabled) {
   background: var(--bouton-survol);
+  border-color: rgba(var(--accent-rgb), 0.55);
 }
 
-button:focus-visible {
-  outline: 2px solid var(--texte-fort);
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -818,10 +825,12 @@ button.tuile-debloquer {
 }
 
 .tuile.actif {
-  border-color: var(--accent);
+  /* Forme choisie : bordure claire contre l'icône (jamais magenta sur magenta), anneau et halo d'accent. */
+  border-color: var(--texte-fort);
+  background: rgba(var(--accent-rgb), 0.1);
   box-shadow:
-    inset 0 0 0 1px var(--accent),
-    0 0 0.8rem rgba(var(--accent-rgb), 0.25);
+    0 0 0 1px var(--accent),
+    0 0 0.8rem rgba(var(--accent-rgb), 0.35);
 }
 
 .tuile.epuise .tuile-compte {
@@ -886,7 +895,7 @@ button.combattre {
   font-size: 1.3rem;
   font-weight: 900;
   letter-spacing: 0.14em;
-  color: #031418;
+  color: var(--texte-sur-accent);
   background: var(--accent);
   border-color: var(--accent);
   box-shadow: 0 0 1.2rem rgba(var(--accent-rgb), 0.35);
@@ -1022,7 +1031,7 @@ button.combattre:disabled {
   font-weight: 800;
   letter-spacing: 0.14em;
   font-size: 1.05rem;
-  color: var(--texte-fort);
+  color: var(--accent);
 }
 
 .titre-ligne {
@@ -1555,7 +1564,7 @@ body[data-mode='combat'] .astuce {
 }
 
 .etoiles.maitrise .etoile {
-  filter: drop-shadow(0 0 0.25rem rgba(230, 200, 110, 0.6));
+  filter: drop-shadow(0 0 0.25rem rgba(var(--or-rgb), 0.6));
 }
 
 .sous-titre {
@@ -1809,7 +1818,8 @@ body:not([data-jeu='campagne']) .seul-campagne {
   font-size: 2.6rem;
   font-weight: 900;
   letter-spacing: 0.22em;
-  color: var(--texte-fort);
+  color: var(--accent);
+  text-shadow: 0 0 1.2rem rgba(var(--accent-rgb), 0.35);
 }
 
 .menu-sous {
@@ -1847,11 +1857,12 @@ body:not([data-jeu='campagne']) .seul-campagne {
 
 .menu-mode-etat {
   font-size: 0.78rem;
-  color: var(--or);
+  color: var(--accent);
 }
 
 .menu-mode.actif .menu-mode-nom {
-  color: var(--accent);
+  /* Sur le fond actif, l'accent éclairci garde le contraste AA (4,4:1 avec l'accent pur). */
+  color: var(--accent-clair);
 }
 
 .menu-note {
@@ -1878,7 +1889,7 @@ body:not([data-jeu='campagne']) .seul-campagne {
 
 .mode-indice summary {
   cursor: pointer;
-  color: var(--or);
+  color: var(--accent);
 }
 
 /* Rassemblement : forme interdite par le défi. */
@@ -2033,8 +2044,11 @@ body[data-jeu='bacasable'] #btn-tout-placer {
 }
 
 .ed-forme.actif {
-  border-color: var(--ennemi);
+  /* Même repère que les tuiles : bordure claire contre l'icône cyan, anneau d'accent magenta. */
+  border-color: var(--texte-fort);
   color: var(--texte-fort);
+  background: rgba(var(--accent-rgb), 0.1);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .ed-forme.verrouille {
@@ -2247,7 +2261,7 @@ body[data-jeu='bacasable'] .message {
 }
 
 .succes.obtenu {
-  border-color: var(--or);
+  border-color: var(--accent);
   opacity: 1;
 }
 
@@ -2259,7 +2273,7 @@ body[data-jeu='bacasable'] .message {
 }
 
 .succes.obtenu .succes-marque {
-  color: var(--or);
+  color: var(--accent);
 }
 
 .succes-texte {
@@ -2313,16 +2327,16 @@ body[data-jeu='bacasable'] .message {
   padding: 0.6rem 1.2rem;
   transform: translateX(-50%);
   background: var(--panneau-fort);
-  border: 1px solid var(--or);
+  border: 1px solid var(--accent);
   border-radius: 8px;
-  box-shadow: 0 0 18px rgba(230, 200, 110, 0.25);
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.25);
   pointer-events: none;
   animation: annonce-entree 0.35s ease-out;
 }
 
 .annonce-titre {
   font-weight: 800;
-  color: var(--or);
+  color: var(--accent);
 }
 
 .annonce-desc {

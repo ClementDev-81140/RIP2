@@ -5,7 +5,8 @@
   "description": "Les vagues frappent tour à tour par les flancs puis par l’arrière de l’ennemi. Chaque reflux en annonce un autre.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 1670,
+  "prime": 280,
+  "partOr": 0.0431,
   "plafondHeroique": 19847,
   "dureeMax": 420,
   "blocs": [

@@ -164,6 +164,7 @@ export function parseLevel(raw: unknown): CampaignLevel {
     dureeMax: num(o, 'dureeMax', where, 10, 3600),
     blocs: blocs.map((b, i) => block(b, `${where}, bloc ${i + 1}`)),
   };
+  if (o.partOr !== undefined) l.partOr = num(o, 'partOr', where, 0, 1);
   if (o.objectif !== undefined) {
     if (o.objectif !== 'aneantir' && o.objectif !== 'survivre') fail(where, `objectif inconnu : ${String(o.objectif)}`);
     l.objectif = o.objectif;

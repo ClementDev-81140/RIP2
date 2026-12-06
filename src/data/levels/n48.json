@@ -5,7 +5,8 @@
   "description": "Une avalanche : plus de vingt mille soldats d’un seul bloc. Tenez le choc.",
   "ordre": "marche",
   "roi": false,
-  "prime": 3980,
+  "prime": 150,
+  "partOr": 0.0065,
   "plafondHeroique": 28079,
   "dureeMax": 660,
   "blocs": [

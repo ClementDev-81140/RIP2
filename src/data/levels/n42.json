@@ -5,7 +5,8 @@
   "description": "Flanc refusé, version lourde : la droite ennemie (Chevrons, Hexagones) enfonce votre aile pendant que sa gauche attend quarante secondes.",
   "ordre": "marche",
   "roi": false,
-  "prime": 3320,
+  "prime": 170,
+  "partOr": 0.0086,
   "plafondHeroique": 25590,
   "dureeMax": 600,
   "blocs": [

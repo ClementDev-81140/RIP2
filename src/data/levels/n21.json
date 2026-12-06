@@ -5,7 +5,8 @@
   "description": "Une armée ordinaire… puis deux hordes de Cercles surgissent derrière elle. Gardez des forces pour la suite.",
   "ordre": "marche",
   "roi": false,
-  "prime": 1050,
+  "prime": 340,
+  "partOr": 0.1183,
   "plafondHeroique": 10788,
   "dureeMax": 360,
   "blocs": [

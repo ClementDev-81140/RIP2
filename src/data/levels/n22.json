@@ -5,7 +5,8 @@
   "description": "Trois vagues de plus en plus lourdes. La dernière apporte des Hexagones.",
   "ordre": "marche",
   "roi": false,
-  "prime": 1150,
+  "prime": 330,
+  "partOr": 0.1,
   "plafondHeroique": 12527,
   "dureeMax": 360,
   "blocs": [

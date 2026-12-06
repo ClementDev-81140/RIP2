@@ -184,9 +184,20 @@ export interface Reward {
 }
 
 /**
+ * Parts d'or d'un niveau (cahier §6) : `premiere` tant qu'il n'a jamais été gagné, `rejoue` ensuite.
+ * Niveau sans `partOr` : les parts d'`ECONOMIE` ; sinon la part rejouée garde le même rapport.
+ */
+export function levelGoldShares(level: CampaignLevel): { readonly premiere: number; readonly rejoue: number } {
+  const premiere = level.partOr;
+  if (premiere === undefined) return { premiere: ECONOMIE.partPremiere, rejoue: ECONOMIE.partRejoue };
+  return { premiere, rejoue: (ECONOMIE.partRejoue * premiere) / ECONOMIE.partPremiere };
+}
+
+/**
  * Or gagné (cahier §6) :
  * (part × valeur tuée + prime de 1re victoire) × notes × compétences + primes des lourds.
- * Part : `partPremiere` tant que le niveau n'a jamais été gagné (victoire ou défaite), `partRejoue` ensuite.
+ * Part : `levelGoldShares(level).premiere` tant que le niveau n'a jamais été gagné (victoire ou défaite),
+ * `.rejoue` ensuite.
  */
 export function battleReward(record: LevelRecord, level: CampaignLevel, o: BattleOutcome, perks: Perks): Reward {
   const notes = notesOf(o, level.plafondHeroique);
@@ -199,7 +210,8 @@ export function battleReward(record: LevelRecord, level: CampaignLevel, o: Battl
     valeurTuee += n * UNITS[k]!.or;
     if (UNITS[k]!.categorie !== 'base') lourds += n;
   }
-  const part = wonBefore ? ECONOMIE.partRejoue : ECONOMIE.partPremiere;
+  const shares = levelGoldShares(level);
+  const part = wonBefore ? shares.rejoue : shares.premiere;
   const base = valeurTuee * part;
   const prime = premiereVictoire ? level.prime : 0;
   const multNotes = 1 + (notes.decisive ? ECONOMIE.bonusDecisive : 0) + (notes.maitrise ? ECONOMIE.bonusMaitrise : 0);

@@ -5,7 +5,8 @@
   "description": "Un fleuve, puis un rempart à trois portes. Les renforts ennemis sortent de la ville en deux vagues.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 4090,
+  "prime": 150,
+  "partOr": 0.0065,
   "plafondHeroique": 28527,
   "dureeMax": 660,
   "blocs": [

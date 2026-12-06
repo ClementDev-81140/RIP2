@@ -5,7 +5,8 @@
   "description": "Trois redoutes murées, chacune avec sa porte, couvrent la ligne ennemie. On peut passer entre elles… sous les flèches des trois.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 2330,
+  "prime": 230,
+  "partOr": 0.0197,
   "plafondHeroique": 22115,
   "dureeMax": 540,
   "blocs": [

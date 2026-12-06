@@ -2,7 +2,7 @@
 // améliorations, achats depuis les cases de forme de la barre du bas (recrutement et déblocage),
 // export / import de la sauvegarde.
 // La logique (achats, gains, validation) est dans src/progress/ ; ce module ne fait qu'afficher.
-import { CAMPAIGN, type CampaignLevel, ECONOMIE, hasCity, levelById } from '../data/campaign.ts';
+import { CAMPAIGN, type CampaignLevel, hasCity, levelById } from '../data/campaign.ts';
 import { ORDER_NAMES } from '../data/combat.ts';
 import { PRACTICE_BATTLES, PREP, RESERVE_ESSAI, type PracticeBattle } from '../data/prep.ts';
 import { BRANCH_NAMES, ROOT_SKILL, SKILLS, SKILL_COUNT, type SkillBranch, type SkillDef, skillById, skillChildren } from '../data/skills.ts';
@@ -19,6 +19,7 @@ import {
   armyCells,
   enforcePlaceLimit,
   buySkill,
+  levelGoldShares,
   maxRecruit,
   perksOfSave,
   placesDisponibles,
@@ -282,7 +283,9 @@ export class CampaignScreen implements TileShop {
       st.title = 'Victoire · DÉCISIVE · HÉROÏQUE (les trois : MAÎTRISÉ)';
       head.append(name, st);
       const info = make('span', 'niveau-valeur');
-      const gold = r.victoires > 0 ? `rejouer : ${fr(ECONOMIE.partRejoue * 100)} % des ennemis tués` : `prime ${fr(l.prime)} or`;
+      const parts = levelGoldShares(l);
+      const pct = (v: number): string => fr(v * 100, v < 0.1 ? 1 : 0);
+      const gold = r.victoires > 0 ? `rejouer : ${pct(parts.rejoue)} % des ennemis tués` : `prime ${fr(l.prime)} or + ${pct(parts.premiere)} % des ennemis tués`;
       const best = r.meilleurTemps !== null ? ` · record ${fr(r.meilleurTemps, 1)} s` : '';
       info.append(make('span', 'magenta', `${fr(f.count)} ennemis${f.waveCount > 0 ? ` (dont ${fr(f.waveCount)} en vagues)` : ''} · ${fr(f.value)} or`), document.createTextNode(` · ${gold}${best}`));
       const hero = make('span', `niveau-heroique${r.heroique ? ' obtenu' : ''}`, `HÉROÏQUE : gagner avec une armée de ${fr(l.plafondHeroique)} or au maximum${r.heroique ? ' ✓' : ''}`);

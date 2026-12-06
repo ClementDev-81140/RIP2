@@ -5,7 +5,8 @@
   "description": "L’ennemi tient le terrain en face ; ses hordes arrivent par les deux flancs. Ne vous laissez pas prendre en tenaille.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 1250,
+  "prime": 320,
+  "partOr": 0.0845,
   "plafondHeroique": 14567,
   "dureeMax": 360,
   "blocs": [

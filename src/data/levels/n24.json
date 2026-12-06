@@ -5,7 +5,8 @@
   "description": "Objectif : tenir 2 minutes 30. Les vagues se succèdent sans répit ; il suffit qu’un soldat cyan soit encore debout au bout du compte.",
   "ordre": "marche",
   "roi": false,
-  "prime": 1350,
+  "prime": 310,
+  "partOr": 0.0714,
   "plafondHeroique": 20127,
   "dureeMax": 150,
   "blocs": [

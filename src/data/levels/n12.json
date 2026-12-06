@@ -5,7 +5,8 @@
   "description": "L’aile gauche ennemie charge ; son aile droite reste en retrait et attend. Écrasez l’attaque avant qu’elle ne bouge.",
   "ordre": "marche",
   "roi": false,
-  "prime": 370,
+  "prime": 270,
+  "partOr": 0.2914,
   "plafondHeroique": 1967,
   "dureeMax": 240,
   "blocs": [

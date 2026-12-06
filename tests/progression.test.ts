@@ -14,6 +14,7 @@ import {
   armyGold,
   battleReward,
   buySkill,
+  levelGoldShares,
   maxRecruit,
   notesOf,
   perksOfSave,
@@ -152,6 +153,33 @@ describe('Or et notes (cahier §6)', () => {
     expect(both.notes.maitrise).toBe(true);
     expect(both.multNotes).toBe(1.5);
     expect(both.niveauMaitrise).toBe(true);
+  });
+
+  it('part d’or par niveau : 35 % / 10 % aux niveaux 1 à 10, puis baisse progressive jusqu’au niveau 50', () => {
+    const primes1a10 = [30, 80, 100, 80, 100, 120, 140, 170, 200, 250];
+    for (const l of CAMPAIGN.slice(0, 10)) {
+      expect(l.partOr, l.id).toBeUndefined();
+      expect(levelGoldShares(l)).toEqual({ premiere: ECONOMIE.partPremiere, rejoue: ECONOMIE.partRejoue });
+      expect(l.prime, l.id).toBe(primes1a10[l.numero - 1]);
+    }
+    let prev: number = ECONOMIE.partPremiere;
+    for (const l of CAMPAIGN.slice(10)) {
+      const p = l.partOr!;
+      expect(p, l.id).toBeGreaterThan(0);
+      expect(p, `${l.id} : la part ne remonte pas`).toBeLessThanOrEqual(prev);
+      prev = p;
+    }
+    expect(levelById('n11')!.partOr!).toBeLessThan(ECONOMIE.partPremiere);
+    expect(levelById('n50')!.partOr!).toBeLessThan(0.01);
+    // Le niveau 30 paie sa propre part, et la part rejouée garde le rapport 10 / 35.
+    const n30 = levelById('n30')!;
+    const kills = new Array<number>(KIND_COUNT).fill(0);
+    kills[k('cercle')] = 10_000; // 10 000 or tués
+    const first = battleReward(EMPTY_RECORD, n30, outcome({ victoire: false, pertesEnnemies: kills }), none);
+    expect(first.part).toBe(n30.partOr);
+    expect(first.total).toBe(Math.round(10_000 * n30.partOr!));
+    const again = battleReward({ ...EMPTY_RECORD, victoires: 1 }, n30, outcome({ valeurFin: 10, pertesEnnemies: kills }), none);
+    expect(again.part).toBeCloseTo((n30.partOr! * ECONOMIE.partRejoue) / ECONOMIE.partPremiere, 10);
   });
 
   it('applyBattle : fiche du niveau (victoires, étoiles, meilleur temps), aucune perte de troupes', () => {

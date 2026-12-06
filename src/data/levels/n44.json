@@ -5,7 +5,8 @@
   "description": "Faubourgs bâtis et redoutes : l’ennemi tient chaque îlot. Les rues sont étroites, les portes nombreuses.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 3540,
+  "prime": 160,
+  "partOr": 0.0071,
   "plafondHeroique": 26399,
   "dureeMax": 600,
   "blocs": [

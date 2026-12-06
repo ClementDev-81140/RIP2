@@ -170,6 +170,24 @@ try {
   ok(or === or3 + 50 * UNITS[c]!.or, 'excédent remboursé au prix d\u2019achat', `${fr(or)} or`);
   await shot(page, 'remboursement');
 
+  // 4. Part d'or par niveau (niveaux 11 à 50) : affichée dans NIVEAUX (1re victoire et rejoué).
+  await open(page, save('n30', 0, [5, 0, 0, 0, 0, 0, 0, 0], ALL));
+  await page.locator('#btn-niveaux').click();
+  await page.waitForTimeout(300);
+  const pct = (v: number): string => (v * 100).toLocaleString('fr-FR', { minimumFractionDigits: v < 0.1 ? 1 : 0, maximumFractionDigits: v < 0.1 ? 1 : 0 });
+  const info = async (id: string): Promise<string> => norm(await page.locator(`#niveaux-liste .niveau[data-niveau="${id}"] .niveau-valeur`).textContent());
+  const n30 = CAMPAIGN.find((l) => l.id === 'n30')!;
+  const n29 = CAMPAIGN.find((l) => l.id === 'n29')!;
+  const t30 = await info('n30');
+  ok(t30.includes(`prime ${fr(n30.prime)} or + ${pct(n30.partOr!)} % des ennemis tués`), 'niveau 30 (pas encore gagné) : prime et part d’or du niveau', t30);
+  const t29 = await info('n29');
+  ok(t29.includes(`rejouer : ${pct((n29.partOr! * 0.1) / 0.35)} % des ennemis tués`), 'niveau 29 (gagné) : part rejouée du niveau', t29);
+  const t5 = await info('n05');
+  ok(t5.includes('rejouer : 10 % des ennemis tués'), 'niveaux 1 à 10 : 10 % en rejouant, inchangé', t5);
+  await page.locator('#niveaux-liste .niveau[data-niveau="n30"]').scrollIntoViewIfNeeded();
+  await shot(page, 'part-or-niveaux');
+  await page.locator('[data-fermer="niveaux"]').click();
+
   ok(consoleLines.length === 0, 'console sans erreur ni avertissement', consoleLines.join(' | '));
   console.log(`\n${checks} contrôles réussis.`);
 } finally {

@@ -1,4 +1,4 @@
-// Joueur adroit, recalculé sans combat à partir d'un journal de `npm run progression -- --detail`
+// Joueur adroit, recalculé sans combat à partir d'un journal de `npm run progression`
 // (compétences achetées et armée à chaque niveau) : utile pour revoir l'économie sans relancer
 // les 1 h 30 de simulation. Même calcul que dans scripts/progression.ts.
 //
@@ -53,7 +53,7 @@ const flush = (armee: number[]): void => {
   current = null;
   won[level.id] = { ...EMPTY_RECORD, victoires: 1 };
   save = { ...save, competences: [...skills], niveaux: { ...won }, armee };
-  const o: BattleOutcome = { victoire: true, temps: 60, valeurDepart: 1, valeurFin: 1, valeurEnnemie: 0, pertesEnnemies: enemyKills(level) };
+  const o: BattleOutcome = { victoire: true, temps: 60, valeurDepart: level.plafondHeroique + 1, valeurFin: level.plafondHeroique + 1, valeurEnnemie: 0, pertesEnnemies: enemyKills(level) };
   orAdroit += battleReward(EMPTY_RECORD, level, o, perksOfSave(save)).total;
   const tout = COUT_ARBRE + armeeMaxPermise(save);
   console.log(
@@ -63,9 +63,12 @@ const flush = (armee: number[]): void => {
 
 console.log('| Niveau | Or gagné en tout (adroit) | Tout acheter (arbre + armée max.) | Il lui manque | Part payable | Place (joueur simulé) |');
 console.log('|---|---|---|---|---|---|');
+// Sans --detail, un niveau sans achat n'a pas de ligne « achats » : il garde l'armée précédente.
+let lastArmee: number[] = [...save.armee];
 for (const line of lines) {
   const m = /^\s*(\d+) \|/.exec(line);
   if (m) {
+    if (current) flush(lastArmee);
     current = CAMPAIGN.find((l) => l.numero === Number(m[1])) ?? null;
     continue;
   }
@@ -77,6 +80,8 @@ for (const line of lines) {
       const [id, n] = part.split(':');
       if (id && n) armee[kindIndex(id as ShapeId)] = Number(n);
     }
+    lastArmee = armee;
     flush(armee);
   }
 }
+if (current) flush(lastArmee);

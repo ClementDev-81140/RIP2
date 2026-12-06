@@ -5,7 +5,8 @@
   "description": "Une ville fortifiée derrière un fleuve. Deux ponts mènent à ses deux portes ; ses archers tirent par-dessus l’eau.",
   "ordre": "tenir",
   "roi": true,
-  "prime": 950,
+  "prime": 350,
+  "partOr": 0.14,
   "plafondHeroique": 9244,
   "dureeMax": 420,
   "blocs": [

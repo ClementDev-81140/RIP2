@@ -5,7 +5,8 @@
   "description": "Le centre et la droite ennemis avancent ensemble ; la gauche part vingt secondes plus tard pour vous prendre de flanc.",
   "ordre": "marche",
   "roi": false,
-  "prime": 490,
+  "prime": 290,
+  "partOr": 0.2426,
   "plafondHeroique": 3150,
   "dureeMax": 240,
   "blocs": [

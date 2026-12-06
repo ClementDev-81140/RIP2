@@ -5,7 +5,8 @@
   "description": "Quatre vagues, des milliers de soldats. Une armée seule ne suffit pas : il faut durer.",
   "ordre": "marche",
   "roi": false,
-  "prime": 1450,
+  "prime": 300,
+  "partOr": 0.0603,
   "plafondHeroique": 19295,
   "dureeMax": 420,
   "blocs": [

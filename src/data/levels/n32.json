@@ -5,7 +5,8 @@
   "description": "Au cœur de l’armée ennemie, un noyau d’Hexagones et de Cerfs-volants. Les rangs légers s’effacent ; le noyau, lui, ne recule pas.",
   "ordre": "marche",
   "roi": false,
-  "prime": 2220,
+  "prime": 240,
+  "partOr": 0.0216,
   "plafondHeroique": 22076,
   "dureeMax": 480,
   "blocs": [

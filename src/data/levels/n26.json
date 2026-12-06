@@ -5,7 +5,8 @@
   "description": "Des rochers éparpillent les hordes ennemies. Elles se reforment derrière eux : profitez des trous.",
   "ordre": "marche",
   "roi": false,
-  "prime": 1560,
+  "prime": 290,
+  "partOr": 0.051,
   "plafondHeroique": 19623,
   "dureeMax": 420,
   "blocs": [

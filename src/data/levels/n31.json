@@ -5,7 +5,8 @@
   "description": "Des pâtés de maisons découpent le champ en trois rues. Les tirs ne traversent pas les murs : chaque rue est un combat.",
   "ordre": "marche",
   "roi": false,
-  "prime": 2110,
+  "prime": 240,
+  "partOr": 0.0237,
   "plafondHeroique": 21375,
   "dureeMax": 480,
   "blocs": [

@@ -5,7 +5,8 @@
   "description": "Cinq vagues. Les premières sont légères ; les dernières sont un mur de Carrés et de Cerfs-volants.",
   "ordre": "marche",
   "roi": false,
-  "prime": 1890,
+  "prime": 260,
+  "partOr": 0.0308,
   "plafondHeroique": 20975,
   "dureeMax": 480,
   "blocs": [

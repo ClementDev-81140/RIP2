@@ -407,7 +407,7 @@ function start(): void {
         .filter(Boolean)
         .join(' · ');
       row('Notes', notes || (won ? 'aucune' : '–'), notes ? 'cyan' : '');
-      const parts = [`${fr(reward.part * 100)} % de ${fr(reward.valeurTuee)} or tués`];
+      const parts = [`${fr(reward.part * 100, reward.part < 0.1 ? 1 : 0)} % de ${fr(reward.valeurTuee)} or tués`];
       if (reward.prime > 0) parts.push(`prime ${fr(reward.prime)} or`);
       let detail = parts.join(' + ');
       if (reward.multNotes > 1) detail += ` × ${fr(reward.multNotes, 1)} (notes)`;

@@ -5,7 +5,8 @@
   "description": "Ordre oblique : l’aile droite ennemie attaque d’abord, le centre suit, la gauche ferme la marche. Une armée qui frappe en échelons.",
   "ordre": "marche",
   "roi": false,
-  "prime": 870,
+  "prime": 340,
+  "partOr": 0.1534,
   "plafondHeroique": 7535,
   "dureeMax": 300,
   "blocs": [

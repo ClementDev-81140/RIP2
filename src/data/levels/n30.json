@@ -5,7 +5,8 @@
   "description": "Une ville en état de siège. Pendant que vous attaquez ses portes, ses renforts sortent par l’arrière en deux vagues.",
   "ordre": "tenir",
   "roi": true,
-  "prime": 2000,
+  "prime": 250,
+  "partOr": 0.026,
   "plafondHeroique": 21319,
   "dureeMax": 480,
   "blocs": [

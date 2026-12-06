@@ -5,7 +5,8 @@
   "description": "Un front de Chevrons et d’Hexagones, épaulé par des Carrés. Rien ne passe ; tout doit tomber.",
   "ordre": "marche",
   "roi": false,
-  "prime": 2990,
+  "prime": 190,
+  "partOr": 0.0113,
   "plafondHeroique": 24271,
   "dureeMax": 540,
   "blocs": [

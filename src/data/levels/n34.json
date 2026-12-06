@@ -5,7 +5,8 @@
   "description": "Un défilé entre deux masses rocheuses : un passage de vingt pas. L’ennemi l’attend à la sortie.",
   "ordre": "tenir",
   "roi": false,
-  "prime": 2440,
+  "prime": 220,
+  "partOr": 0.018,
   "plafondHeroique": 22655,
   "dureeMax": 540,
   "blocs": [

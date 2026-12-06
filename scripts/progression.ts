@@ -6,7 +6,8 @@
 //     coûte au plus 35 % de son or, puis recrute avec le reste (répartition fixe par forme) ;
 //  2. il essaie des formations automatiques (rangs, ailes, ligne, colonne) en MARCHE puis TENIR
 //     et s'arrête à la première victoire. Chaque essai est une vraie bataille qui rapporte
-//     son or (40 % des ennemis tués tant que le niveau n'est pas gagné) ;
+//     son or (part d'or du niveau des ennemis tués tant qu'il n'est pas gagné : 35 % aux niveaux 1 à 10,
+//     puis `partOr` du niveau) ;
 //  3. au-delà de MAX_ESSAIS défaites, le niveau est déclaré IMPOSSIBLE.
 // Contrôle « pas gratuit » : la même armée réduite à 40 % de la valeur ennemie ne doit gagner
 // nulle part (toutes les formations et les deux ordres jusqu'à SEUIL_GROS unités ennemies ; au-delà,
@@ -263,8 +264,8 @@ for (const level of CAMPAIGN) {
   );
   {
     const kills = enemyKills(level);
-    // valeurEnnemie 0 : jamais HÉROÏQUE (donc jamais MAÎTRISÉ) ; valeurFin = valeurDepart : DÉCISIVE.
-    const o: BattleOutcome = { victoire: true, temps: 60, valeurDepart: 1, valeurFin: 1, valeurEnnemie: 0, pertesEnnemies: kills };
+    // Armée juste au-dessus du plafond : jamais HÉROÏQUE (donc jamais MAÎTRISÉ) ; aucune perte : DÉCISIVE.
+    const o: BattleOutcome = { victoire: true, temps: 60, valeurDepart: level.plafondHeroique + 1, valeurFin: level.plafondHeroique + 1, valeurEnnemie: 0, pertesEnnemies: kills };
     orAdroit += battleReward(EMPTY_RECORD, level, o, perksOfSave(save)).total;
     const tout = COUT_ARBRE + armeeMaxPermise(save);
     console.log(

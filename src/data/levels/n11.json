@@ -5,7 +5,8 @@
   "description": "Une rivière coupe la plaine. L’ennemi la franchit par deux ponts : tenez les sorties.",
   "ordre": "marche",
   "roi": false,
-  "prime": 310,
+  "prime": 260,
+  "partOr": 0.3194,
   "plafondHeroique": 1679,
   "dureeMax": 240,
   "blocs": [

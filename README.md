@@ -36,11 +36,12 @@ Pour les parcours, installer une fois le navigateur : `npx playwright install ch
 
 ## Jouer
 La page s'ouvre sur la **campagne** (niveau 1, 0 or et 5 Cercles), à l'écran de préparation :
-- en haut : NIVEAUX (les 10 niveaux, débloqués un à un, et les batailles d'essai), ARMÉE
+- en haut : NIVEAUX (les 50 niveaux, débloqués un à un, et les batailles d'essai), ARMÉE
   (recruter avec l'or, exporter / importer / recommencer la sauvegarde), AMÉLIORATIONS (l'arbre des
   62 améliorations : clic pour le détail, « Acheter » ou double-clic) et l'or disponible ;
-- l'or vient des batailles : 35 % de la valeur des ennemis tués tant que le niveau n'est pas gagné
-  (même en cas de défaite), une prime à la première victoire, 10 % sur un niveau rejoué ; notes
+- l'or vient des batailles : une part de la valeur des ennemis tués tant que le niveau n'est pas
+  gagné (même en cas de défaite : 35 % aux niveaux 1 à 10, puis une part propre à chaque niveau qui
+  baisse jusqu'à 0,65 %, affichée dans NIVEAUX), une prime à la première victoire, moins en rejouant ; notes
   DÉCISIVE (+25 %), HÉROÏQUE, MAÎTRISÉ (+25 % de plus) et étoiles par niveau ; HÉROÏQUE = gagner
   avec une armée placée de N or au plus (plafond affiché avant la bataille et dans NIVEAUX : on
   peut laisser des unités de côté) ;

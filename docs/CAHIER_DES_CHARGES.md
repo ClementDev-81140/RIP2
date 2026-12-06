@@ -114,14 +114,19 @@ l'or, l'ordre et COMBATTRE restant visibles. Un test automatique le vérifie à 
 
 ## 6. Or [Fans, interprétation à confirmer ; parts réduites après test, RETOURS_EQUILIBRAGE]
 - Départ : 0 or, 5 Cercles gratuits.
-- Niveau non réussi auparavant : chaque ennemi vaincu paie 35 % de sa valeur, victoire ou défaite
-  (40 % chez les fans).
+- Niveau non réussi auparavant : chaque ennemi vaincu paie la **part d'or du niveau**, victoire ou
+  défaite (40 % chez les fans) : 35 % aux niveaux 1 à 10 ; [Choix, après test] aux niveaux 11 à 50,
+  part propre à chaque niveau (`partOr`, donnée de niveau) qui baisse progressivement : 31,9 % au
+  niveau 11, 14 % au 20, 2,6 % au 30, 0,65 % du 45 au 50.
 - Première victoire : prime de niveau en plus (voir §9).
-- Niveau rejoué : 10 % de la valeur des ennemis vaincus (20 % chez les fans).
+- Niveau rejoué : 10 % de la valeur des ennemis vaincus aux niveaux 1 à 10 (20 % chez les fans) ;
+  ensuite, la part d'or du niveau × 10 / 35.
 - Notes : DÉCISIVE +25 %, MAÎTRISÉ (3 étoiles) +25 % (+50 % chez les fans).
 - Valeurs dans `src/data/campaign.ts` (`ECONOMIE`). Retour du propriétaire après les niveaux 1 à
   10 : « on gagne trop d'or ». Repère : un joueur adroit (premier essai, DÉCISIVE partout) ne doit
   jamais pouvoir tout acheter et doit choisir entre recruter et améliorer (`npm run progression`).
+  Mesuré (`docs/PROGRESSION.md`) : avec la part d'or par niveau, il ne peut pas tout acheter avant le
+  niveau 46 (99 % au niveau 45) ; avec 35 % partout, il le pouvait dès le niveau 23.
 - **Place sur le champ** [Choix] : les cases occupées par toute l'armée possédée (1 case par
   forme de base, 4 pour Pentagone, Cerf-volant et Chevron, 9 pour l'Hexagone) ne dépassent jamais
   la surface de la plus grande zone de déploiement des niveaux débloqués (donnée de niveau,
@@ -214,13 +219,16 @@ les effectifs (`*cap*`) fixent la capacité affichée sur chaque tuile [Choix, r
 | 2 | 56 | 70 | 80 |
 | 5 | 508 | 185 | 100 |
 | 10 | 1725 | 600 | 250 |
-| 15 | 4620 | 1300 | 550 |
-| 20 | 11613 | 2250 | 950 |
-| 25 | 24012 | 3450 | 1 450 |
-| 50 | - | - | 4 200 |
+| 15 | 4620 | 1300 | 300 |
+| 20 | 11613 | 2250 | 350 |
+| 25 | 24012 | 3450 | 300 |
+| 30 | - | - | 250 |
+| 45 à 50 | - | - | 150 |
 
 [Choix, RETOURS_EQUILIBRAGE] Primes des niveaux 1 à 10 : 30, 80, 100, 80, 100, 120, 140, 170,
-200, 250 ; au-delà, la même courbe à environ 42 % des repères des fans (`scripts/generer-niveaux.ts`).
+200, 250. [Choix, part d'or par niveau] Niveaux 11 à 50 : 260 au niveau 11, 350 au niveau 20, puis
+150 aux niveaux 45 à 50 (`scripts/generer-niveaux.ts`) ; les anciennes primes (310 à 4 200) suffisaient
+à elles seules à tout acheter vers le niveau 38. L'or vient surtout de la part d'or du niveau (§6).
 La zone de déploiement du joueur est une donnée de niveau (`zoneJoueur`) : les grandes batailles
 l'agrandissent, et la place disponible pour l'armée avec elle (§6).
 

@@ -5,7 +5,8 @@
   "description": "Objectif : tenir 4 minutes face à une marée de soldats, qui arrivent de face, de derrière et des côtés.",
   "ordre": "marche",
   "roi": false,
-  "prime": 3650,
+  "prime": 150,
+  "partOr": 0.0065,
   "plafondHeroique": 26303,
   "dureeMax": 240,
   "blocs": [

@@ -1,5 +1,43 @@
 # Journal de construction de RIP2
 
+## Part d'or par niveau (niveaux 11 à 50) (2026-12-05)
+
+Demande : garder les niveaux 1 à 10, les prix de l'arbre et les armées ennemies ; faire baisser
+progressivement la part d'or des niveaux 11 à 50 (valeur par niveau dans `src/data`) pour que le
+joueur adroit ne puisse pas tout acheter avant le niveau 45 environ, sans niveau impossible.
+
+### Fait
+- **`partOr`** : nouvelle donnée de niveau (`src/data/levels/n11.json` à `n50.json`, validée par
+  `parseLevel` entre 0 et 1) ; `levelGoldShares` (`src/progress/economy.ts`) donne la part d'une
+  1re victoire / défaite et la part rejouée (même rapport 10 / 35). Niveaux 1 à 10 sans `partOr` :
+  35 % / 10 % comme avant. Courbe géométrique (`PARTS_OR`, `scripts/generer-niveaux.ts`) : 35 % au
+  niveau 10, 14 % au 20, 2,6 % au 30, 0,65 % du 45 au 50.
+- **Primes 11 à 50 réduites aussi** (260 → 350 au niveau 20 → 150 aux niveaux 45 à 50, au lieu de
+  310 → 4 200) : à elles seules, les anciennes primes des niveaux 11 à 44 (60 800 or, environ
+  84 000 avec DÉCISIVE et Trésor de guerre) permettaient de tout acheter, même avec une part nulle.
+- Écran NIVEAUX : « prime N or + X % des ennemis tués » (ou la part rejouée) ; résultat de bataille :
+  la part affichée avec une décimale sous 10 %.
+- **Correction du joueur adroit** (`scripts/progression.ts`, `scripts/adroit.ts`) : depuis le plafond
+  HÉROÏQUE en or, sa bataille fictive (armée de 1 or) passait sous le plafond et comptait MAÎTRISÉ
+  (+50 % et Maîtrise au lieu de +25 %). Il joue maintenant juste au-dessus du plafond. Le tableau du
+  commit précédent était donc trop haut : avec 35 % partout, il pouvait tout acheter dès le niveau
+  23 (et non 21). `adroit.ts` lit aussi un journal sans `--detail`.
+- Résultat (`docs/PROGRESSION.md`, avant / après) : le joueur adroit ne peut pas tout acheter avant
+  le **niveau 46** (99 % au niveau 45) ; `npm run progression` : **aucun niveau impossible ni
+  gratuit** (402 batailles) ; le joueur simulé finit l'arbre au niveau 38 (23 avant) et garde
+  14 890 or au niveau 50 (484 145 avant).
+- Tests : part d'or des niveaux (1 à 10 inchangés, 11 à 50 décroissante, part rejouée), primes,
+  `partOr` invalide refusée. Cahier §6 et §9, README, `docs/NIVEAUX.md`.
+- Vérifications : `npm run typecheck`, `npm test` (265 tests), `npm run build` ;
+  `npm run parcours:equilibrage` (23 contrôles, dont la part d'or affichée dans NIVEAUX, console
+  propre) ; capture `docs/captures/equilibrage-part-or-niveaux.png`.
+
+### Choix
+- Les primes des niveaux 11 à 50 ne faisaient pas partie des valeurs à garder ; sans les baisser,
+  l'objectif était impossible (voir ci-dessus).
+- La courbe croise « tout acheter » au niveau 46 plutôt que 45 : la viser exactement demanderait une
+  nouvelle simulation de 1 h 10 pour 630 or d'écart.
+
 ## Retours sur la préparation : pinceau, ordres, tuiles, aperçu, HÉROÏQUE (2026-12-05)
 
 Demande (RETOURS_PREPARATION) : taille de pinceau et de gomme en unités, outil Ordres avec flèche

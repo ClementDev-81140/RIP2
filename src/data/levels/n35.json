@@ -5,7 +5,8 @@
   "description": "Trois rues entre de grands bâtiments. Une colonne ennemie s’engage dans chacune ; la plus lourde est au centre.",
   "ordre": "marche",
   "roi": false,
-  "prime": 2550,
+  "prime": 220,
+  "partOr": 0.0164,
   "plafondHeroique": 22963,
   "dureeMax": 540,
   "blocs": [

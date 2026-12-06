@@ -71,10 +71,13 @@ describe('Campagne : 50 niveaux décrits en JSON (cahier §9)', () => {
     expect(Math.max(...CAMPAIGN.map((l) => enemySummary(l).count))).toBeGreaterThan(20_000);
   });
 
-  it('primes croissantes', () => {
-    // Niveaux 1 à 10 : primes fixées à la main (RETOURS_EQUILIBRAGE) ; ensuite, croissantes.
+  it('primes : fixées aux niveaux 1 à 10, montantes jusqu’au niveau 20, puis descendantes', () => {
+    // Niveaux 1 à 10 : primes fixées à la main (RETOURS_EQUILIBRAGE). Ensuite, l'or vient surtout des
+    // ennemis tués : la prime monte jusqu'au niveau 20, puis redescend (part d'or, docs/PROGRESSION.md).
     expect(CAMPAIGN.slice(0, 10).map((l) => l.prime)).toEqual([30, 80, 100, 80, 100, 120, 140, 170, 200, 250]);
-    for (let i = 10; i < CAMPAIGN.length; i++) expect(CAMPAIGN[i]!.prime).toBeGreaterThan(CAMPAIGN[i - 1]!.prime);
+    for (let i = 10; i < 20; i++) expect(CAMPAIGN[i]!.prime, CAMPAIGN[i]!.id).toBeGreaterThan(CAMPAIGN[i - 1]!.prime);
+    for (let i = 20; i < CAMPAIGN.length; i++) expect(CAMPAIGN[i]!.prime, CAMPAIGN[i]!.id).toBeLessThanOrEqual(CAMPAIGN[i - 1]!.prime);
+    expect(Math.min(...CAMPAIGN.slice(10).map((l) => l.prime))).toBeGreaterThan(0);
   });
 
   it('chaque bloc ennemi est posé en entier, sur aucun obstacle, dans le champ ; le terrain laisse la zone du joueur libre', () => {
@@ -163,6 +166,9 @@ describe('Campagne : 50 niveaux décrits en JSON (cahier §9)', () => {
   it('un fichier de niveau incorrect est refusé avec un message clair', () => {
     expect(() => parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'marche', prime: 1, dureeMax: 60, blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1, largeur: 1 }] })).toThrow(/plafondHeroique/);
     expect(() => parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'charger', prime: 1, plafondHeroique: 1, dureeMax: 60, blocs: [] })).toThrow(/au moins un bloc/);
+    expect(() =>
+      parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'marche', prime: 1, partOr: 1.5, plafondHeroique: 1, dureeMax: 60, blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1, largeur: 1 }] }),
+    ).toThrow(/partOr/);
     expect(() =>
       parseLevel({ numero: 1, id: 'x', nom: 'X', description: 'd', ordre: 'charger', prime: 1, plafondHeroique: 1, dureeMax: 60, blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1, largeur: 1 }] }),
     ).toThrow(/ordre inconnu/);

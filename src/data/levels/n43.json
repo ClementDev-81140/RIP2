@@ -5,7 +5,8 @@
   "description": "Six vagues, de l’arrière et des flancs, pendant plus de deux minutes. Gérez vos forces : la dernière est la pire.",
   "ordre": "marche",
   "roi": false,
-  "prime": 3430,
+  "prime": 160,
+  "partOr": 0.0078,
   "plafondHeroique": 26215,
   "dureeMax": 600,
   "blocs": [

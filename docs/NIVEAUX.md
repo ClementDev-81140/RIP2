@@ -28,6 +28,8 @@ coordonnées paires tombent juste.
 | `ordre` | oui | `marche` ou `tenir` : ordre de toute l'armée ennemie |
 | `roi` | non | `true` : le Cercle le plus central de l'ennemi est son Roi |
 | `prime` | oui | or de la première victoire |
+| `partOr` | non | part de la valeur des ennemis tués reçue tant que le niveau n'est pas gagné, entre 0 et 1 (défaut : 0,35 ; niveaux 11 à 50 : courbe `PARTS_OR` du générateur) ; rejoué : × 10 / 35 |
+| `plafondHeroique` | oui | HÉROÏQUE : armée placée de N or au plus |
 | `dureeMax` | oui | chronomètre (s) |
 | `objectif` | non | `aneantir` (défaut) : détruire l'armée ennemie, vagues comprises ; au chronomètre, égalité (= défaite). `survivre` : le joueur gagne s'il lui reste une unité au bout du chronomètre |
 | `champ` | non | rectangle `{minX, minY, maxX, maxY}` du champ de bataille (défaut : 100 × 76) |
@@ -76,8 +78,8 @@ la valeur ennemie (or gagné, notes) dès qu'elles sont entrées.
 
 ### Améliorations ennemies [Choix]
 
-Le joueur peut posséder tout l'arbre vers le niveau 20 (l'or des primes et des ennemis tués couvre
-les 38 020 or des améliorations et les 24 400 or de l'armée maximale). Une armée améliorée vaut
+À l'étape 5, le joueur pouvait posséder tout l'arbre vers le niveau 20 (avec la part d'or par niveau,
+le joueur simulé le finit au niveau 38 : `docs/PROGRESSION.md`). Une armée améliorée vaut
 alors environ trois fois son or face à une armée nue : 20 % de l'armée maximale battait le niveau
 21. Le générateur donne donc des améliorations à l'ennemi par tranche : 21-30 lames, mailles, tir
 rapide, sabres ; 31-40 la plupart des améliorations de statistiques (12) ; 41-50 les mêmes plus

@@ -5,7 +5,8 @@
   "description": "Un noyau dur (Hexagones, Cerfs-volants, Chevrons) au milieu d’une horde de Cercles. Tant que le noyau tient, la horde suit.",
   "ordre": "marche",
   "roi": false,
-  "prime": 3760,
+  "prime": 150,
+  "partOr": 0.0065,
   "plafondHeroique": 26982,
   "dureeMax": 600,
   "blocs": [

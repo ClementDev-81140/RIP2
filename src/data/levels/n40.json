@@ -5,7 +5,8 @@
   "description": "Une ville à double enceinte : ruelles dans la ville basse, citadelle dans la ville haute. Le Roi ennemi y attend.",
   "ordre": "tenir",
   "roi": true,
-  "prime": 3100,
+  "prime": 180,
+  "partOr": 0.0103,
   "plafondHeroique": 25103,
   "dureeMax": 600,
   "blocs": [

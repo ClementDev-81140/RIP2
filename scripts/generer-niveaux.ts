@@ -29,9 +29,18 @@ const VALEURS: readonly [number, number][] = [
   [10, 1725], [15, 4620], [20, 11613], [25, 24012], [30, 26500], [40, 31000], [50, 36000],
 ];
 // Primes réduites après le test des niveaux 1 à 10 (docs/RETOURS_EQUILIBRAGE.md : 600 → 250 au
-// niveau 10) ; la suite garde la même forme, à environ 42 % des repères du cahier.
+// niveau 10). Niveaux 11 à 50 [Choix, après test du joueur adroit] : les anciennes primes (310 → 4 200)
+// suffisaient à elles seules à tout acheter vers le niveau 38 ; elles montent jusqu'à 350 au niveau
+// 20 puis redescendent à 150 au niveau 45, l'essentiel de l'or venant des ennemis tués.
 const PRIMES: readonly [number, number][] = [
-  [10, 250], [15, 550], [20, 950], [25, 1450], [50, 4200],
+  [10, 250], [20, 350], [30, 250], [45, 150], [50, 150],
+];
+// Part d'or (part des ennemis tués tant que le niveau n'est pas gagné) des niveaux 11 à 50 : 35 % au
+// niveau 10 (ECONOMIE.partPremiere, niveaux 1 à 10 inchangés), puis baisse géométrique entre les
+// repères. But : le joueur adroit (`npm run adroit`) ne peut pas tout acheter avant le niveau 45
+// environ, sans niveau impossible (`npm run progression`). [Choix, après test]
+const PARTS_OR: readonly [number, number][] = [
+  [10, 0.35], [20, 0.14], [30, 0.026], [45, 0.0065], [50, 0.0065],
 ];
 
 function interp(points: readonly [number, number][], n: number, geometric: boolean): number {
@@ -48,6 +57,8 @@ function interp(points: readonly [number, number][], n: number, geometric: boole
 
 export const valeurCible = (n: number): number => Math.round(interp(VALEURS, n, n <= 25));
 export const primeNiveau = (n: number): number => Math.round(interp(PRIMES, n, false) / 10) * 10;
+/** Part d'or du niveau `n` (11 à 50), arrondie à 0,01 %. */
+export const partOrNiveau = (n: number): number => Math.round(interp(PARTS_OR, n, true) * 10000) / 10000;
 
 /**
  * Plafonds HÉROÏQUE (or) des niveaux 11 à 50 : l'ancienne règle (armée valant moins de 80 % de la
@@ -705,6 +716,7 @@ function build(num: number, raw: Spec): CampaignLevel {
     ordre: spec.ordre,
     roi: spec.roi === true,
     prime: primeNiveau(num),
+    partOr: partOrNiveau(num),
     plafondHeroique: plafondNiveau(num),
     dureeMax: spec.duree,
     blocs: main.blocs,

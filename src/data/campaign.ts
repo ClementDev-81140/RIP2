@@ -50,6 +50,14 @@ export interface CampaignLevel {
   /** Prime de première victoire (or). */
   readonly prime: number;
   /**
+   * Part d'or du niveau : part de la valeur des ennemis tués reçue tant que le niveau n'a jamais été
+   * gagné (défaut : `ECONOMIE.partPremiere`, niveaux 1 à 10). Rejoué : réduite dans le même rapport
+   * que `partRejoue` / `partPremiere`. [Choix, après test] Elle baisse progressivement des niveaux
+   * 11 à 50 pour que le joueur adroit ne puisse pas tout acheter avant le niveau 45 environ
+   * (docs/PROGRESSION.md).
+   */
+  readonly partOr?: number;
+  /**
    * Note HÉROÏQUE : gagner avec une armée placée valant au plus ce plafond (or). Choisi niveau par
    * niveau pour qu'une armée qui le respecte gagne vraiment (docs/PROGRESSION.md, tests/heroique.test.ts).
    */

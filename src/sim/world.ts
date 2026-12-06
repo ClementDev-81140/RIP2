@@ -524,15 +524,28 @@ export class World {
     }
     const dead = n - w;
     if (dead === 0) return 0;
+    // Survivants recopiés par plages contiguës (copyWithin = memmove, colonne par colonne) :
+    // mêmes valeurs qu'une copie unité par unité, mais bien plus rapide (mesuré, étape 8).
     const f32 = this.f32Columns;
     const u8 = this.u8Columns;
-    for (let i = 0; i < n; i++) {
-      const j = remap[i]!;
-      if (j < 0 || j === i) continue;
-      for (let a = 0; a < f32.length; a++) f32[a]![j] = f32[a]![i]!;
-      for (let a = 0; a < u8.length; a++) u8[a]![j] = u8[a]![i]!;
-      for (let a = 0; a < this.i32Columns.length; a++) this.i32Columns[a]![j] = this.i32Columns[a]![i]!;
-      this.target[j] = this.target[i]!;
+    const i32 = this.i32Columns;
+    let dst = 0;
+    let i = 0;
+    while (i < n) {
+      if (remap[i]! < 0) {
+        i++;
+        continue;
+      }
+      let end = i + 1;
+      while (end < n && remap[end]! >= 0) end++;
+      if (dst !== i) {
+        for (let a = 0; a < f32.length; a++) f32[a]!.copyWithin(dst, i, end);
+        for (let a = 0; a < u8.length; a++) u8[a]!.copyWithin(dst, i, end);
+        for (let a = 0; a < i32.length; a++) i32[a]!.copyWithin(dst, i, end);
+        this.target.copyWithin(dst, i, end);
+      }
+      dst += end - i;
+      i = end;
     }
     this.count = w;
     for (let i = 0; i < w; i++) {

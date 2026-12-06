@@ -1,5 +1,107 @@
 # Journal de construction de RIP2
 
+## Étape 8 : finitions (2026-12-06)
+
+Demande (PROMPTS_ARENA, étape 8) : finitions sans nouvelle grosse fonctionnalité : sons WebAudio
+avec volume, effets visuels, succès, options (qualité, particules) ; optimisation mesurée
+(avant/après) ; chaque mode joué de bout en bout avec Playwright ; `dist/` en HTTP simple depuis un
+autre appareil ; liste des écarts avec le cahier et OBSERVATIONS.md.
+
+### Fait
+- **Sons** (`src/ui/audio.ts`, réglages `src/data/sons.ts`) : synthétisés au vol (oscillateurs et
+  bruit filtré à graine fixe), aucun fichier. Bataille : chocs (gain selon le nombre de morts du
+  paquet), volées de flèches, explosions, chute d'un Roi, pouvoirs, début de combat. Fin : victoire,
+  défaite, égalité. Interface : clic, achat (recrutement, amélioration, budget de Rassemblement),
+  succès. Deux bus (bataille, interface) sous un volume général ; intervalle minimal par son,
+  légère variation de hauteur, 24 voix au plus. Le contexte audio est créé au premier geste, donc
+  aucun avertissement « autoplay ».
+- **Effets** : nombre d'éclats × l'option Particules ; chute d'un Roi (double onde de la couleur de
+  l'armée, secousse) ; salve de victoire de l'armée gagnante (ondes et éclats sur ses unités, en
+  temps réel même à x4) ; secousse amortie de la caméra pour les explosions et les Rois (option).
+- **Options** (bouton « Options » en haut à droite et dans le menu principal) : volumes général,
+  bataille et interface, couper le son, Tester le son ; qualité basse, moyenne ou haute (densité de
+  pixels du canevas : 0,6 / 0,85 / 1 × l'écran, plafonnée à 1 / 1,5 / 2) ; particules (aucune,
+  réduites, normales, abondantes) ; secousses. Clé `rip2.options.v1`. `?qualite=`, `?particules=`,
+  `?son=0|1` les remplacent pour la visite, sans les enregistrer (sauf si le joueur règle ce champ).
+  `src/render/scale.ts` remplace `devicePixelRatio` partout (rendu, calques, tolérances).
+- **Succès** (`src/data/succes.ts`, `src/progress/succes.ts`) : 21 succès locaux (Campagne : première
+  victoire, notes, niveaux 10, 25, 50, 50 étoiles, arbre complet ; tous modes : Roi en vie, sans
+  perte, tenir, grande bataille, 1 000 et 100 000 ennemis ; Tactique et Rassemblement 1 et 15 ;
+  Commandement ; Architecte = un niveau enregistré dans le Bac à sable). Clé `rip2.succes.v1`, jamais
+  la sauvegarde de campagne. Annonce en haut de l'écran (avec un son), écran « Succès » : obtenus
+  datés, barres de progression des succès chiffrés. Les succès de progression sont rattrapés au
+  chargement.
+
+### Optimisation (mesures)
+Profil CPU de la simulation (30 000 unités, mêlée) : `separationPass` 44 %, `stepWorld` 17 %,
+recherche du plus proche 13 %, `compact` 10 %. Deux changements, sans changer un seul résultat :
+- `World.compact` : copie par blocs (`copyWithin`) des plages d'unités vivantes au lieu d'une
+  copie champ par champ et unité par unité ;
+- `separationPass` : parcours des unités dans l'ordre de la grille (cellule par cellule) pour
+  lire la mémoire dans l'ordre, sommes accumulées puis appliquées dans le même ordre qu'avant.
+
+Méthode : `npm run sim:empreinte` calcule une empreinte FNV-1a de l'état complet (positions, PV,
+phase) après 6 batailles (démo 5 000 et 30 000, duel, niveaux 10, 25 et 40 avec l'armée maximale).
+Avant / après : identiques (`c9ea58b5`, `21b26386`, `1a07a896`, `f6a764b6`, `3746b46c`, `3842df03`).
+
+`npm run bench:sim` (Node, Xeon 2,6 GHz, 2 cœurs ; budget d'un tick à 30 Hz : 33,3 ms) :
+
+| Scénario | Moyenne avant → après (ms/tick) | 95e centile | Budget |
+|---|---|---|---|
+| 5 000, mêlée | 4,20 → 4,37 | 4,88 → 6,31 | 13 % (bruit de mesure) |
+| 5 000, tirs | 0,78 → 0,76 | | |
+| 30 000, mêlée | 27,12 → **23,29** | 31,03 → 26,72 | 81 % → **70 %** |
+| 30 000, tirs | 22,30 → **19,38** | 27,43 → 23,67 | 67 % → **58 %** |
+
+Navigateur (`npm run bench:navigateur`, Chromium sans écran, rendu **logiciel** SwiftShader : les
+images/s ne disent rien de l'objectif « PC avec carte graphique », seule la simulation compte) :
+
+| Banc | Avant (étape 7) | Après (étape 8) |
+|---|---|---|
+| `?bench=5000` : simulation | 3,42 ms/tick, 30 ticks/s | 3,28 ms/tick, 30 ticks/s |
+| `?bench=30000` : simulation | 43,97 ms/tick, 19 ticks/s | 37,34 ms/tick, 23,6 ticks/s |
+| `?bench=30000` : images/s (logiciel) | 2,1 | 0,4 (2,5 avec `qualite=basse&particules=aucune`) |
+
+Les images/s en rendu logiciel varient du simple au quintuple d'une mesure à l'autre : à mesurer
+sur un vrai PC (`?bench=30000`, puis `&qualite=basse`).
+
+### Bugs trouvés en jouant (Playwright) et corrigés
+- Sons muets après quelques secondes quand l'horloge audio s'arrête (sortie absente, onglet en
+  veille) : les voix se libéraient sur `onended`, qui n'arrivait jamais. Elles sont maintenant
+  comptées à l'horloge de la page.
+- Échap ne fermait pas les options quand un curseur avait le focus : écouteur sur la fenêtre.
+- Un remplacement par l'adresse (`?qualite=haute`) s'enregistrait dès qu'on touchait une autre
+  option (l'adresse est réécrite par la préparation) : adresse lue une seule fois, seul le champ
+  réglé est enregistré.
+- La salve de victoire durait 4 fois moins à x4 : les effets reprennent le temps réel après la fin.
+- La ligne « Particules » débordait de la fenêtre des options : boutons passés à la ligne.
+
+### Vérifications
+- `npm run typecheck`, `npx tsc --noEmit -p tsconfig.node.json` ; `npm test` : 359 tests (14 dans
+  `tests/finitions.test.ts` : options, remplacements par l'adresse, volumes, éclats, lecture des
+  sons d'un instantané, succès mérités, clés séparées, sauvegarde de campagne intacte) ;
+  `npm run build`.
+- `npm run parcours:finitions` (`scripts/parcours-etape8.ts`, 51 contrôles) : Campagne niveau 1
+  gagné, Tactique 1, Rassemblement 1, Commandement (avec un ordre), Bac à sable (niveau enregistré
+  puis joué), bataille d'essai, duel ; sons joués (compteurs), succès annoncés et enregistrés,
+  sauvegarde de campagne identique hors Campagne, options appliquées, enregistrées, relues,
+  remplacements par l'adresse non enregistrés, qualité basse (canevas 1 280 → 768 px), particules
+  « aucune » (0 éclat pour 125 morts), muet (aucun son) ; console sans erreur ni avertissement.
+- Anciens parcours relancés : voir la PR.
+- **HTTP simple depuis un autre appareil** : `dist/` servi par `python3 -m http.server` sur
+  0.0.0.0, ouvert par l'adresse réseau du conteneur (`http://169.254.0.21:8099/`, pas localhost) :
+  `isSecureContext` faux, pas d'isolation cross-origin, pas de service worker ; une bataille de
+  Tactique jouée jusqu'à la victoire, sons joués (contexte audio « running »), stockage local
+  écrit ; toutes les requêtes vers ce seul hôte ; console vide. Dans `dist/`, aucune trace de
+  SharedArrayBuffer, serviceWorker, crypto.subtle, clipboard, getUserMedia ; les seules adresses
+  sont l'espace de noms SVG `http://www.w3.org/2000/svg` (pas une requête).
+- Écarts avec le cahier et OBSERVATIONS : `docs/ECARTS.md`.
+
+### Limites
+- Fluidité réelle (60 images/s à 5 000, 30 à 30 000) non mesurée faute de carte graphique ici.
+- Plus de 4 096 événements dans un instantané : le surplus n'a ni éclat ni son (affichage seul).
+- Inversion des couleurs (RETOURS_COULEURS) et identité visuelle (étape 9) : non faites.
+
 ## Étape 7 : Bac à sable et éditeur de niveaux (2026-12-05)
 
 Demande (PROMPTS_ARENA, étape 7) : mode Bac à sable avec éditeur de niveaux (peinture du terrain,

@@ -21,6 +21,8 @@ export interface ModesCallbacks {
   message(text: string): void;
   /** Le scénario (donc le champ, les zones, l'ennemi) a changé. */
   battleChanged(): void;
+  /** Rassemblement : achat réussi (son d'achat). */
+  bought?(): void;
 }
 
 const fr = (v: number, d = 0): string => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -264,6 +266,7 @@ export class ModesScreen implements TileShop {
     this.bought.set(d.id, r.owned);
     this.prep.setContext(r.owned, MODES_STOCKAGE.cleBrouillonRassemblement + d.id, d.roiPermis, 'Roi interdit dans ce défi');
     this.refreshHeader();
+    this.cb.bought?.();
   }
 
   unlock(): void {

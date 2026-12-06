@@ -3,6 +3,7 @@
 // export / import JSON validé, déblocage des formes par rencontre.
 // Stockage : clés BACASABLE_STOCKAGE seulement (jamais la sauvegarde de campagne ni le progrès des
 // autres modes) ; l'armée de campagne possédée est reçue en paramètre (lecture seule).
+import { pixelScale } from '../render/scale.ts';
 import { BACASABLE, BACASABLE_STOCKAGE, EDITOR_TOOLS, type EditorTool } from '../data/bacasable.ts';
 import { EDITOR_COLORS, WALL_COLORS } from '../data/colors.ts';
 import { ORDER_NAMES, type OrderId } from '../data/combat.ts';
@@ -48,6 +49,8 @@ export interface SandboxCallbacks {
   armiesChanged(): void;
   /** L'éditeur s'ouvre ou se ferme (l'outil du canevas change). */
   editing(on: boolean): void;
+  /** Un niveau vient d'être enregistré (succès « architecte »). */
+  saved?(): void;
 }
 
 const fr = (v: number, d = 0): string => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -624,7 +627,7 @@ export class SandboxScreen implements TileShop, ToolHandler {
     if (!this.editorOpen) return;
     const ctx = this.overlay.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = pixelScale();
     ctx.lineWidth = 1.5 * dpr;
     const d = this.drag;
     const l = this.level;
@@ -877,6 +880,7 @@ export class SandboxScreen implements TileShop, ToolHandler {
     this.refreshHeader();
     this.renderList();
     this.cb.message(r.remplace ? `Niveau remplacé : ${n}` : `Niveau enregistré : ${n}`);
+    this.cb.saved?.();
   }
 
   /** Charge un niveau (enregistré ou importé) à la place du niveau en cours. */

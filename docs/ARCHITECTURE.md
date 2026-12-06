@@ -19,7 +19,8 @@ src/
   modes/    Modes Tactique et Rassemblement (sans DOM) : bataille d'un scénario, vérification des
             solutions, achats du budget, progrès des modes (clé à part de la sauvegarde)
   ui/       Écran de préparation (prep.ts), campagne : niveaux, armée, arbre (campaign.ts), compteurs, contrôles souris/tactile/clavier,
-            panneau de duel, banc d'essai, modes Tactique / Rassemblement (modes.ts), Commandement (command.ts)
+            panneau de duel, banc d'essai, modes Tactique / Rassemblement (modes.ts), Commandement (command.ts),
+            sons WebAudio (audio.ts), écrans Options et Succès (options.ts)
   main.ts   Assemble le tout (thread principal)
 tests/      Vitest (simulation, grille, déterminisme, caméras, données, banc d'essai, préparation)
 scripts/    Outils Node (npm run sim, bench:sim, progression, generer-niveaux, niveaux-blocages ;
@@ -214,6 +215,25 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
   préparation est alors désactivée et `main.ts` passe `input.tool` à l'éditeur), calque de l'outil,
   pile d'annulation, écrans ATOUTS et NIVEAUX, import / export. `main.ts` cadre le champ à côté du
   panneau (à gauche sur grand écran, dessous sur petit écran).
+
+## Finitions (étape 8)
+- Options : `src/data/options.ts` (qualités, particules, secousses, valeurs par défaut),
+  `src/progress/options.ts` (lecture tolérante, clé `rip2.options.v1`, remplacements par l'adresse,
+  volume des bus, nombre d'éclats). `src/render/scale.ts` donne les pixels du canevas par pixel CSS
+  (densité de l'écran × qualité) : le rendu, les calques et les tolérances des gestes passent par lui.
+- Sons : `src/data/sons.ts` (chaque son = notes et bruits filtrés, bus, intervalle minimal ;
+  mixage), `src/ui/audio.ts` (`SoundEngine` : contexte créé au premier geste, deux bus sous un
+  général, polyphonie limitée à l'horloge de la page ; `snapshotSounds` lit les événements de
+  l'instantané : morts, chute d'un Roi, explosions, pouvoirs, volées de flèches).
+- Effets : `Effects` (`src/render/effects.ts`) applique le multiplicateur de particules, ajoute la
+  chute d'un Roi, la salve de victoire et une demande de secousse ; `main.ts` amortit la secousse et
+  décale la visée de la caméra (`Camera.shakeX/Y`), seulement si l'option est cochée.
+- Succès : `src/data/succes.ts`, `src/progress/succes.ts` (`earned` pur, `Achievements` sous la
+  clé `rip2.succes.v1`, jamais la sauvegarde de campagne), `src/ui/options.ts` (écrans Options et
+  Succès, annonce). `main.ts` note chaque bataille terminée et rattrape au chargement les succès de
+  progression (étoiles, améliorations, puzzles).
+- Mesures : `scripts/empreinte-sim.ts` (empreinte FNV de l'état de 6 batailles : une optimisation de
+  la simulation doit la laisser identique), `scripts/mesure-banc.ts` (banc dans un navigateur).
 
 ## Règles à garder
 - Toute valeur d'équilibrage ou de couleur va dans `src/data/`.

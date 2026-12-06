@@ -1,3 +1,4 @@
+import { pixelScale } from './scale.ts';
 import { EFFECT_COLORS, SCENE_COLORS, TEAM_COLORS, hexToRgb01 } from '../data/colors.ts';
 import { ROI } from '../data/combat.ts';
 import type { Zone } from '../data/prep.ts';
@@ -234,7 +235,7 @@ export class Renderer {
 
   /** Ajuste la taille du canevas à l'affichage (plafonné à 2x la densité de pixels). */
   resize(canvas: HTMLCanvasElement, camera: Camera): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = pixelScale();
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {

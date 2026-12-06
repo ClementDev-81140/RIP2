@@ -270,9 +270,11 @@ puis ajuster avec un simulateur sans affichage. Compositions et cartes **invent�
 ## 10. Sauvegarde, son, confort
 - Sauvegarde automatique dans le navigateur (localStorage/IndexedDB), versionnée, avec
   export/import en fichier. La sauvegarde reste sur l'appareil qui joue.
-- Sons synthétisés par WebAudio ou créés pour le projet.
+- Sons synthétisés par WebAudio ou créés pour le projet. [Choix, étape 8] Tous synthétisés au vol
+  (`src/data/sons.ts`) ; volumes général, bataille, interface et coupure dans l'écran Options, avec
+  la qualité d'affichage, les particules et les secousses (`src/data/options.ts`).
 - Jouable souris + clavier ; tactile (tablette) en bonus.
-- Succès locaux.
+- Succès locaux. [Choix, étape 8] 21 succès (`src/data/succes.ts`), clé de stockage à part.
 
 ## 11. Performance
 Le Raspberry Pi ne fait que distribuer les fichiers : le calcul se fait sur l'appareil qui joue.

@@ -6,8 +6,8 @@
     <meta name="color-scheme" content="dark" />
     <title>RIP2</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <script type="module" crossorigin src="./assets/index-DOEgSGUG.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Q0V53uTv.css">
+    <script type="module" crossorigin src="./assets/index-DCkaLOmP.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BfKMbws2.css">
   </head>
   <body data-mode="preparation" data-jeu="campagne">
     <canvas id="scene" aria-label="Champ de bataille"></canvas>
@@ -41,6 +41,8 @@
           <button id="btn-menu-principal" type="button" class="seul-prep" title="Menu principal : Campagne, Tactique, Commandement, Rassemblement, Bac à sable">Modes</button>
           <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
           <button id="btn-infos" type="button" title="Images/s, unités, coût de la simulation (I)">Infos</button>
+          <button id="btn-succes" type="button" title="Succès obtenus et à obtenir">Succès</button>
+          <button id="btn-options" type="button" title="Son (volumes), qualité d'affichage, particules, secousses">Options</button>
           <button id="btn-duel" type="button" title="Duel de test (T)">Duel</button>
         </div>
       </div>
@@ -200,9 +202,50 @@
         <div id="menu-titre" class="menu-titre">RIP2</div>
         <div class="menu-sous">Choisissez un mode</div>
         <div id="menu-modes" class="menu-modes"></div>
-        <p class="petit menu-note">La sauvegarde de campagne n’est utilisée que par Campagne et Commandement. Tactique et Rassemblement ne la modifient jamais.</p>
+        <div class="actions menu-actions">
+          <button id="menu-succes" type="button" title="Succès obtenus et à obtenir">Succès <span id="menu-succes-compte" class="petit"></span></button>
+          <button id="menu-options" type="button" title="Son, qualité d'affichage, particules">Options</button>
+        </div>
+        <p class="petit menu-note">La sauvegarde de campagne n’est utilisée que par Campagne et Commandement. Tactique, Rassemblement et Bac à sable ne la modifient jamais.</p>
       </div>
     </div>
+
+    <!-- Options (étape 8) : son, affichage. Enregistrées dans le navigateur, sans effet sur les batailles. -->
+    <div id="options" class="voile voile-haut" hidden>
+      <div class="panel carte-options" role="dialog" aria-modal="true" aria-labelledby="options-titre">
+        <div class="titre-ligne">
+          <div id="options-titre" class="titre">Options</div>
+          <button type="button" class="fermer" data-fermer-voile="options" aria-label="Fermer">×</button>
+        </div>
+        <div class="opt-section">Son</div>
+        <label class="opt-ligne"><span>Volume général</span><input id="opt-volume" type="range" min="0" max="100" step="5" /><output id="opt-volume-val" for="opt-volume"></output></label>
+        <label class="opt-ligne"><span>Bataille</span><input id="opt-bataille" type="range" min="0" max="100" step="5" /><output id="opt-bataille-val" for="opt-bataille"></output></label>
+        <label class="opt-ligne"><span>Interface</span><input id="opt-interface" type="range" min="0" max="100" step="5" /><output id="opt-interface-val" for="opt-interface"></output></label>
+        <div class="opt-ligne">
+          <label><input id="opt-muet" type="checkbox" /> Couper le son</label>
+          <button id="opt-tester" type="button" title="Jouer quelques sons de bataille et d'interface">Tester le son</button>
+        </div>
+        <div class="opt-section">Affichage</div>
+        <div class="opt-ligne"><span>Qualité</span><span id="opt-qualite" class="groupe" role="radiogroup" aria-label="Qualité d'affichage"></span></div>
+        <p id="opt-qualite-aide" class="petit opt-aide"></p>
+        <div class="opt-ligne"><span>Particules</span><span id="opt-particules" class="groupe" role="radiogroup" aria-label="Particules"></span></div>
+        <label class="opt-ligne"><span><input id="opt-secousses" type="checkbox" /> Secousses de l'écran (explosions, chute d'un Roi)</span></label>
+        <p class="petit opt-aide">Enregistrées dans ce navigateur. Elles ne changent rien au déroulement des batailles. « Aucune » particule garde les ondes des explosions et des pouvoirs.</p>
+      </div>
+    </div>
+
+    <!-- Succès (étape 8, cahier §10) : enregistrés dans le navigateur, sous leur propre clé. -->
+    <div id="succes" class="voile voile-haut" hidden>
+      <div class="panel carte-succes" role="dialog" aria-modal="true" aria-labelledby="succes-titre">
+        <div class="titre-ligne">
+          <div id="succes-titre" class="titre">Succès</div>
+          <span id="succes-compte" class="arbre-infos"></span>
+          <button type="button" class="fermer" data-fermer-voile="succes" aria-label="Fermer">×</button>
+        </div>
+        <div id="succes-liste" class="succes-liste"></div>
+      </div>
+    </div>
+    <div id="annonce-succes" class="annonce-succes" role="status" aria-live="polite" hidden></div>
 
     <div id="resultat" class="voile" hidden>
       <div class="panel carte-resultat" role="dialog" aria-modal="true" aria-labelledby="resultat-titre">

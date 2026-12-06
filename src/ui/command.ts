@@ -1,6 +1,7 @@
 // Mode Commandement, en combat : choix de la cible (armée, groupe, forme), ordres en temps réel
 // (CHARGER, TENIR, ALLER ICI) et pouvoirs payés en points de Bataille, visés sur le champ.
 // Les commandes partent au worker ({ type: 'commande' }) et s'appliquent au tick suivant.
+import { pixelScale } from '../render/scale.ts';
 import { ORDRES_GROUPE } from '../data/combat.ts';
 import { CIBLE_ARMEE, CIBLE_FORME, COMMANDEMENT, POUVOIRS_IDS, type PouvoirId } from '../data/commandement.ts';
 import { KIND_COUNT, UNITS } from '../data/units.ts';
@@ -298,7 +299,7 @@ export class CommandPanel {
     if (!this.active) return;
     const ctx = this.overlay.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = pixelScale();
     ctx.save();
     ctx.lineWidth = 2 * dpr;
     // Groupe choisi : anneau autour de son centre.

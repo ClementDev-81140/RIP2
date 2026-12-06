@@ -62,6 +62,12 @@ import { DuelPanel } from './ui/duel.ts';
 import { Hud } from './ui/hud.ts';
 import { CameraInput, type ToolHandler } from './ui/input.ts';
 import { PrepScreen } from './ui/prep.ts';
+import { SECOUSSES, type Options } from './data/options.ts';
+import { loadOptions, particlesDef, qualityDef, urlOverrides } from './progress/options.ts';
+import { Achievements, type BattleFacts, type ProgressFacts } from './progress/succes.ts';
+import { pixelScale, setRenderQuality } from './render/scale.ts';
+import { SoundEngine } from './ui/audio.ts';
+import { OptionsScreen } from './ui/options.ts';
 
 /** Écran courant : préparation, combat issu de la préparation, duel de test, banc d'essai. */
 export type AppMode = 'preparation' | 'combat' | 'duel' | 'banc';
@@ -127,6 +133,14 @@ declare global {
       solved: { tactique: number; rassemblement: number };
       /** Bac à sable : éditeur ouvert, outil, terrain, unités magenta, niveaux enregistrés, formes débloquées, nom. */
       bacasable: { editor: boolean; tool: string; terrain: number; enemy: number; levels: number; unlocked: string[]; name: string };
+      /** Étape 8 : options en vigueur, son (état du contexte, sons joués), succès obtenus, secousse, chutes de Roi. */
+      options: Options;
+      audio: { etat: string; joues: Record<string, number> };
+      succes: string[];
+      shake: number;
+      kingFalls: number;
+      /** Taille du canevas (pixels de rendu) : suit l'option « Qualité ». */
+      canvas: [number, number];
     };
     /** Aides aux tests : conversion monde -> pixels CSS de la page, import d'une sauvegarde. */
     __RIP2_TEST__?: {
@@ -196,6 +210,26 @@ function start(): void {
   let demo = params.has('demo');
   let mode: AppMode = benchUnits !== null ? 'banc' : duelArmies || demo ? 'duel' : 'preparation';
 
+  // Options (étape 8) : lues avant le rendu (la qualité fixe la résolution du canevas).
+  const storage = ((): Storage | null => {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  })();
+  const storedOptions = loadOptions(storage);
+  // Lu une fois : l'adresse est réécrite ensuite (préparation), sans ces paramètres.
+  const urlOptions = urlOverrides(storedOptions, location.search);
+  let options = urlOptions;
+  /** Champs imposés par l'adresse (?qualite=…) : jamais enregistrés tant que le joueur n'y touche pas. */
+  const overridden = new Set((Object.keys(options) as (keyof Options)[]).filter((k) => options[k] !== storedOptions[k]));
+  const applyQuality = (o: Options): void => {
+    const q = qualityDef(o.qualite);
+    setRenderQuality(q.densiteMax, q.echelle);
+  };
+  applyQuality(options);
+
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const overlay = document.getElementById('calque') as HTMLCanvasElement;
   let renderer: Renderer;
@@ -209,6 +243,10 @@ function start(): void {
     console.error(err);
     return;
   }
+
+  renderer.effects.particleMult = particlesDef(options.particules).mult;
+  const sound = new SoundEngine(options);
+  const achievements = new Achievements(storage);
 
   const camera = new Camera();
   const camParam = params.get('camera');
@@ -291,8 +329,23 @@ function start(): void {
     target: -1,
     solved: { tactique: 0, rassemblement: 0 },
     bacasable: { editor: false, tool: '', terrain: 0, enemy: 0, levels: 0, unlocked: [], name: '' },
+    options,
+    // Lecture directe (état du contexte, compteurs de sons joués) : toujours à jour.
+    audio: {
+      get etat(): string {
+        return sound.state;
+      },
+      joues: sound.played as Record<string, number>,
+    },
+    succes: Object.keys(achievements.state.obtenus),
+    shake: 0,
+    kingFalls: 0,
+    canvas: [0, 0],
   };
   window.__RIP2__ = state;
+  /** Secousse en cours (pixels), achat pendant le clic en cours (étape 8). */
+  let shake = 0;
+  let purchased = false;
 
   /** Murs du niveau choisi (villes), PV pleins ; aucun en bataille d'essai. */
   const syncWalls = (): void => {
@@ -328,12 +381,55 @@ function start(): void {
     if (sandbox) syncSandboxState();
     if (!campaign) return;
     const m = campaign.summary();
+    if (mode === 'preparation' && m.gold < state.gold && (m.army.reduce((a, b) => a + b, 0) > state.army.reduce((a, b) => a + b, 0) || m.skills > state.skills)) {
+      purchased = true;
+      sound.play('achat');
+      // Améliorations achetées : succès « arbre complet ».
+      if (m.skills > state.skills) window.setTimeout(() => noteAchievements(achievements.record(null, progressFacts())), 0);
+    }
     state.gold = m.gold;
     state.skills = m.skills;
     state.level = m.level;
     state.stars = m.stars;
     state.army = m.army;
   };
+
+  // ------------------------------------------------------------------ étape 8 : options, sons, succès
+  const progressFacts = (): ProgressFacts => {
+    const m = campaign?.summary();
+    return {
+      ...(m ? { etoiles: m.stars, ameliorations: m.skills } : {}),
+      ...(modes ? { tactiqueResolus: modes.solvedCount('tactique'), rassemblementResolus: modes.solvedCount('rassemblement') } : {}),
+    };
+  };
+  const applyOptions = (o: Options): void => {
+    options = o;
+    state.options = o;
+    sound.setOptions(o);
+    renderer.effects.particleMult = particlesDef(o.particules).mult;
+    if (!o.secousses) shake = 0;
+    const before = pixelScale();
+    applyQuality(o);
+    if (pixelScale() !== before) renderer.resize(canvas, camera);
+    prep.drawOverlay(true);
+  };
+  const optionsScreen = new OptionsScreen(options, storage, sound, achievements, { changed: applyOptions, progress: progressFacts }, (o, touched) => {
+    // Un champ imposé par l'adresse n'est enregistré que si le joueur l'a réglé dans l'écran.
+    for (const k of touched) overridden.delete(k);
+    const out = { ...o };
+    for (const k of overridden) (out as Record<string, unknown>)[k] = storedOptions[k];
+    return out;
+  });
+  function noteAchievements(ids: readonly string[]): void {
+    state.succes = Object.keys(achievements.state.obtenus);
+    optionsScreen.announce(ids as Parameters<OptionsScreen['announce']>[0]);
+  }
+  // Clics de l'interface : un son discret par bouton ; un achat (or de campagne dépensé) a son propre son.
+  document.addEventListener('click', (e) => {
+    const b = (e.target as Element | null)?.closest?.('button');
+    if (b && !b.disabled && !purchased) sound.play('clic');
+    purchased = false;
+  });
 
   const worker = new Worker(new URL('./sim/worker.ts', import.meta.url), { type: 'module' });
   const send = (m: ToWorker): void => worker.postMessage(m);
@@ -515,6 +611,10 @@ function start(): void {
     const snap = new Float32Array(buf);
     if (snap[H_GENERATION] === generation && mode !== 'preparation') {
       renderer.upload(snap);
+      if (mode !== 'banc') sound.onSnapshot(snap);
+      if (options.secousses && mode !== 'banc') shake = Math.min(SECOUSSES.max, shake + renderer.effects.shakeImpulse);
+      renderer.effects.shakeImpulse = 0;
+      state.kingFalls = renderer.effects.kingFalls;
       const phase = snap[H_PHASE]!;
       state.phase = phase;
       state.battleTime = snap[H_BATTLE_TIME]!;
@@ -579,6 +679,9 @@ function start(): void {
       state.wallIntegrity = renderer.walls.integrity;
       if (phase !== PHASE_EN_COURS && !endShown && !bench) {
         endShown = true;
+        // Fin de bataille (étape 8) : salve de l'armée gagnante, son du résultat (du point de vue cyan).
+        if (phase === PHASE_VICTOIRE_CYAN || phase === PHASE_VICTOIRE_MAGENTA) renderer.effects.victory(snap, phase === PHASE_VICTOIRE_CYAN ? 0 : 1);
+        sound.play(phase === PHASE_VICTOIRE_CYAN ? 'victoire' : phase === PHASE_VICTOIRE_MAGENTA ? 'defaite' : 'egalite');
         if (mode === 'duel') showBanner(snap);
         else if (mode === 'combat') {
           // Roi du joueur encore en vie ? (drapeau Roi sur un Cercle cyan, en tête des instances)
@@ -627,6 +730,22 @@ function start(): void {
             reward = campaign.recordBattle(o);
             syncCampaignState();
           }
+          // Succès (clé à part, jamais la sauvegarde de campagne). Bataille d'essai : seuls les compteurs avancent.
+          const lvlNow = sandbox?.isActive || modes?.scenario ? null : (campaign?.level ?? null);
+          const facts: BattleFacts = {
+            jeu,
+            victoire: phase === PHASE_VICTOIRE_CYAN,
+            ennemisVaincus: Math.max(0, r.start1 - r.alive1),
+            departJoueur: r.start0,
+            pertes: Math.max(0, r.start0 - r.alive0),
+            unites: r.start0 + r.start1,
+            roiVivant: kingAlive,
+            ...(lvlNow && jeu === 'campagne' ? { niveau: lvlNow.numero } : {}),
+            ...(reward ? { decisive: reward.notes.decisive, heroique: reward.notes.heroique, maitrise: reward.niveauMaitrise } : {}),
+            survivre: !!s.survive,
+            commandes: command.sent,
+          };
+          noteAchievements(achievements.record(facts, progressFacts()));
           const gen = generation;
           window.setTimeout(() => {
             if (gen === generation && mode === 'combat') showResult(r, reward, modeRecord);
@@ -767,6 +886,10 @@ function start(): void {
     banner.hidden = true;
     resultEl.hidden = true;
     renderer.effects.clear();
+    renderer.effects.shakeImpulse = 0;
+    shake = 0;
+    sound.reset();
+    if (mode !== 'banc') sound.play('combat');
     state.units = setupUnitCount(s);
     state.maxProjectiles = 0;
     state.phase = PHASE_EN_COURS;
@@ -910,6 +1033,8 @@ function start(): void {
       duel.toggle();
     },
     onKey: (e) => {
+      if (optionsScreen.onKey(e)) return true;
+      if (optionsScreen.open) return false;
       if (e.code === 'KeyI' && !e.ctrlKey && !e.metaKey) {
         toggleInfos();
         return true;
@@ -995,7 +1120,14 @@ function start(): void {
         if (mode === 'preparation') showPrepArmies();
   };
   campaign = new CampaignScreen(prep, { message, battleChanged, saveChanged: syncCampaignState }, params.has('essai'));
-  modes = new ModesScreen(prep, { message, battleChanged });
+  modes = new ModesScreen(prep, {
+    message,
+    battleChanged,
+    bought: () => {
+      purchased = true;
+      sound.play('achat');
+    },
+  });
   sandbox = new SandboxScreen(prep, camera, overlay, {
     // Enregistrer, charger, importer, supprimer : chacun s'annonce par un message ; état de test resynchronisé.
     message: (text) => {
@@ -1018,7 +1150,12 @@ function start(): void {
       }
       syncSandboxState();
     },
+    saved: () => {
+      if (achievements.grant('architecte')) noteAchievements(['architecte']);
+    },
   });
+  // Progression déjà acquise (étoiles, puzzles) au chargement : succès rattrapés.
+  noteAchievements(achievements.record(null, progressFacts()));
 
   // ------------------------------------------------------------------ menu principal (cahier §8)
   const menuEl = $('menu-principal');
@@ -1268,8 +1405,22 @@ function start(): void {
     const tickMs = 1000 / SIM.tickHz / speed;
     const live = mode !== 'preparation';
     const alpha = !live || paused ? 1 : Math.min(1, (performance.now() - lastSnapshotAt) / tickMs);
-    renderer.effects.update(!live || paused ? 0 : dt * speed);
+    // Après la fin (salve de victoire), les effets reprennent le temps réel.
+    renderer.effects.update(!live || paused ? 0 : state.phase !== PHASE_EN_COURS ? dt : dt * speed);
     state.particles = renderer.effects.particleCount;
+    // Secousse (option) : petite oscillation amortie de la visée, en pixels CSS.
+    if (shake > 0.05 && live && !paused) {
+      const w = camera.worldPerPixel() * pixelScale() * shake;
+      const ph = (now / 1000) * SECOUSSES.frequence * 2 * Math.PI;
+      camera.shakeX = Math.sin(ph) * w;
+      camera.shakeY = Math.cos(ph * 1.37 + 1) * w * 0.8;
+      shake *= Math.exp(-SECOUSSES.amortissement * dt);
+    } else {
+      if (!live) shake = 0;
+      camera.shakeX = 0;
+      camera.shakeY = 0;
+    }
+    state.shake = shake;
     renderer.render(camera, alpha);
     if (mode === 'preparation') {
       prep.drawOverlay(true);
@@ -1280,6 +1431,7 @@ function start(): void {
     }
     state.frames++;
     state.tool = prep.tool;
+    if (state.canvas[0] !== canvas.width || state.canvas[1] !== canvas.height) state.canvas = [canvas.width, canvas.height];
     hud.onFrame(now, paused);
 
     if (bench && state.ready && bench.phase !== 'termine') {

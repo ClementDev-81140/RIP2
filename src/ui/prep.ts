@@ -2,6 +2,7 @@
 // (unités par coup), outil Ordres (encadrer, copier, coller, déplacer, ordres par groupe et flèche
 // courbe), aperçu exact avant chaque pose, annulation, formations enregistrées, choix de la bataille,
 // ordre MARCHE/TENIR et bouton COMBATTRE.
+import { pixelScale } from '../render/scale.ts';
 import { type CampaignLevel, levelLayout } from '../data/campaign.ts';
 import { ORDER_NAMES, ORDRES_GROUPE, type OrderId } from '../data/combat.ts';
 import { PREP_COLORS } from '../data/colors.ts';
@@ -1223,7 +1224,7 @@ export class PrepScreen implements ToolHandler {
    */
   private isDoubleTap(x: number, y: number, onUnit: boolean, at: number = performance.now()): boolean {
     const now = at;
-    const px = PREP.doubleClicPx * (window.devicePixelRatio || 1);
+    const px = PREP.doubleClicPx * pixelScale();
     const dbl =
       onUnit && this.lastTapOnUnit && now - this.lastTapAt < PREP.doubleClicMs && Math.hypot(x - this.lastTapX, y - this.lastTapY) < px;
     this.lastTapAt = dbl ? -Infinity : now;
@@ -1235,7 +1236,7 @@ export class PrepScreen implements ToolHandler {
 
   /** Rayon (pixels de l'écran) des poignées et étiquettes sous le doigt ou la souris. */
   private hitRadius(touch: boolean): number {
-    return (touch ? 22 : 12) * (window.devicePixelRatio || 1);
+    return (touch ? 22 : 12) * pixelScale();
   }
 
   /** Centre (monde) des unités `ids`. */
@@ -1293,7 +1294,7 @@ export class PrepScreen implements ToolHandler {
 
   /** Étiquette d'un groupe sous (x, y) écran (dessinée par drawGroups), ou -1. */
   private labelHit(x: number, y: number, touch: boolean): number {
-    const pad = touch ? 6 * (window.devicePixelRatio || 1) : 0;
+    const pad = touch ? 6 * pixelScale() : 0;
     for (let g = 0; g < this.labelRects.length; g++) {
       const b = this.labelRects[g];
       if (b && x >= b[0]! - pad && x <= b[0]! + b[2]! + pad && y >= b[1]! - pad && y <= b[1]! + b[3]! + pad) return g;
@@ -1476,7 +1477,7 @@ export class PrepScreen implements ToolHandler {
     this.hoverY = y;
     this.overlayDirty = true;
     if (!d) return;
-    if (!d.moved && Math.hypot(x - d.startX, y - d.startY) > 4 * (window.devicePixelRatio || 1)) d.moved = true;
+    if (!d.moved && Math.hypot(x - d.startX, y - d.startY) > 4 * pixelScale()) d.moved = true;
     if (d.kind === 'vue') {
       this.camera.dragGround(d.lastX, d.lastY, x, y);
       d.lastX = x;
@@ -1907,7 +1908,7 @@ export class PrepScreen implements ToolHandler {
     const cv = this.overlay;
     ctx.clearRect(0, 0, cv.width, cv.height);
     if (!this.player.groups.some((g) => g !== null)) return;
-    this.drawGroups(ctx, Math.min(window.devicePixelRatio || 1, 2), Math.max(0, time));
+    this.drawGroups(ctx, pixelScale(), Math.max(0, time));
     this.overlayDirty = true;
   }
 
@@ -1948,7 +1949,7 @@ export class PrepScreen implements ToolHandler {
     ctx.clearRect(0, 0, cv.width, cv.height);
     if (!this.enabled) return;
     const f = this.player;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = pixelScale();
     ctx.lineWidth = 1.5 * dpr;
     ctx.lineJoin = 'round';
 

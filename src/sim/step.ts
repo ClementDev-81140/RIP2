@@ -538,7 +538,7 @@ export function stepWorld(ctx: StepContext, dt: number): void {
   const pushY = w.pushY;
   ctx.grid.build(posX, posY, n);
   for (let pass = 0; pass < MOVEMENT.passesSeparation; pass++) {
-    separationPass(w, ctx.grid);
+    separationPass(w, ctx.grid, pass === 0);
     for (let i = 0; i < n; i++) {
       posX[i] = posX[i]! + pushX[i]!;
       posY[i] = posY[i]! + pushY[i]!;
@@ -586,6 +586,34 @@ export function stepWorld(ctx: StepContext, dt: number): void {
 }
 
 /**
+ * Tampons de la séparation, rangés dans l'ordre de la grille (case par case) : la boucle des paires
+ * lit alors la mémoire en séquence au lieu de sauter d'une unité à l'autre. Agrandis seulement
+ * quand l'effectif dépasse leur taille (jamais à chaque tick).
+ */
+let sepCap = 0;
+let sepX = new Float32Array(0);
+let sepY = new Float32Array(0);
+let sepR = new Float32Array(0);
+let sepM = new Float32Array(0);
+let sepT = new Uint8Array(0);
+let sepB = new Uint8Array(0);
+let sepPX = new Float32Array(0);
+let sepPY = new Float32Array(0);
+
+function sepEnsure(n: number): void {
+  if (n <= sepCap) return;
+  sepCap = Math.max(n, sepCap * 2, 1024);
+  sepX = new Float32Array(sepCap);
+  sepY = new Float32Array(sepCap);
+  sepR = new Float32Array(sepCap);
+  sepM = new Float32Array(sepCap);
+  sepT = new Uint8Array(sepCap);
+  sepB = new Uint8Array(sepCap);
+  sepPX = new Float32Array(sepCap);
+  sepPY = new Float32Array(sepCap);
+}
+
+/**
  * Une passe de séparation : écrit dans pushX/pushY la correction de chaque unité,
  * proportionnelle à la masse de l'autre (les gros poussent les petits).
  *
@@ -593,13 +621,15 @@ export function stepWorld(ctx: StepContext, dt: number): void {
  * on teste les suivantes de sa case puis les 4 cases voisines « en avant »
  * (droite, bas-gauche, bas, bas-droite). Lecture seule des positions (Jacobi) et ordre
  * de parcours fixé par la grille : le résultat est déterministe.
+ *
+ * Étape 8 (mesuré) : les données sont d'abord recopiées dans l'ordre de la grille (rayon, masse,
+ * équipe et position une seule fois par tick, positions à chaque passe), les plages des cases
+ * voisines sont calculées une fois par case, puis les poussées sont rendues aux unités. Les
+ * opérations et leur ordre sont inchangés : résultat identique au bit près
+ * (`npm run sim:empreinte`).
  */
-function separationPass(w: World, grid: SpatialGrid): void {
+function separationPass(w: World, grid: SpatialGrid, first: boolean): void {
   const n = w.count;
-  const posX = w.posX;
-  const posY = w.posY;
-  const radius = w.radius;
-  const mass = w.mass;
   const pushX = w.pushX;
   const pushY = w.pushY;
   const cols = grid.cols;
@@ -607,56 +637,85 @@ function separationPass(w: World, grid: SpatialGrid): void {
   const cellStart = grid.cellStart;
   const cellItems = grid.cellItems;
   const stiffness = MOVEMENT.raideurSeparation;
-  const team = w.team;
-  const braced = w.braced;
   const braceMult = COMBAT.masseEnPosition;
+  const total = cellStart[cols * rows]!;
+  sepEnsure(total);
+  const sx = sepX;
+  const sy = sepY;
+  const sr = sepR;
+  const sm = sepM;
+  const st = sepT;
+  const sb = sepB;
+  const spx = sepPX;
+  const spy = sepPY;
+  {
+    const posX = w.posX;
+    const posY = w.posY;
+    for (let k = 0; k < total; k++) {
+      const i = cellItems[k]!;
+      sx[k] = posX[i]!;
+      sy[k] = posY[i]!;
+    }
+    if (first) {
+      const radius = w.radius;
+      const mass = w.mass;
+      const team = w.team;
+      const braced = w.braced;
+      for (let k = 0; k < total; k++) {
+        const i = cellItems[k]!;
+        sr[k] = radius[i]!;
+        sm[k] = mass[i]!;
+        st[k] = team[i]!;
+        sb[k] = braced[i]!;
+      }
+    }
+  }
   pushX.fill(0, 0, n);
   pushY.fill(0, 0, n);
+  spx.fill(0, 0, total);
+  spy.fill(0, 0, total);
 
   for (let cy = 0; cy < rows; cy++) {
+    const lastRow = cy + 1 >= rows;
     for (let cx = 0; cx < cols; cx++) {
       const cell = cy * cols + cx;
       const start = cellStart[cell]!;
       const end = cellStart[cell + 1]!;
       if (start === end) continue;
+      // Plages des 4 voisines en avant (vides hors de la grille) : droite, bas-gauche, bas, bas-droite.
+      const right = cx + 1 < cols;
+      const r0 = right ? cellStart[cell + 1]! : 0;
+      const r1 = right ? cellStart[cell + 2]! : 0;
+      const below = cell + cols;
+      const bl0 = !lastRow && cx > 0 ? cellStart[below - 1]! : 0;
+      const bl1 = !lastRow && cx > 0 ? cellStart[below]! : 0;
+      const b0 = !lastRow ? cellStart[below]! : 0;
+      const b1 = !lastRow ? cellStart[below + 1]! : 0;
+      const br0 = !lastRow && right ? cellStart[below + 1]! : 0;
+      const br1 = !lastRow && right ? cellStart[below + 2]! : 0;
       for (let a = start; a < end; a++) {
-        const i = cellItems[a]!;
-        const xi = posX[i]!;
-        const yi = posY[i]!;
-        const ri = radius[i]!;
-        const ti = team[i]!;
-        const mi0 = mass[i]!;
-        const mib = braced[i] ? mi0 * braceMult : mi0;
+        const xi = sx[a]!;
+        const yi = sy[a]!;
+        const ri = sr[a]!;
+        const ti = st[a]!;
+        const mi0 = sm[a]!;
+        const mib = sb[a] ? mi0 * braceMult : mi0;
         let px = 0;
         let py = 0;
         // 5 plages : reste de la case, puis 4 voisines en avant.
         for (let nb = 0; nb < 5; nb++) {
-          let from: number;
-          let to: number;
-          if (nb === 0) {
-            from = a + 1;
-            to = end;
-          } else {
-            const ox = nb === 1 ? 1 : nb - 3; // nb 2,3,4 -> -1, 0, +1
-            const oy = nb === 1 ? 0 : 1;
-            const nx = cx + ox;
-            const ny = cy + oy;
-            if (nx < 0 || nx >= cols || ny >= rows) continue;
-            const other = ny * cols + nx;
-            from = cellStart[other]!;
-            to = cellStart[other + 1]!;
-          }
+          const from = nb === 0 ? a + 1 : nb === 1 ? r0 : nb === 2 ? bl0 : nb === 3 ? b0 : br0;
+          const to = nb === 0 ? end : nb === 1 ? r1 : nb === 2 ? bl1 : nb === 3 ? b1 : br1;
           for (let k = from; k < to; k++) {
-            const j = cellItems[k]!;
-            const dx = xi - posX[j]!;
-            const dy = yi - posY[j]!;
-            const minD = ri + radius[j]!;
+            const dx = xi - sx[k]!;
+            const dy = yi - sy[k]!;
+            const minD = ri + sr[k]!;
             const d2 = dx * dx + dy * dy;
             if (d2 >= minD * minD) continue;
             // Face à un allié, une unité en position pèse plus lourd.
-            const ally = team[j] === ti;
+            const ally = st[k] === ti;
             const mi = ally ? mib : mi0;
-            const mj = ally && braced[j] ? mass[j]! * braceMult : mass[j]!;
+            const mj = ally && sb[k] ? sm[k]! * braceMult : sm[k]!;
             const inv = stiffness / (mi + mj);
             if (d2 > 1e-10) {
               const d = Math.sqrt(d2);
@@ -665,20 +724,25 @@ function separationPass(w: World, grid: SpatialGrid): void {
               const fy = dy * f;
               px += fx * mj * inv;
               py += fy * mj * inv;
-              pushX[j] = pushX[j]! - fx * mi * inv;
-              pushY[j] = pushY[j]! - fy * mi * inv;
+              spx[k] = spx[k]! - fx * mi * inv;
+              spy[k] = spy[k]! - fy * mi * inv;
             } else {
               // Superposition exacte : écartement déterministe selon l'ordre des index.
-              const sgn = i < j ? minD : -minD;
+              const sgn = cellItems[a]! < cellItems[k]! ? minD : -minD;
               px += sgn * mj * inv;
-              pushX[j] = pushX[j]! - sgn * mi * inv;
+              spx[k] = spx[k]! - sgn * mi * inv;
             }
           }
         }
-        pushX[i] = pushX[i]! + px;
-        pushY[i] = pushY[i]! + py;
+        spx[a] = spx[a]! + px;
+        spy[a] = spy[a]! + py;
       }
     }
+  }
+  for (let k = 0; k < total; k++) {
+    const i = cellItems[k]!;
+    pushX[i] = spx[k]!;
+    pushY[i] = spy[k]!;
   }
 }
 

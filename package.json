@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "bench:sim": "node scripts/bench-sim.ts",
+    "sim:empreinte": "node scripts/empreinte-sim.ts",
+    "bench:navigateur": "node scripts/mesure-banc.ts",
     "sim": "node scripts/sim.ts",
     "parcours": "node scripts/parcours-etape3.ts",
     "progression": "node scripts/progression.ts",
@@ -25,6 +27,7 @@
     "test:chevauchements": "node scripts/chevauchements.ts",
     "parcours:modes": "node scripts/parcours-modes.ts",
     "parcours:bacasable": "node scripts/parcours-bacasable.ts",
+    "parcours:finitions": "node scripts/parcours-etape8.ts",
     "modes": "node scripts/modes.ts"
   },
   "devDependencies": {

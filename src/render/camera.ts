@@ -57,23 +57,29 @@ export class Camera {
     return (2 * this.distance * Math.tan(CAMERA.fov / 2)) / this.height;
   }
 
+  /** Secousse (étape 8) : décalage passager de la visée, en unités de monde (0 hors combat). */
+  shakeX = 0;
+  shakeY = 0;
+
   update(): void {
     const aspect = this.width / this.height;
+    const tx = this.targetX + this.shakeX;
+    const ty = this.targetY + this.shakeY;
     if (!this.perspective) {
       const halfH = this.viewHeight / 2;
       const halfW = halfH * aspect;
-      this.eyeX = this.targetX;
-      this.eyeY = this.targetY;
+      this.eyeX = tx;
+      this.eyeY = ty;
       this.eyeZ = 500;
       // Haut de l'écran = direction (-sin cap, cos cap) au sol.
-      lookAt(this.view, this.targetX, this.targetY, 500, this.targetX, this.targetY, 0, -Math.sin(CAMERA.capVue), Math.cos(CAMERA.capVue), 0);
+      lookAt(this.view, tx, ty, 500, tx, ty, 0, -Math.sin(CAMERA.capVue), Math.cos(CAMERA.capVue), 0);
       ortho(this.proj, -halfW, halfW, -halfH, halfH, 1, 1000);
     } else {
       const cp = Math.cos(this.pitch);
-      this.eyeX = this.targetX + this.distance * cp * Math.sin(this.yaw);
-      this.eyeY = this.targetY - this.distance * cp * Math.cos(this.yaw);
+      this.eyeX = tx + this.distance * cp * Math.sin(this.yaw);
+      this.eyeY = ty - this.distance * cp * Math.cos(this.yaw);
       this.eyeZ = this.distance * Math.sin(this.pitch);
-      lookAt(this.view, this.eyeX, this.eyeY, this.eyeZ, this.targetX, this.targetY, 0, 0, 0, 1);
+      lookAt(this.view, this.eyeX, this.eyeY, this.eyeZ, tx, ty, 0, 0, 0, 1);
       const near = Math.max(0.1, this.distance * 0.01);
       perspective(this.proj, CAMERA.fov, aspect, near, this.distance * 20 + 500);
     }

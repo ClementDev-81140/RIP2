@@ -74,6 +74,12 @@ export const EFFECTS = {
   /** Pouvoirs du mode Commandement : durée de l'onde (s) et éclats. */
   pouvoirLife: 0.9,
   pouvoirFragments: 24,
+  /** Chute d'un Roi : durée de la double onde (s). [Choix, étape 8] */
+  roiLife: 1.1,
+  /** Salve de victoire : ondes au plus, éclats par onde, durée (s). [Choix, étape 8] */
+  victoireOndes: 18,
+  victoireEclats: 6,
+  victoireLife: 0.9,
   /** Projectiles : demi-longueur et demi-largeur affichées, par type (flèche, boulet, carreau). */
   projectileHalfLength: [0.45, 0.32, 0.9] as const,
   projectileHalfWidth: [0.06, 0.32, 0.1] as const,

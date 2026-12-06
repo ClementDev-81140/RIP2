@@ -34,6 +34,9 @@ npm run parcours:etape4 -- http://localhost:4173/   # parcours Playwright de la 
 npm run parcours:modes -- http://localhost:4173/    # parcours Playwright du menu principal et des modes (étape 6)
 npm run modes                                  # rejoue les solutions des puzzles Tactique et des défis Rassemblement
 npm run parcours:bacasable -- http://localhost:4173/  # parcours Playwright du Bac à sable et de l'éditeur (étape 7)
+npm run parcours:finitions -- http://localhost:4173/  # chaque mode de bout en bout, sons, options, succès (étape 8)
+npm run sim:empreinte          # empreinte de 6 batailles : doit rester identique après une optimisation
+npm run bench:navigateur -- http://localhost:4173/ 5000 30000   # ?bench= dans un vrai navigateur (Playwright)
 ```
 Pour les parcours, installer une fois le navigateur : `npx playwright install chromium`.
 
@@ -57,6 +60,14 @@ La page s'ouvre sur le **menu principal** (bouton « Modes » en haut à droite 
   nom, charger, exporter / importer un fichier JSON (vérifié, message clair sinon ; format dans
   `docs/NIVEAUX.md`). COMBATTRE teste le niveau. Une forme se débloque quand on l'a rencontrée dans
   un autre mode (le Cercle d'emblée).
+
+**Options** (bouton en haut à droite, ou dans le menu principal) : volume général, de la bataille
+et de l'interface, couper le son ; qualité d'affichage (basse, moyenne, haute : résolution du
+dessin) ; particules (aucune, réduites, normales, abondantes) ; secousses de l'écran. Elles sont
+gardées dans le navigateur et ne changent rien aux batailles. Les sons sont fabriqués par le
+navigateur (WebAudio), sans fichier ; ils démarrent au premier clic ou à la première touche.
+**Succès** : 21 succès locaux (victoires, notes, Roi en vie, ennemis vaincus, puzzles, défis,
+niveau enregistré…), annoncés en jeu ; la liste montre ceux qui restent, avec leur progression.
 
 Tactique, Rassemblement et Bac à sable ne touchent jamais la sauvegarde de campagne (ils ont leurs
 propres clés) ; Commandement la lit sans l'écrire. L'adresse retient le mode (`?mode=tactique&defi=t03`).
@@ -108,6 +119,8 @@ Autres modes (adresse) :
   ouvre directement un mode, sans le menu ;
 - `?essai` : ouvre une bataille d'essai (réserve d'essai, toutes les formes, sans or) ;
 - banc d'essai : ajouter `?bench=5000` ou `?bench=30000` à l'adresse (et `&camera=3d` pour la vue 3D) ;
+- `&qualite=basse|moyenne|haute`, `&particules=aucune|reduites|normales|abondantes`, `&son=0|1` :
+  remplacent les options pour cette visite seulement (rien n'est enregistré) ;
 - duel de test : bouton « Duel » (touche T), ou une adresse comme
   `?duel=triangle:100/carre:100&ordres=marche,tenir&roi=0,0&graine=42` ;
 - `?demo` (et `?graine=N`) : la grande bataille de démonstration de l'étape 1.

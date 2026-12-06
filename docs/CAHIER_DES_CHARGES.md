@@ -203,6 +203,19 @@ les effectifs (`*cap*`) fixent la capacité affichée sur chaque tuile [Choix, r
 3. **Commandement** : armée de campagne, ordres en temps réel et pouvoirs coûtant une ressource de bataille.
    [Choix] pouvoirs : Ralliement (vitesse), Pluie de flèches, Rempart (dégâts subis réduits).
 4. **Rassemblement** : budget neuf à chaque bataille, on choisit son armée ; rien n'est conservé.
+
+[Choix, étape 6] Menu principal à l'ouverture (bouton « Modes » en préparation pour y revenir) :
+- Tactique : 15 puzzles originaux (`src/data/tactique.ts`), graine fixe par puzzle ; chacun a une
+  solution vérifiée par `tests/modes.test.ts`, et aucune disposition automatique ne le résout.
+- Rassemblement : 15 défis à budget fixe (`src/data/rassemblement.ts`), formes permises et Roi par
+  défi ; achats +1 / +10 / Max dans les cases de forme, « Rendre l'armée » rembourse tout.
+- Commandement : niveaux débloqués de la campagne, armée et améliorations de la campagne (sans
+  réserve), ni or ni étoiles. En combat : cible (armée, groupe de la préparation ou forme),
+  CHARGER, TENIR, ALLER ICI ; ressource Bataille (40 au départ, +2,5 par seconde, 100 au plus) ;
+  Ralliement 30 (vitesse ×1,6, 8 s), Pluie de flèches 45 (70 flèches), Rempart 40 (dégâts subis
+  ×0,5, 10 s). Valeurs dans `src/data/commandement.ts`.
+- Tactique et Rassemblement ne lisent ni n'écrivent la sauvegarde de campagne : leur progrès
+  (puzzles et défis réussis, record) a sa propre clé ; Commandement lit la sauvegarde sans l'écrire.
 5. **Bac à sable** : éditeur de niveaux (terrain, bâtiments, rivières, zones de déploiement, les deux
    armées), sauvegarde, export/import JSON ; unités débloquées en les rencontrant ailleurs ;
    écran des atouts regroupant les améliorations.

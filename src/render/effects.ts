@@ -4,7 +4,7 @@ import { EFFECT_COLORS, TEAM_COLORS, hexToRgb01 } from '../data/colors.ts';
 import { ROI } from '../data/combat.ts';
 import { EFFECTS } from '../data/settings.ts';
 import { UNITS } from '../data/units.ts';
-import { EVENT_FLOATS, EV_EXPLOSION, EV_MORT } from '../sim/events.ts';
+import { EVENT_FLOATS, EV_EXPLOSION, EV_POUVOIR, EV_MORT } from '../sim/events.ts';
 import {
   H_EVENT_COUNT,
   H_EVENT_OFFSET,
@@ -287,6 +287,11 @@ export class Effects {
         const radius = snap[o + 4]!;
         this.spawn(x, y, 0, 0, EFFECTS.explosionLife, radius * 0.25, radius, 0.85, 2, 1);
         for (let k = 0; k < EFFECTS.explosionFragments; k++) this.fragment(x, y, 2, radius * 0.25);
+      } else if (snap[o] === EV_POUVOIR) {
+        // Pouvoir (Commandement) : onde de la couleur de l'équipe sur toute la zone touchée.
+        const radius = snap[o + 4]!;
+        this.spawn(x, y, 0, 0, EFFECTS.pouvoirLife, radius * 0.2, radius, 0.45, team, 1);
+        for (let k = 0; k < EFFECTS.pouvoirFragments; k++) this.fragment(x, y, team, radius * 0.12);
       }
     }
 

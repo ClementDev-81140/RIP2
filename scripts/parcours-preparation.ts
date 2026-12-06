@@ -133,7 +133,7 @@ try {
     if (m.type() === 'error' || m.type() === 'warning') consoleLines.push(`[${m.type()}] ${m.text()}`);
   });
   page.on('pageerror', (e) => consoleLines.push(`[exception] ${e.message}`));
-  await page.goto(base);
+  await page.goto(`${base}?mode=campagne`);
 
   // Niveau 3, grande réserve (toutes les améliorations) : 1 500 Cercles, 40 Triangles.
   const army = new Array<number>(KIND_COUNT).fill(0);
@@ -321,7 +321,7 @@ try {
     if (m.type() === 'error' || m.type() === 'warning') consoleLines.push(`[${m.type()}] ${m.text()}`);
   });
   tp.on('pageerror', (e) => consoleLines.push(`[exception] ${e.message}`));
-  await tp.goto(base);
+  await tp.goto(`${base}?mode=campagne`);
   await open(tp, save('n03', 0, army, ALL));
   await tp.locator('#palette .tuile[data-forme="cercle"] .tuile-choix').click();
   await tp.locator('#taille-rapides button[data-taille="50"]').click();

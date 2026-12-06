@@ -16,8 +16,10 @@ src/
             recrutement, achats, effets des améliorations -> TeamMods, bataille de campagne,
             formations automatiques (script de progression, tests), armée maximale (maxarmy.ts)
   render/   WebGL2 instancié, caméras, géométrie des formes, murs
+  modes/    Modes Tactique et Rassemblement (sans DOM) : bataille d'un scénario, vérification des
+            solutions, achats du budget, progrès des modes (clé à part de la sauvegarde)
   ui/       Écran de préparation (prep.ts), campagne : niveaux, armée, arbre (campaign.ts), compteurs, contrôles souris/tactile/clavier,
-            panneau de duel, banc d'essai
+            panneau de duel, banc d'essai, modes Tactique / Rassemblement (modes.ts), Commandement (command.ts)
   main.ts   Assemble le tout (thread principal)
 tests/      Vitest (simulation, grille, déterminisme, caméras, données, banc d'essai, préparation)
 scripts/    Outils Node (npm run sim, bench:sim, progression, generer-niveaux, niveaux-blocages ;
@@ -170,6 +172,32 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
   mitose : `EFFETS_HORS_ENNEMI`) sont refusés.
 - `World.uid` : identifiant stable de chaque unité (conservé au compactage), pour les outils de
   mesure (suivi d'une unité dans le temps) ; il n'influence pas la simulation.
+
+## Menu principal et modes (étape 6)
+- `main.ts` garde le mode de jeu (`jeu` : campagne, tactique, commandement, rassemblement ;
+  `body[data-jeu]`, `?mode=`). La préparation est partagée : `CampaignScreen` (Campagne,
+  Commandement) ou `ModesScreen` (Tactique, Rassemblement) lui donne son contexte
+  (`PrepScreen.setContext` : unités, brouillon, Roi), la bataille ennemie (`setEnemyBattle`, qui
+  accepte un `Scenario`) et sa boutique (`TileShop`, avec une jauge facultative). `CampaignScreen`
+  passe en retrait (`leave`, `active = false`) pendant Tactique et Rassemblement et ne touche plus ni
+  la préparation ni l'en-tête ; `recordBattle` ne fait rien hors Campagne.
+- **Scénarios** (`src/data/scenario.ts`) : même description qu'un niveau (blocs, champ, zones,
+  terrain, vagues, objectif, chronomètre) + une solution (`blocs` ou `armee` + disposition).
+  `scenarioSetup` (`src/modes/battle.ts`) construit la bataille avec une graine fixe par scénario
+  (`GRAINE_TACTIQUE` / `GRAINE_RASSEMBLEMENT` + numéro). `src/modes/check.ts` vérifie les solutions
+  (armée imposée exacte, budget, formes permises, aucune unité perdue) et qu'aucune disposition
+  naïve ne gagne un puzzle ; `npm run modes` rejoue tout.
+- **Sauvegarde** : `src/modes/progress.ts` lit et écrit seulement `MODES_STOCKAGE.cleProgres` ;
+  les brouillons ont leurs clés (`cleBrouillonTactique` + id, etc.). Un test vérifie qu'aucun
+  fichier des modes n'importe la sauvegarde, et qu'écrire le progrès laisse la clé de campagne intacte.
+- **Commandement** : `BattleSetup.commandement` ; message `commande` → `SimEngine.command`
+  (`src/sim/command.ts`), appliqué au début du tick suivant et noté avec son tick (même journal =
+  même bataille). Cibles : armée (-1), groupe g (`World.uGroup`), forme (`CIBLE_FORME + k`) ; ALLER ICI
+  réserve un trajet par cible (`reserveCommandPath`) ; Ralliement et Rempart posent `rallyUntil` /
+  `shieldUntil` sur les unités de la zone (lus par `step.ts` et `combat.ts`), la Pluie lance des
+  flèches simulées. L'en-tête porte les points de Bataille (`H_BATAILLE`) et le centre de chaque
+  groupe (`H_GROUPS`) ; `CommandPanel` (`src/ui/command.ts`) s'en sert pour les boutons, le choix d'un
+  groupe au toucher et le calque (groupe choisi, zone du pouvoir visé).
 
 ## Règles à garder
 - Toute valeur d'équilibrage ou de couleur va dans `src/data/`.

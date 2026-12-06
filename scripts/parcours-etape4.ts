@@ -144,7 +144,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, acceptDownloads: true });
   const page = await ctx.newPage();
   watch(page, 'campagne');
-  await page.goto(base);
+  await page.goto(`${base}?mode=campagne`);
   await ready(page);
 
   // ---------------------------------------------------------------- campagne neuve

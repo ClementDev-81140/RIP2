@@ -22,7 +22,9 @@
     "adroit": "node scripts/adroit.ts",
     "niveaux": "node scripts/generer-niveaux.ts",
     "niveaux:blocages": "node scripts/niveaux-blocages.ts",
-    "test:chevauchements": "node scripts/chevauchements.ts"
+    "test:chevauchements": "node scripts/chevauchements.ts",
+    "parcours:modes": "node scripts/parcours-modes.ts",
+    "modes": "node scripts/modes.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

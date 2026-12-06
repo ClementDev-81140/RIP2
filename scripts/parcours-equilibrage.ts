@@ -94,7 +94,7 @@ try {
     if (m.type() === 'error' || m.type() === 'warning') consoleLines.push(`[${m.type()}] ${m.text()}`);
   });
   page.on('pageerror', (e) => consoleLines.push(`[exception] ${e.message}`));
-  await page.goto(base);
+  await page.goto(`${base}?mode=campagne`);
 
   // 1. Niveau 3, armée achetée mais pas placée.
   const army1 = new Array<number>(KIND_COUNT).fill(0);

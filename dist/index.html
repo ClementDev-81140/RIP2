@@ -6,10 +6,10 @@
     <meta name="color-scheme" content="dark" />
     <title>RIP2</title>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-8OqgDGBK.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-yF136zCo.css">
+    <script type="module" crossorigin src="./assets/index-BxQCClS3.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BNzN3NbO.css">
   </head>
-  <body data-mode="preparation">
+  <body data-mode="preparation" data-jeu="campagne">
     <canvas id="scene" aria-label="Champ de bataille"></canvas>
     <canvas id="calque" aria-hidden="true"></canvas>
 
@@ -38,6 +38,7 @@
           <span class="glyphe-menu" aria-hidden="true"></span>Menu
         </button>
         <div id="secondaires" class="secondaires">
+          <button id="btn-menu-principal" type="button" class="seul-prep" title="Menu principal : Campagne, Tactique, Commandement, Rassemblement">Modes</button>
           <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
           <button id="btn-infos" type="button" title="Images/s, unités, coût de la simulation (I)">Infos</button>
           <button id="btn-duel" type="button" title="Duel de test (T)">Duel</button>
@@ -136,17 +137,18 @@
             <button id="btn-tout-placer" type="button" title="Poser toutes les unités encore en réserve dans les cases libres">TOUT PLACER</button>
           </div>
           <div class="dock-rang">
-            <button id="btn-ameliorations" type="button" title="Arbre des améliorations">AMÉLIORATIONS</button>
-            <button id="btn-niveaux" type="button" title="Choisir le niveau de campagne ou une bataille d'essai">NIVEAUX</button>
+            <button id="btn-ameliorations" type="button" class="seul-campagne" title="Arbre des améliorations">AMÉLIORATIONS</button>
+            <button id="btn-niveaux" type="button" title="Choisir le niveau de campagne ou une bataille d'essai (Tactique : le puzzle ; Rassemblement : le défi)">NIVEAUX</button>
           </div>
           <div class="dock-rang">
             <button id="btn-formations" type="button" title="Enregistrer ou charger une formation">FORMATIONS</button>
-            <button id="btn-sauvegarde" type="button" title="Sauvegarde de la campagne : exporter, importer, nouvelle campagne">SAUVEGARDE</button>
+            <button id="btn-sauvegarde" type="button" class="seul-campagne" title="Sauvegarde de la campagne : exporter, importer, nouvelle campagne">SAUVEGARDE</button>
           </div>
         </div>
         </div>
         <div id="lancement" class="dock-groupe dock-lancement">
           <div id="or" class="or" aria-label="Or disponible"><span id="or-montant">0</span></div>
+          <button id="btn-rendre" type="button" class="rendre" hidden title="Rassemblement : rendre toute l'armée achetée (budget plein)">Rendre l'armée</button>
           <div id="places" class="places" title="Cases occupées par toute l'armée possédée / cases de la plus grande zone de déploiement débloquée">Places : <span id="places-montant">0 / 0</span></div>
           <div class="groupe ordre" role="group" aria-label="Ordre">
             <button id="btn-marche" type="button" class="actif" aria-pressed="true" title="L'armée avance et pousse au contact (M)">MARCHE</button>
@@ -155,6 +157,25 @@
           <button id="btn-combattre" type="button" class="combattre" title="Lancer le combat (Entrée)">COMBATTRE</button>
         </div>
       </div>
+    </div>
+
+    <!-- Combat, mode Commandement : cible, ordres en temps réel, pouvoirs -->
+    <div id="commandement" class="panel seul-combat" hidden>
+      <div class="cmd-rang">
+        <span class="ordres-titre">Bataille</span>
+        <span class="cmd-jauge" aria-hidden="true"><span id="cmd-jauge-remplie" class="cmd-jauge-remplie"></span></span>
+        <span id="cmd-bataille" class="cmd-bataille" title="Points de Bataille : gagnés pendant le combat, ils paient les pouvoirs">0 / 100</span>
+      </div>
+      <div id="cmd-cibles" class="groupe cmd-cibles" role="radiogroup" aria-label="Cible des ordres"></div>
+      <div class="cmd-rang">
+        <div class="groupe" role="group" aria-label="Ordres en temps réel">
+          <button id="cmd-charger" type="button" title="La cible marche sur l'ennemi">CHARGER</button>
+          <button id="cmd-tenir" type="button" title="La cible garde sa place actuelle">TENIR</button>
+          <button id="cmd-aller" type="button" aria-pressed="false" title="Choisir, puis toucher la destination : la cible y marche en gardant sa forme, puis tient">ALLER ICI</button>
+        </div>
+      </div>
+      <div id="cmd-pouvoirs" class="groupe cmd-pouvoirs" role="group" aria-label="Pouvoirs"></div>
+      <div id="cmd-aide" class="ordres-aide cmd-aide" aria-live="polite"></div>
     </div>
 
     <!-- Combat -->
@@ -169,6 +190,16 @@
       <button id="btn-renforts" type="button" class="renforts" hidden title="Déployer la réserve : cliquer ensuite sur le champ, dans la zone cyan">Renforts</button>
       <button id="btn-recommencer" type="button" title="Retour à la préparation, formation conservée (R)">Recommencer</button>
       <button id="btn-preparation" type="button" class="seul-duel" title="Revenir à l'écran de préparation">Préparation</button>
+    </div>
+
+    <!-- Menu principal : les quatre modes (cahier §8) -->
+    <div id="menu-principal" class="voile" hidden>
+      <div class="panel carte-menu" role="dialog" aria-modal="true" aria-labelledby="menu-titre">
+        <div id="menu-titre" class="menu-titre">RIP2</div>
+        <div class="menu-sous">Choisissez un mode</div>
+        <div id="menu-modes" class="menu-modes"></div>
+        <p class="petit menu-note">La sauvegarde de campagne n’est utilisée que par Campagne et Commandement. Tactique et Rassemblement ne la modifient jamais.</p>
+      </div>
     </div>
 
     <div id="resultat" class="voile" hidden>
@@ -187,10 +218,10 @@
 
     <div id="niveaux" class="panel fenetre" hidden>
       <div class="titre-ligne">
-        <div class="titre">Niveaux</div>
+        <div id="niveaux-titre" class="titre">Niveaux</div>
         <button type="button" class="fermer" data-fermer="niveaux" aria-label="Fermer">×</button>
       </div>
-      <p class="petit">Trois étoiles par niveau : victoire, DÉCISIVE (au moins la moitié de votre armée en vie), HÉROÏQUE (gagner avec une armée placée sous le plafond en or du niveau, affiché pour chaque niveau : laissez des unités en réserve). Les trois : MAÎTRISÉ.</p>
+      <p id="niveaux-regles" class="petit">Trois étoiles par niveau : victoire, DÉCISIVE (au moins la moitié de votre armée en vie), HÉROÏQUE (gagner avec une armée placée sous le plafond en or du niveau, affiché pour chaque niveau : laissez des unités en réserve). Les trois : MAÎTRISÉ.</p>
       <div id="niveaux-liste" class="liste"></div>
     </div>
 

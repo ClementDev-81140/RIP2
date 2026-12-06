@@ -1,6 +1,7 @@
 import { DEMO_COMPOSITION, DEMO_RANKS, FIELD, SIM, type DuelArmy } from '../data/battle.ts';
 import { COMBAT, ORDER_MARCHE, ORDER_TENIR, ORDRES_GROUPE } from '../data/combat.ts';
 import { TEAM_ENEMY, TEAM_PLAYER } from '../data/colors.ts';
+import { COMMANDEMENT } from '../data/commandement.ts';
 import { KIND_COUNT, UNITS, kindIndex, type ShapeId } from '../data/units.ts';
 import type { TeamMods } from './mods.ts';
 import type { Rng } from './rng.ts';
@@ -76,6 +77,11 @@ export interface BattleSetup {
   readonly waves?: readonly WaveSetup[];
   /** Objectif « tenir » : à maxTime, le joueur gagne s'il lui reste des unités. */
   readonly survive?: boolean;
+  /**
+   * Mode Commandement : ressource de bataille, ordres en temps réel et pouvoirs pour l'armée cyan
+   * (SimEngine.command). Sans ce drapeau, les commandes sont refusées.
+   */
+  readonly commandement?: boolean;
 }
 
 /** Armée décrite par des positions peintes : les effectifs par forme sont recalculés. */
@@ -116,6 +122,11 @@ export function setupCapacity(s: BattleSetup): number {
     if ((s.mods?.[t]?.mitose ?? 0) > 0) n += (a.counts[circle] ?? 0) + (a.reserve?.[circle] ?? 0);
   });
   return Math.max(1, n);
+}
+
+/** Place en plus pour les projectiles : la pluie de flèches du mode Commandement (deux en vol à la fois). */
+export function setupExtraProjectiles(s: BattleSetup): number {
+  return s.commandement ? 2 * COMMANDEMENT.pouvoirs.pluie.fleches : 0;
 }
 
 export function armyValue(a: ArmySetup): number {
@@ -262,6 +273,7 @@ function applyGroups(world: World, army: ArmySetup, team: number, first: number)
     world.waitUntil[i] = Math.round(wait * SIM.tickHz);
     world.pathId[i] = pathOf[g]!;
     world.pathStep[i] = 0;
+    world.uGroup[i] = g;
   }
 }
 

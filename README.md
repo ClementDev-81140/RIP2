@@ -31,11 +31,28 @@ npm run progression                           # joueur simulé sur les niveaux 1
 npm run adroit -- journal.log                 # or du joueur adroit recalculé depuis un journal de npm run progression
 npm run parcours -- http://localhost:4173/   # parcours Playwright de l'écran de préparation (après npm run preview)
 npm run parcours:etape4 -- http://localhost:4173/   # parcours Playwright de la campagne
+npm run parcours:modes -- http://localhost:4173/    # parcours Playwright du menu principal et des modes (étape 6)
+npm run modes                                  # rejoue les solutions des puzzles Tactique et des défis Rassemblement
 ```
 Pour les parcours, installer une fois le navigateur : `npx playwright install chromium`.
 
 ## Jouer
-La page s'ouvre sur la **campagne** (niveau 1, 0 or et 5 Cercles), à l'écran de préparation :
+La page s'ouvre sur le **menu principal** (bouton « Modes » en haut à droite pour y revenir) :
+- **Campagne** : les 50 niveaux, armée et or conservés (détails ci-dessous) ;
+- **Tactique** : 15 puzzles, armée imposée, ni or ni Roi ; NIVEAUX liste les puzzles (avec un
+  indice) ; trouver le placement et les ordres qui gagnent ;
+- **Commandement** : votre armée de campagne sur les niveaux débloqués, ni or ni étoiles ; en
+  combat, le panneau du bas à droite choisit la cible (Armée, G1… pour les groupes de la
+  préparation, ou une forme ; on peut aussi toucher un groupe sur le champ), donne CHARGER, TENIR ou
+  ALLER ICI (puis toucher la destination) et lance les pouvoirs Ralliement, Pluie de flèches et
+  Rempart (choisir, puis toucher le champ) payés en points de **Bataille** gagnés pendant le combat ;
+- **Rassemblement** : 15 défis, un budget neuf à chaque fois ; acheter avec +1 / +10 / Max dans les
+  cases de forme (formes interdites grisées), « Rendre l'armée » rembourse ; rien n'est conservé.
+
+Tactique et Rassemblement ne touchent jamais la sauvegarde de campagne (leur progrès a sa propre
+clé) ; Commandement la lit sans l'écrire. L'adresse retient le mode (`?mode=tactique&defi=t03`).
+
+La **campagne** commence au niveau 1, avec 0 or et 5 Cercles, à l'écran de préparation :
 - en haut : NIVEAUX (les 50 niveaux, débloqués un à un, et les batailles d'essai), ARMÉE
   (recruter avec l'or, exporter / importer / recommencer la sauvegarde), AMÉLIORATIONS (l'arbre des
   62 améliorations : clic pour le détail, « Acheter » ou double-clic) et l'or disponible ;
@@ -78,6 +95,8 @@ Préparer l'armée :
   permet, pendant les 15 premières secondes, de poser la réserve d'un clic sur le champ.
 
 Autres modes (adresse) :
+- `?mode=campagne`, `?mode=tactique`, `?mode=commandement`, `?mode=rassemblement` (et `&defi=r04`) :
+  ouvre directement un mode, sans le menu ;
 - `?essai` : ouvre une bataille d'essai (réserve d'essai, toutes les formes, sans or) ;
 - banc d'essai : ajouter `?bench=5000` ou `?bench=30000` à l'adresse (et `&camera=3d` pour la vue 3D) ;
 - duel de test : bouton « Duel » (touche T), ou une adresse comme

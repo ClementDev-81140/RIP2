@@ -1,6 +1,7 @@
 import { ORDER_MARCHE, ORDRES_GROUPE, ROI } from '../data/combat.ts';
 import { TEAM_COUNT } from '../data/colors.ts';
 import { KIND_COUNT, MOVEMENT, UNITS } from '../data/units.ts';
+import { CIBLES_COMMANDEMENT } from '../data/commandement.ts';
 import type { EventBuffer } from './events.ts';
 import { MOD_EFFECT_KEYS, MOD_MULT_KEYS, type ModKey, type TeamMods } from './mods.ts';
 
@@ -11,11 +12,16 @@ const BASE_ZONE = Float32Array.from(UNITS, (u) => u.rayonZone);
 const BASE_HP = Float32Array.from(UNITS, (u) => u.pv);
 const CIRCLE = UNITS.findIndex((u) => u.peutEtreRoi);
 
-/** Trajets (ordres par groupe) : deux armées, ORDRES_GROUPE.groupesMax chacune. */
-export const MAX_PATHS = 2 * ORDRES_GROUPE.groupesMax;
+/**
+ * Trajets : ordres par groupe des deux armées (ORDRES_GROUPE.groupesMax chacune), puis les trajets
+ * réservés aux ordres en temps réel du mode Commandement (un par cible : armée, groupe, forme).
+ */
+export const MAX_PATHS = 2 * ORDRES_GROUPE.groupesMax + CIBLES_COMMANDEMENT;
 export const PATH_POINTS = ORDRES_GROUPE.pointsMax;
 /** pathId d'une unité sans trajet. */
 export const NO_PATH = 255;
+/** uGroup d'une unité hors de tout groupe. */
+export const NO_GROUP = 255;
 
 /** État de la bataille (en-tête des instantanés). */
 export const PHASE_EN_COURS = 0;
@@ -104,6 +110,11 @@ export class World {
   readonly pathStep: Uint8Array;
   /** 1 si un mur coupe la ligne droite vers le point de passage (recalculé périodiquement). */
   readonly pathBlocked: Uint8Array;
+  /** Groupe de l'unité (ordres par groupe de la préparation), NO_GROUP sinon : cible des ordres en temps réel. */
+  readonly uGroup: Uint8Array;
+  /** Pouvoirs du mode Commandement : Ralliement (vitesse) et Rempart (dégâts subis) actifs tant que tick < fin. */
+  readonly rallyUntil: Int32Array;
+  readonly shieldUntil: Int32Array;
   // Tampons de travail.
   readonly pushX: Float32Array;
   readonly pushY: Float32Array;
@@ -120,7 +131,13 @@ export class World {
   readonly pathCX = new Float32Array(MAX_PATHS);
   readonly pathCY = new Float32Array(MAX_PATHS);
   readonly pathTeam = new Uint8Array(MAX_PATHS);
+  /** Premier champ de navigation (murs) du trajet : un par point de passage, attribués à la suite. */
+  readonly pathFlow = new Uint16Array(MAX_PATHS);
+  /** 1 pour un trajet d'ordre en temps réel (Commandement) : on s'arrête à l'arrivée. */
+  readonly pathCmd = new Uint8Array(MAX_PATHS);
   pathCount = 0;
+  /** Champs de navigation attribués aux points de passage. */
+  flowSlots = 0;
 
   // Par équipe.
   readonly order = new Uint8Array(TEAM_COUNT);
@@ -225,6 +242,9 @@ export class World {
     this.pathId = u();
     this.pathStep = u();
     this.pathBlocked = u();
+    this.uGroup = u();
+    this.rallyUntil = new Int32Array(capacity);
+    this.shieldUntil = new Int32Array(capacity);
     this.fallenX = f();
     this.fallenY = f();
     this.fallenTeam = u();
@@ -244,8 +264,9 @@ export class World {
     this.u8Columns = [
       this.kind, this.team, this.hasApproach, this.charged, this.king, this.braced, this.spawned,
       this.pavise, this.lanceLeft, this.blocked, this.uOrder, this.pathId, this.pathStep, this.pathBlocked,
+      this.uGroup,
     ];
-    this.i32Columns = [this.waitUntil, this.uid];
+    this.i32Columns = [this.waitUntil, this.uid, this.rallyUntil, this.shieldUntil];
     this.resetMods();
   }
 
@@ -334,6 +355,8 @@ export class World {
     this.losses.fill(0);
     this.fallenCount = 0;
     this.pathCount = 0;
+    this.flowSlots = 0;
+    this.pathCmd.fill(0);
     this.resetMods();
   }
 
@@ -389,6 +412,9 @@ export class World {
     this.pathId[i] = NO_PATH;
     this.pathStep[i] = 0;
     this.pathBlocked[i] = 0;
+    this.uGroup[i] = NO_GROUP;
+    this.rallyUntil[i] = 0;
+    this.shieldUntil[i] = 0;
     this.alive[team]!++;
     if (!spawned) {
       this.value[team]! += def.or;
@@ -424,6 +450,26 @@ export class World {
     this.pathCX[p] = cx;
     this.pathCY[p] = cy;
     this.pathTeam[p] = team;
+    this.pathCmd[p] = 0;
+    this.pathFlow[p] = this.flowSlots;
+    this.flowSlots += n;
+    return p;
+  }
+
+  /**
+   * Réserve un trajet d'ordre en temps réel (Commandement) pour `team` : un seul point, vide au
+   * départ, réécrit à chaque ordre « Aller ici ». Renvoie son index, ou NO_PATH si la table est pleine.
+   */
+  reserveCommandPath(team: number): number {
+    if (this.pathCount >= MAX_PATHS) return NO_PATH;
+    const p = this.pathCount++;
+    this.pathLen[p] = 0;
+    this.pathCX[p] = 0;
+    this.pathCY[p] = 0;
+    this.pathTeam[p] = team;
+    this.pathCmd[p] = 1;
+    this.pathFlow[p] = this.flowSlots;
+    this.flowSlots += 1;
     return p;
   }
 

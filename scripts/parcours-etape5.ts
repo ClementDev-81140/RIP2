@@ -136,7 +136,7 @@ try {
   ctx.setDefaultNavigationTimeout(180_000);
   const page = await ctx.newPage();
   watch(page, 'niveaux');
-  await page.goto(base);
+  await page.goto(`${base}?mode=campagne`);
   await ready(page);
 
   // ------------------------------------------------------------- préparation de niveaux typés

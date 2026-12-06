@@ -1,4 +1,5 @@
 import { CHARGE, COMBAT, PROJECTILES, PROJ_BOULET, PROJ_CARREAU, PROJ_FLECHE } from '../data/combat.ts';
+import { COMMANDEMENT } from '../data/commandement.ts';
 import { EFFETS } from '../data/skills.ts';
 import { DAMAGE_MULT, KIND_COUNT, MAX_UNIT_RADIUS, UNITS } from '../data/units.ts';
 import type { EventBuffer } from './events.ts';
@@ -14,6 +15,7 @@ export const ATK_ZONE_MELEE = 1;
 export const ATK_FLECHE = 2;
 export const ATK_BOULET = 3;
 export const ATK_CARREAU = 4;
+const SHIELD_MULT = COMMANDEMENT.pouvoirs.rempart.degatsSubis;
 const ATK_CODES = { melee: ATK_MELEE, zoneMelee: ATK_ZONE_MELEE, fleche: ATK_FLECHE, boulet: ATK_BOULET, carreau: ATK_CARREAU };
 
 export const K_RANGE = Float32Array.from(UNITS, (u) => u.portee);
@@ -98,6 +100,8 @@ export function hit(w: World, attKind: number, attTeam: number, amount: number, 
   const kj = w.kind[j]!;
   let d = amount * DAMAGE_MULT[attKind * KIND_COUNT + kj]! * w.guard[j]!;
   if (w.king[j] === 1) d *= w.kingArmor[tj]!;
+  // Rempart (Commandement) : dégâts subis réduits pendant quelques secondes.
+  if (w.shieldUntil[j]! > w.tick) d *= SHIELD_MULT;
   w.hp[j] = w.hp[j]! - d;
   if (attacker >= 0 && (flags & HIT_MELEE) !== 0) {
     const thorns = w.tFx.epines[tj * KIND_COUNT + kj]!;

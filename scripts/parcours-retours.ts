@@ -145,7 +145,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   watch(page, 'campagne');
-  await page.goto(base);
+  await page.goto(`${base}?mode=campagne`);
   await ready(page);
   ok(await page.evaluate((t) => (globalThis as unknown as W).__RIP2_TEST__!.importSave(t), JSON.stringify(save)), 'sauvegarde de test importée');
   await page.waitForTimeout(300);

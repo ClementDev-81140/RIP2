@@ -1,5 +1,68 @@
 # Journal de construction de RIP2
 
+## Étape 6 : menu principal, Tactique, Commandement, Rassemblement (2026-12-05)
+
+Demande (PROMPTS_ARENA, étape 6) : menu principal ; Tactique (15 puzzles, chacun avec au moins une
+solution vérifiée par un test) ; Commandement (sélection de groupes, ordres en temps réel, 3 pouvoirs
+avec ressource de bataille) ; Rassemblement (15 défis à budget fixe) ; la sauvegarde de campagne ne
+doit jamais être modifiée par Tactique ou Rassemblement.
+
+### Fait
+- **Menu principal** à l'ouverture (Campagne, Tactique, Commandement, Rassemblement, avec l'état de
+  chacun), bouton « Modes » en préparation pour y revenir ; `?mode=…&defi=…` ouvre un mode
+  directement et l'adresse suit le mode (un rechargement y reste). AMÉLIORATIONS et SAUVEGARDE ne
+  s'affichent qu'en Campagne.
+- **Tactique** (`src/data/tactique.ts`) : 15 puzzles originaux (goulet, miroir, enclume, revers,
+  rivière, pont, survie…), armée imposée, ni or ni Roi, indice dans la liste. Chaque solution est
+  rejouée par `tests/modes.test.ts` (victoire, armée imposée exacte, aucune unité perdue au
+  placement) et le test vérifie aussi qu'aucune disposition automatique (Tout placer, rangs, ligne,
+  colonne, ailes, en MARCHE ou TENIR) ne gagne.
+- **Rassemblement** (`src/data/rassemblement.ts`) : 15 défis à budget fixe (60 à 450 or), formes
+  permises et Roi par défi ; achats +1 / +10 / Max dans les cases de forme (budget et place),
+  formes interdites grisées, jauge « Dépensé », « Rendre l'armée ». Les achats ne vivent qu'en
+  mémoire. Chaque défi a une armée gagnante dans le budget, vérifiée par les tests.
+- **Commandement** : niveaux débloqués de la campagne, armée et améliorations de la campagne, ni or
+  ni étoiles. En combat, panneau : jauge Bataille (40, +2,5/s, 100 max), cible (Armée, G1… pour les
+  groupes de la préparation, ou une forme ; toucher un groupe sur le champ le choisit), CHARGER,
+  TENIR, ALLER ICI (toucher la destination), Ralliement / Pluie de flèches / Rempart (choisir puis
+  toucher le champ, zone dessinée sous le pointeur). Glisser sur le champ déplace toujours la vue.
+  Simulation : message `commande`, appliqué au tick suivant et noté avec son tick (déterministe).
+  Tests : ressource, pouvoir trop cher refusé, TENIR / CHARGER, ordre par forme, ALLER ICI, effet
+  de chaque pouvoir, rejeu du journal des commandes au bit près.
+- **Sauvegarde** : Tactique et Rassemblement n'importent pas la sauvegarde (test sur les sources) ;
+  leur progrès (réussites, record) a sa clé `rip2.modes.v1` (test : la clé de campagne reste
+  identique) ; brouillons de formation par puzzle / défi. Commandement lit la sauvegarde sans
+  l'écrire (`recordBattle` ne fait rien hors Campagne, le niveau courant n'est pas réécrit).
+- Préparation partagée : `PrepScreen` accepte un scénario (`setEnemyBattle`), un nom pour les
+  unités fournies (« armée imposée », « armée de campagne ») et une jauge de boutique ;
+  `CampaignScreen.enter` / `leave` ; `ModesScreen` (`src/ui/modes.ts`), `CommandPanel`
+  (`src/ui/command.ts`).
+- Outils : `npm run modes` (rejoue toutes les solutions et les dispositions naïves),
+  `npm run parcours:modes` ; les parcours existants ouvrent `?mode=campagne` (le menu couvrirait
+  sinon l'écran).
+
+### Vérifications
+- `npm run typecheck` ; `npm test` : 327 tests (62 dans `tests/modes.test.ts`) ; `npm run build`.
+- `npm run modes` : « Tout est bon » (15 puzzles, 15 défis).
+- `npm run parcours:modes` : 48 contrôles (menu, Tactique 1 gagnée dans le navigateur avec la
+  solution, Rassemblement 1 gagné avec le budget, forme interdite, Commandement avec TENIR, ALLER
+  ICI et Pluie de flèches, sauvegarde de campagne identique octet pour octet après chaque mode,
+  rechargement, menu sur 390 px, console propre). Captures `docs/captures/modes-*.png`.
+- Non-régression : parcours préparation (47), retours (58), étape 4 (49), équilibrage (23),
+  étape 5 (29) réussis ; étape 3 : 36 contrôles réussis, puis le navigateur sans écran utilisé ici
+  (Chromium de `@sparticuz/chromium`, Playwright ne pouvant pas télécharger le sien) s'est fermé
+  pendant la capture 4K (dernier contrôle non joué).
+
+### Choix
+- Valeurs du Commandement (`src/data/commandement.ts`) : choix RIP2, le cahier ne donne que les
+  trois pouvoirs. Le Commandement joue sans réserve (Renforts) pour garder un seul panneau.
+- Les achats du Rassemblement ne sont pas conservés, même entre deux visites (cahier : « rien
+  n'est conservé ») ; le progrès (réussi / record) l'est, sous sa propre clé.
+
+### Problèmes connus
+- L'ordre MARCHE / TENIR choisi reste d'un mode à l'autre (même écran de préparation).
+- La « Pluie de flèches » tombe de l'arrière gauche (côté cyan) quel que soit l'angle de vue.
+
 ## Part d'or par niveau (niveaux 11 à 50) (2026-12-05)
 
 Demande : garder les niveaux 1 à 10, les prix de l'arbre et les armées ennemies ; faire baisser

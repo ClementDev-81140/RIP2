@@ -1,16 +1,20 @@
 import { SIM } from '../data/battle.ts';
-import { COMBAT } from '../data/combat.ts';
+import { COMBAT, ORDRES_GROUPE } from '../data/combat.ts';
 import { TEAM_COUNT, TEAM_PLAYER } from '../data/colors.ts';
+import { CIBLES_COMMANDEMENT, COMMANDEMENT } from '../data/commandement.ts';
 import { EFFETS } from '../data/skills.ts';
 import { KIND_COUNT, MAX_UNIT_RADIUS, UNITS } from '../data/units.ts';
 import { CombatScratch } from './combat.ts';
+import { type Command, type CommandContext, type CommandRecord, applyCommand } from './command.ts';
 import { EVENT_FLOATS, EventBuffer } from './events.ts';
 import { SpatialGrid } from './grid.ts';
 import { Projectiles } from './projectiles.ts';
 import {
   EVENT_CAPACITY,
+  H_BATAILLE,
   H_BATTLE_TIME,
   H_COUNT,
+  H_GROUPS,
   H_DEATHS,
   H_DROPPED,
   H_EVENT_COUNT,
@@ -48,17 +52,17 @@ import {
   projectileCapacity,
 } from './protocol.ts';
 import { Rng } from './rng.ts';
-import { type BattleSetup, type FieldRect, type WaveSetup, placeReserve, setupCapacity, spawnBattle } from './setup.ts';
+import { type BattleSetup, type FieldRect, type WaveSetup, placeReserve, setupCapacity, setupExtraProjectiles, spawnBattle } from './setup.ts';
 import { type StepContext, stepWorld } from './step.ts';
 import { TeamGrid } from './teamgrid.ts';
 import { Walls } from './walls.ts';
-import { PATH_POINTS, World } from './world.ts';
+import { NO_GROUP, NO_PATH, World } from './world.ts';
 
 /**
  * Simulation pure (sans API de worker ni de DOM) : utilisable dans le worker,
  * dans les tests et dans un script Node sans affichage.
  */
-export class SimEngine implements StepContext {
+export class SimEngine implements StepContext, CommandContext {
   readonly world: World;
   readonly grid: SpatialGrid;
   readonly teamGrid: TeamGrid;
@@ -77,17 +81,30 @@ export class SimEngine implements StepContext {
   private waveIndex = 0;
   /** Unités apparues avec les vagues depuis le début. */
   waveUnits = 0;
+  // Mode Commandement : ressource, trajets réservés par cible, commandes en attente et journal.
+  /** Vrai si la bataille accepte les commandes (BattleSetup.commandement). */
+  commandMode = false;
+  /** Points de Bataille de l'armée cyan. */
+  bataille = 0;
+  readonly commandPaths = new Uint8Array(CIBLES_COMMANDEMENT).fill(NO_PATH);
+  /** Commandes à appliquer : chacune au début du tick indiqué (ou du suivant s'il est passé). */
+  private readonly pending: CommandRecord[] = [];
+  /** Commandes appliquées, avec leur tick. */
+  readonly commandLog: CommandRecord[] = [];
+  /** Centres des groupes cyan (x, y, nombre) pour l'instantané. */
+  private readonly groupSums = new Float64Array(3 * ORDRES_GROUPE.groupesMax);
 
-  constructor(capacity: number) {
+  /** `extraProjectiles` : place en plus pour les projectiles (pluie de flèches du mode Commandement). */
+  constructor(capacity: number, extraProjectiles = 0) {
     this.world = new World(capacity);
     this.grid = new SpatialGrid(capacity);
     this.teamGrid = new TeamGrid(capacity);
-    this.projectiles = new Projectiles(projectileCapacity(capacity));
+    this.projectiles = new Projectiles(projectileCapacity(capacity) + extraProjectiles);
   }
 
   /** Crée un moteur dimensionné pour cette bataille et la met en place. */
   static fromSetup(setup: BattleSetup): SimEngine {
-    const e = new SimEngine(setupCapacity(setup));
+    const e = new SimEngine(setupCapacity(setup), setupExtraProjectiles(setup));
     e.reset(setup);
     return e;
   }
@@ -97,13 +114,22 @@ export class SimEngine implements StepContext {
     const w = this.world;
     this.rng = new Rng(setup.seed);
     spawnBattle(w, setup, this.rng);
+    // Commandement : un trajet réservé par cible (armée, groupe, forme), après ceux des ordres par groupe.
+    this.commandMode = setup.commandement === true;
+    this.commandPaths.fill(NO_PATH);
+    if (this.commandMode) {
+      for (let c = 0; c < CIBLES_COMMANDEMENT; c++) this.commandPaths[c] = w.reserveCommandPath(TEAM_PLAYER);
+    }
+    this.bataille = this.commandMode ? COMMANDEMENT.bataille.depart : 0;
+    this.pending.length = 0;
+    this.commandLog.length = 0;
     this.projectiles.clear();
     this.events.clear();
     // Cases de 2 x rayon max : les voisins en contact sont toujours dans les 3x3 cases.
     this.grid.configure(w.minX, w.minY, w.maxX, w.maxY, 2 * MAX_UNIT_RADIUS);
     this.teamGrid.configure(w.minX, w.minY, w.maxX, w.maxY, COMBAT.caseCiblage, COMBAT.facteurGrossier);
     this.walls.configure(w.minX, w.minY, w.maxX, w.maxY, setup.walls);
-    this.walls.configurePaths(w.pathCount * PATH_POINTS);
+    this.walls.configurePaths(w.flowSlots);
     for (let t = 0; t < TEAM_COUNT; t++) {
       const a = setup.armies[t];
       this.reserve[t] = a?.reserve ? [...a.reserve] : [];
@@ -171,9 +197,38 @@ export class SimEngine implements StepContext {
     return n;
   }
 
+  /**
+   * Commande du joueur (mode Commandement), appliquée au début du prochain tick, ou au début du tick
+   * `atTick` s'il est donné (rejeu d'un journal). Ignorée hors du mode Commandement.
+   */
+  command(c: Command, atTick: number = this.world.tick): void {
+    if (!this.commandMode) return;
+    this.pending.push({ tick: atTick, command: c });
+  }
+
+  private applyPending(): void {
+    const w = this.world;
+    let kept = 0;
+    for (let a = 0; a < this.pending.length; a++) {
+      const r = this.pending[a]!;
+      if (r.tick > w.tick) {
+        this.pending[kept++] = r;
+        continue;
+      }
+      if (applyCommand(this, r.command)) this.commandLog.push({ tick: w.tick, command: r.command });
+    }
+    this.pending.length = kept;
+  }
+
   step(): void {
+    if (this.pending.length > 0) this.applyPending();
     if (this.waveIndex < this.waves.length) this.spawnWaves();
     stepWorld(this, this.dt);
+    // Ressource de bataille : gagnée à chaque tick tant que le combat dure.
+    if (this.commandMode && this.world.phase === 0) {
+      const b = COMMANDEMENT.bataille;
+      this.bataille = Math.min(b.max, this.bataille + b.parSeconde * this.dt);
+    }
   }
 
   /**
@@ -230,6 +285,24 @@ export class SimEngine implements StepContext {
     out[H_WAVES_LEFT] = this.wavesLeft();
     out[H_NEXT_WAVE] = this.nextWaveIn();
     out[H_WAVE_UNITS] = this.waveUnits;
+    out[H_BATAILLE] = this.commandMode ? this.bataille : -1;
+    // Centres des groupes cyan (sélection des groupes en Commandement).
+    const gs = this.groupSums;
+    gs.fill(0);
+    const gMax = ORDRES_GROUPE.groupesMax;
+    for (let i = 0; i < n; i++) {
+      const g = w.uGroup[i]!;
+      if (g === NO_GROUP || g >= gMax || w.team[i] !== TEAM_PLAYER) continue;
+      gs[3 * g] = gs[3 * g]! + w.posX[i]!;
+      gs[3 * g + 1] = gs[3 * g + 1]! + w.posY[i]!;
+      gs[3 * g + 2] = gs[3 * g + 2]! + 1;
+    }
+    for (let g = 0; g < gMax; g++) {
+      const c = gs[3 * g + 2]!;
+      out[H_GROUPS + 3 * g] = c > 0 ? gs[3 * g]! / c : 0;
+      out[H_GROUPS + 3 * g + 1] = c > 0 ? gs[3 * g + 1]! / c : 0;
+      out[H_GROUPS + 3 * g + 2] = c;
+    }
     const walls = this.walls;
     const wallOffset = eventOffset + EVENT_CAPACITY * EVENT_FLOATS;
     out[H_WALL_OFFSET] = wallOffset;

@@ -1,6 +1,8 @@
 /** Événements visuels produits par la simulation (morts, explosions) pour les particules. */
 export const EV_MORT = 0;
 export const EV_EXPLOSION = 1;
+/** Pouvoir du mode Commandement : paramètre = rayon, drapeau = index dans POUVOIRS_IDS. */
+export const EV_POUVOIR = 2;
 /** Flottants par événement : type, x, y, équipe, paramètre (forme ou rayon), Roi. */
 export const EVENT_FLOATS = 6;
 
@@ -36,6 +38,10 @@ export class EventBuffer {
 
   explosion(x: number, y: number, team: number, radius: number): void {
     this.push(EV_EXPLOSION, x, y, team, radius, 0);
+  }
+
+  power(x: number, y: number, team: number, radius: number, power: number): void {
+    this.push(EV_POUVOIR, x, y, team, radius, power);
   }
 
   clear(): void {

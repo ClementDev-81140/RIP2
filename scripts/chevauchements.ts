@@ -183,7 +183,7 @@ try {
       if (m.type() === 'error' || m.type() === 'warning') consoleLines.push(`[${label}] [${m.type()}] ${m.text()}`);
     });
     page.on('pageerror', (e) => consoleLines.push(`[${label}] [exception] ${e.message}`));
-    await page.goto(base);
+    await page.goto(`${base}?mode=campagne`);
     await page.waitForFunction(() => (globalThis as unknown as W).__RIP2__?.ready === true, null, { timeout: 60_000 });
     await page.evaluate((t) => (globalThis as unknown as W).__RIP2_TEST__!.importSave(t), JSON.stringify(save));
     await page.waitForTimeout(300);

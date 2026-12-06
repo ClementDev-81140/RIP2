@@ -6,6 +6,7 @@ import { CAMPAIGN, type CampaignLevel, hasCity, levelById } from '../data/campai
 import { ORDER_NAMES } from '../data/combat.ts';
 import { PRACTICE_BATTLES, PREP, RESERVE_ESSAI, type PracticeBattle } from '../data/prep.ts';
 import { BRANCH_NAMES, ROOT_SKILL, SKILLS, SKILL_COUNT, type SkillBranch, type SkillDef, skillById, skillChildren } from '../data/skills.ts';
+import { MODES_STOCKAGE } from '../data/modes.ts';
 import { UNITS } from '../data/units.ts';
 import { enemyFormation, enemySummary, ownedArray } from '../prep/battle.ts';
 import { footprint } from '../prep/formation.ts';
@@ -121,6 +122,17 @@ export class CampaignScreen implements TileShop {
   level: CampaignLevel | null = null;
   /** Dernière récompense (affichée dans le résultat). */
   lastReward: Reward | null = null;
+  /**
+   * Faux pendant les modes Tactique et Rassemblement : la campagne ne touche plus à la préparation
+   * (contexte, en-tête, liste des niveaux) jusqu'au retour en Campagne ou en Commandement.
+   */
+  active = true;
+  /** Mode Commandement : mêmes niveaux et même armée, mais ni achat, ni or, ni étoiles. */
+  commandMode = false;
+  /** Règles des étoiles (texte d'origine de la liste des niveaux). */
+  private readonly defaultRules = $('niveaux-regles').textContent ?? '';
+  /** Dernière bataille d'essai choisie (retour en Campagne). */
+  private lastPractice: string = PRACTICE_BATTLES[0]!.id;
   private readonly store: KeyValueStore | null;
   private readonly prep: PrepScreen;
   private readonly cb: CampaignCallbacks;
@@ -145,7 +157,9 @@ export class CampaignScreen implements TileShop {
       this.renderMenu();
       prep.showPanel('sauvegarde');
     });
-    $('btn-niveaux').addEventListener('click', () => this.renderLevels());
+    $('btn-niveaux').addEventListener('click', () => {
+      if (this.active) this.renderLevels();
+    });
     $('save-exporter').addEventListener('click', () => this.exportFile());
     $('save-importer').addEventListener('click', () => ($('save-fichier') as HTMLInputElement).click());
     $('save-fichier').addEventListener('change', (e) => void this.importFile(e.target as HTMLInputElement));
@@ -180,9 +194,11 @@ export class CampaignScreen implements TileShop {
   private commit(s: SaveState): void {
     this.save = s;
     writeSave(this.store, s);
-    if (this.level) this.applyContext();
-    this.refreshHeader();
-    if (!$('niveaux').hidden) this.renderLevels();
+    if (this.active) {
+      if (this.level) this.applyContext();
+      this.refreshHeader();
+      if (!$('niveaux').hidden) this.renderLevels();
+    }
     if (!$('sauvegarde').hidden) this.renderMenu();
     if (!$('ameliorations').hidden) this.renderSkills();
     this.cb.saveChanged();
@@ -190,8 +206,12 @@ export class CampaignScreen implements TileShop {
 
   private applyContext(): void {
     // Achats depuis la barre du bas : seulement en campagne (pas en bataille d'essai ni en duel).
-    this.prep.shop = this.level ? this : null;
-    if (this.level) {
+    this.prep.shop = this.level && !this.commandMode ? this : null;
+    this.prep.reserveName = this.commandMode ? 'armée de campagne' : 'réserve d\u2019essai';
+    if (this.level && this.commandMode) {
+      // Commandement : l'armée de campagne telle quelle, avec un brouillon à part.
+      this.prep.setContext(this.save.armee, MODES_STOCKAGE.cleBrouillonCommandement, this.perks.roi, 'Le Roi s\u2019obtient en Campagne (amélioration « Général »)');
+    } else if (this.level) {
       const general = skillById('c_general');
       this.prep.setContext(
         this.save.armee,
@@ -212,12 +232,12 @@ export class CampaignScreen implements TileShop {
       return;
     }
     this.level = l;
-    if (this.save.niveauCourant !== id) {
+    if (this.save.niveauCourant !== id && !this.commandMode) {
       this.save = { ...this.save, niveauCourant: id };
       writeSave(this.store, this.save);
     }
     this.applyContext();
-    this.prep.setEnemyBattle(l, announce ? `Niveau ${l.numero} : ${l.nom}` : undefined);
+    this.prep.setEnemyBattle(l, announce ? `${this.commandMode ? 'Commandement · ' : ''}Niveau ${l.numero} : ${l.nom}` : undefined);
     this.refreshHeader();
     this.cb.battleChanged();
   }
@@ -226,15 +246,30 @@ export class CampaignScreen implements TileShop {
     const b = PRACTICE_BATTLES.find((p) => p.id === id);
     if (!b) return;
     this.level = null;
+    this.lastPractice = id;
     this.applyContext();
     this.prep.setEnemyBattle(b, announce ? `Bataille d'essai : ${b.nom} (sans or)` : undefined);
     this.refreshHeader();
     this.cb.battleChanged();
   }
 
-  /** Après une bataille de campagne : or, notes, fiche du niveau, sauvegarde. */
+  /** Retour en Campagne (`commandMode` faux) ou passage en Commandement : la campagne reprend la main. */
+  enter(commandMode: boolean): void {
+    this.active = true;
+    this.commandMode = commandMode;
+    if (this.level || commandMode) this.selectLevel(this.level?.id ?? this.startLevel().id, false);
+    else this.selectPractice(this.lastPractice, false);
+  }
+
+  /** Modes Tactique et Rassemblement : la campagne se met en retrait (sa sauvegarde n'est plus touchée). */
+  leave(): void {
+    this.active = false;
+    this.commandMode = false;
+  }
+
+  /** Après une bataille de campagne : or, notes, fiche du niveau, sauvegarde. Rien hors Campagne. */
   recordBattle(o: BattleOutcome): Reward | null {
-    if (!this.level) return null;
+    if (!this.level || !this.active || this.commandMode) return null;
     const { save, reward } = applyBattle(this.save, this.level, o);
     this.lastReward = reward;
     this.commit(save);
@@ -242,6 +277,11 @@ export class CampaignScreen implements TileShop {
   }
 
   /** Niveau suivant (s'il existe et est débloqué). */
+  /** Le niveau est-il débloqué ? */
+  isOpen(id: string): boolean {
+    return isUnlocked(this.save, id);
+  }
+
   nextLevel(): CampaignLevel | null {
     if (!this.level) return null;
     const n = CAMPAIGN[this.level.numero] ?? null;
@@ -251,6 +291,15 @@ export class CampaignScreen implements TileShop {
   // ---------------------------------------------------------------- en-tête
 
   refreshHeader(): void {
+    if (!this.active) return;
+    if (this.commandMode && this.level) {
+      $('or-montant').textContent = 'Sans or';
+      $('or').title = 'Commandement : armée de campagne, ni achat, ni or, ni étoiles';
+      $('or').classList.add('essai');
+      $('etiquette').textContent = `Commandement · Niveau ${this.level.numero} · ${this.level.nom}`;
+      $('etiquette').title = `Ennemi en ${ORDER_NAMES[this.level.ordre]}${this.level.roi ? ', avec Roi' : ''}`;
+      return;
+    }
     const campaign = this.level !== null;
     $('or-montant').textContent = campaign ? `${fr(this.save.or)} or` : 'Essai : sans or';
     $('or').title = campaign
@@ -267,7 +316,11 @@ export class CampaignScreen implements TileShop {
   renderLevels(): void {
     const list = $('niveaux-liste');
     list.replaceChildren();
-    list.append(make('div', 'liste-titre', 'Campagne'));
+    $('niveaux-titre').textContent = this.commandMode ? 'Commandement' : 'Niveaux';
+    $('niveaux-regles').textContent = this.commandMode
+      ? 'Votre armée de campagne sur les niveaux débloqués. En combat : groupes, ordres en temps réel et pouvoirs. Ni or, ni étoiles, ni achat.'
+      : this.defaultRules;
+    list.append(make('div', 'liste-titre', this.commandMode ? 'Niveaux de la campagne' : 'Campagne'));
     for (const l of CAMPAIGN) {
       const r = levelRecord(this.save, l.id);
       const open = isUnlocked(this.save, l.id);
@@ -290,7 +343,8 @@ export class CampaignScreen implements TileShop {
       info.append(make('span', 'magenta', `${fr(f.count)} ennemis${f.waveCount > 0 ? ` (dont ${fr(f.waveCount)} en vagues)` : ''} · ${fr(f.value)} or`), document.createTextNode(` · ${gold}${best}`));
       const hero = make('span', `niveau-heroique${r.heroique ? ' obtenu' : ''}`, `HÉROÏQUE : gagner avec une armée de ${fr(l.plafondHeroique)} or au maximum${r.heroique ? ' ✓' : ''}`);
       hero.title = 'Seules les unités placées comptent : laissez des unités en réserve.';
-      item.append(head, info, hero);
+      if (this.commandMode) item.append(head, make('span', 'niveau-valeur magenta', `${fr(f.count)} ennemis · ${fr(f.value)} or`));
+      else item.append(head, info, hero);
       if (open) {
         item.append(make('span', 'niveau-desc', `${l.description} Ordre ennemi : ${ORDER_NAMES[l.ordre]}${l.roi ? ', avec Roi' : ''}${l.ameliorations?.length ? `, aguerri (${l.ameliorations.length} améliorations)` : ''}.${l.objectif === 'survivre' ? ` Objectif : tenir ${fr(l.dureeMax)} s.` : ''}`));
       } else {
@@ -302,6 +356,7 @@ export class CampaignScreen implements TileShop {
       });
       list.append(item);
     }
+    if (this.commandMode) return;
     list.append(make('div', 'liste-titre', 'Batailles d\u2019essai · sans or, réserve d\u2019essai'));
     for (const b of PRACTICE_BATTLES) list.append(this.practiceItem(b));
   }

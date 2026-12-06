@@ -217,6 +217,8 @@ export interface Placements {
   /** Ordres par groupe (index compactés) et groupe de chaque triplet (-1 = ordre de l'armée). */
   readonly groups: GroupOrder[];
   readonly unitGroups: number[];
+  /** Groupe de la préparation (index de `Formation.groups`) de chaque groupe compacté. */
+  readonly groupIds: number[];
 }
 
 /**
@@ -1154,6 +1156,7 @@ export class Formation {
     const placements: number[] = [];
     const unitGroups: number[] = [];
     const groups: GroupOrder[] = [];
+    const groupIds: number[] = [];
     const local = new Int32Array(this.groups.length).fill(-1);
     for (let i = 0; i < this.kinds.length; i++) {
       placements.push(this.kinds[i]!, this.centerX(i), this.centerY(i));
@@ -1165,11 +1168,12 @@ export class Formation {
       }
       if (local[g]! < 0) {
         local[g] = groups.length;
+        groupIds.push(g);
         groups.push({ order: def.ordre === 'tenir' ? ORDER_TENIR : ORDER_MARCHE, wait: def.attente, path: this.pathOf(g) });
       }
       unitGroups.push(local[g]!);
     }
-    return { placements, king: this.king, groups, unitGroups };
+    return { placements, king: this.king, groups, unitGroups, groupIds };
   }
 }
 

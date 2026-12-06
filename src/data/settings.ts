@@ -71,6 +71,9 @@ export const EFFECTS = {
   /** Explosion : durée de l'onde (s) et nombre d'éclats. */
   explosionLife: 0.4,
   explosionFragments: 8,
+  /** Pouvoirs du mode Commandement : durée de l'onde (s) et éclats. */
+  pouvoirLife: 0.9,
+  pouvoirFragments: 24,
   /** Projectiles : demi-longueur et demi-largeur affichées, par type (flèche, boulet, carreau). */
   projectileHalfLength: [0.45, 0.32, 0.9] as const,
   projectileHalfWidth: [0.06, 0.32, 0.1] as const,

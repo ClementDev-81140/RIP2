@@ -30,7 +30,7 @@ export type EnemyArmyDef = Pick<PracticeBattle, 'blocs' | 'roi'> & { readonly zo
  * Pose les blocs dans `f` ; un bloc qui a son propre ordre (TENIR, attente, trajet) devient un
  * groupe (ordres par groupe). Renvoie le nombre d'unités demandées.
  */
-function placeBlocks(f: Formation, blocs: readonly EnemyBlock[]): number {
+export function placeBlocks(f: Formation, blocs: readonly EnemyBlock[]): number {
   let wanted = 0;
   for (const b of blocs) {
     const first = f.count;

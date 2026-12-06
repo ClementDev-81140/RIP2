@@ -1,5 +1,6 @@
 import { CHARGE, COMBAT, ORDER_MARCHE, ORDRES_GROUPE, ROI } from '../data/combat.ts';
 import { TEAM_COUNT } from '../data/colors.ts';
+import { COMMANDEMENT } from '../data/commandement.ts';
 import { EFFETS } from '../data/skills.ts';
 import { SIEGE_A_DISTANCE, TERRAIN } from '../data/terrain.ts';
 import { KIND_COUNT, MOVEMENT, UNITS, kindIndex } from '../data/units.ts';
@@ -105,7 +106,7 @@ export function stepWorld(ctx: StepContext, dt: number): void {
       for (let p = 0; p < w.pathCount; p++) {
         for (let s = 0; s < w.pathLen[p]!; s++) {
           const slot = p * PATH_POINTS + s;
-          walls.buildFlowTo(slot, w.pathTeam[p]!, w.pathX[slot]!, w.pathY[slot]!);
+          walls.buildFlowTo(w.pathFlow[p]! + s, w.pathTeam[p]!, w.pathX[slot]!, w.pathY[slot]!);
         }
       }
       walls.dirty = false;
@@ -193,6 +194,8 @@ export function stepWorld(ctx: StepContext, dt: number): void {
   const stopFrac = COMBAT.margeTir;
   const pathEngage = ORDRES_GROUPE.engagementTrajet;
   const arrive2 = ORDRES_GROUPE.arriveeTrajet * ORDRES_GROUPE.arriveeTrajet;
+  const cmdArrive2 = COMMANDEMENT.arrivee * COMMANDEMENT.arrivee;
+  const rallyMult = COMMANDEMENT.pouvoirs.ralliement.vitesse;
   const fMinX = w.minX;
   const fMaxX = w.maxX;
   const fMinY = w.minY;
@@ -282,6 +285,8 @@ export function stepWorld(ctx: StepContext, dt: number): void {
 
     // --- Vitesse (aura du Roi, seulement pour un allié engagé si auraCombat). ---
     let speed = maxSpeed[i]! * slowMult;
+    // Ralliement (Commandement) : vitesse accrue pendant quelques secondes.
+    if (w.rallyUntil[i]! > tick) speed *= rallyMult;
     if (w.king[i] === 0 && (t >= 0 || !auraCombat)) {
       const kx = kingX[tm]!;
       if (kx === kx) {
@@ -298,15 +303,18 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     let wallHit = -1;
     // Ordre propre à l'unité (ordres par groupe) : TENIR, ou attente avant de marcher.
     const waiting = tick < w.waitUntil[i]!;
-    const holding = waiting || w.uOrder[i] !== ORDER_MARCHE;
+    const pid = w.pathId[i]!;
+    // Ordre « Aller ici » (Commandement) arrivé : on tient la place atteinte.
+    const cmdDone = pid !== NO_PATH && w.pathCmd[pid] === 1 && w.pathStep[i]! >= w.pathLen[pid]!;
+    const holding = waiting || w.uOrder[i] !== ORDER_MARCHE || cmdDone;
     // Trajet : point de passage personnel = point du groupe + décalage de l'unité dans le groupe.
     let pathMove = false;
     let wpX = 0;
     let wpY = 0;
     let wpSlot = -1;
-    const pid = w.pathId[i]!;
     if (!holding && pid !== NO_PATH) {
       const len = w.pathLen[pid]!;
+      const cmd = w.pathCmd[pid] === 1;
       const offX = w.anchorX[i]! - w.pathCX[pid]!;
       const offY = w.anchorY[i]! - w.pathCY[pid]!;
       let s = w.pathStep[i]!;
@@ -322,14 +330,20 @@ export function stepWorld(ctx: StepContext, dt: number): void {
         const ex = x - px;
         const ey = y - py;
         // Atteint (assez près) ou dépassé (au-delà du point, dans le sens du segment) : point suivant.
-        if (ex * ex + ey * ey <= arrive2 || ex * (px - qx) + ey * (py - qy) > 0) {
+        // Ordre en temps réel : seulement atteint (l'unité a pu bouger depuis sa position peinte),
+        // puis elle tient cette place (nouvelle position de garde).
+        if (cmd ? ex * ex + ey * ey <= cmdArrive2 : ex * ex + ey * ey <= arrive2 || ex * (px - qx) + ey * (py - qy) > 0) {
           s++;
           w.pathBlocked[i] = 0;
+          if (cmd) {
+            w.anchorX[i] = px;
+            w.anchorY[i] = py;
+          }
           continue;
         }
         wpX = px;
         wpY = py;
-        wpSlot = slot;
+        wpSlot = w.pathFlow[pid]! + s;
         break;
       }
       w.pathStep[i] = s;

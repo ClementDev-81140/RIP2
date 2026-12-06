@@ -6,6 +6,7 @@ import { type CampaignLevel, levelLayout } from '../data/campaign.ts';
 import { ORDER_NAMES, ORDRES_GROUPE, type OrderId } from '../data/combat.ts';
 import { PREP_COLORS } from '../data/colors.ts';
 import { type BattleLayout, PRACTICE_BATTLES, PREP, type PracticeBattle, type Zone } from '../data/prep.ts';
+import type { Scenario } from '../data/scenario.ts';
 import { KIND_COUNT, UNITS } from '../data/units.ts';
 import { enemyFormation, playerFormation } from '../prep/battle.ts';
 import {
@@ -99,6 +100,18 @@ export interface ShopTile {
   readonly reason: string;
   readonly unlockCost: number;
   readonly unlockOk: boolean;
+  /** Forme interdite (défi de Rassemblement) : ni achat ni déblocage, la raison est dans `reason`. */
+  readonly forbidden?: boolean;
+}
+
+/** Jauge au-dessus du bandeau fournie par la boutique (Rassemblement : budget dépensé). */
+export interface ShopGauge {
+  readonly text: string;
+  readonly title: string;
+  /** Remplissage (0-1). */
+  readonly fill: number;
+  /** Budget entièrement dépensé (couleur de la jauge). */
+  readonly full: boolean;
 }
 
 /** Achats depuis les cases de forme (fourni par la campagne ; absent en bataille d'essai et en duel). */
@@ -108,6 +121,8 @@ export interface TileShop {
   places(): { occupees: number; disponibles: number };
   buy(kind: number, n: number): void;
   unlock(kind: number): void;
+  /** Jauge propre à la boutique (sinon : armée placée face au plafond HÉROÏQUE). */
+  gauge?(): ShopGauge;
 }
 
 interface Tile {
@@ -208,7 +223,9 @@ interface PendingFormation {
 export class PrepScreen implements ToolHandler {
   player: Formation;
   enemy: Formation;
-  battle: PracticeBattle | CampaignLevel;
+  battle: PracticeBattle | CampaignLevel | Scenario;
+  /** Nom des unités fournies sans achat (bataille d'essai : « réserve d'essai » ; Tactique : « armée imposée »). */
+  reserveName = 'réserve d\u2019essai';
   tool: ToolId = 'pinceau';
   /** Tailles du pinceau et de la gomme (unités par coup), mémorisées. */
   readonly sizes: Record<SizedTool, number> = { pinceau: PREP.taillePinceau, gomme: PREP.tailleGomme };
@@ -702,7 +719,7 @@ export class PrepScreen implements ToolHandler {
   }
 
   /** Change l'armée ennemie (bataille d'essai ou niveau de campagne), avec son champ et ses zones. */
-  setEnemyBattle(b: PracticeBattle | CampaignLevel, msg?: string): void {
+  setEnemyBattle(b: PracticeBattle | CampaignLevel | Scenario, msg?: string): void {
     this.battle = b;
     this.layout = levelLayout(b);
     this.enemy = enemyFormation(b);
@@ -1032,19 +1049,15 @@ export class PrepScreen implements ToolHandler {
     const mine = f.value();
     const theirs = this.enemy.value();
     const ceiling = 'plafondHeroique' in this.battle ? this.battle.plafondHeroique : null;
-    const scale = Math.max(1, (ceiling ?? theirs) * 1.6, mine);
-    const ok = ceiling !== null && mine > 0 && mine <= ceiling;
-    $('jauge-remplie').style.width = `${(100 * mine) / scale}%`;
-    $('jauge-seuil').hidden = ceiling === null;
-    if (ceiling !== null) $('jauge-seuil').style.left = `${(100 * ceiling) / scale}%`;
-    $('jauge').classList.toggle('heroique', ok);
-    $('jauge').classList.toggle('depasse', ceiling !== null && mine > ceiling);
-    $('jauge-texte').textContent = ceiling !== null ? `${fr(mine)} / ${fr(ceiling)} or HÉROÏQUE${ok ? ' ✓' : ''}` : `Armée : ${fr(mine)} or`;
-    $('jauge').title =
-      ceiling !== null
-        ? `HÉROÏQUE : gagner avec une armée de ${fr(ceiling)} or au maximum (seules les unités placées comptent : ` +
-          `laissez-en en réserve). Armée placée : ${fr(mine)} or. Repère doré : le plafond.`
-        : `Armée placée : ${fr(mine)} or (bataille d\u2019essai : pas de note).`;
+    const sg = this.shop?.gauge?.() ?? null;
+    if (sg) {
+      $('jauge-remplie').style.width = `${Math.min(100, 100 * sg.fill)}%`;
+      $('jauge-seuil').hidden = true;
+      $('jauge').classList.toggle('heroique', false);
+      $('jauge').classList.toggle('depasse', sg.full);
+      $('jauge-texte').textContent = sg.text;
+      $('jauge').title = sg.title;
+    } else this.refreshHeroGauge(mine, theirs, ceiling);
     ($('btn-annuler') as HTMLButtonElement).disabled = this.history.size === 0;
     ($('btn-effacer') as HTMLButtonElement).disabled = f.count === 0;
     ($('btn-tout-placer') as HTMLButtonElement).disabled = f.allPlaced();
@@ -1072,6 +1085,23 @@ export class PrepScreen implements ToolHandler {
     for (const b of document.querySelectorAll<HTMLButtonElement>('.niveau')) b.classList.toggle('actif', b.dataset.niveau === this.battle.id);
   }
 
+  /** Jauge par défaut : valeur de l'armée placée face au plafond HÉROÏQUE du niveau (s'il y en a un). */
+  private refreshHeroGauge(mine: number, theirs: number, ceiling: number | null): void {
+    const scale = Math.max(1, (ceiling ?? theirs) * 1.6, mine);
+    const ok = ceiling !== null && mine > 0 && mine <= ceiling;
+    $('jauge-remplie').style.width = `${(100 * mine) / scale}%`;
+    $('jauge-seuil').hidden = ceiling === null;
+    if (ceiling !== null) $('jauge-seuil').style.left = `${(100 * ceiling) / scale}%`;
+    $('jauge').classList.toggle('heroique', ok);
+    $('jauge').classList.toggle('depasse', ceiling !== null && mine > ceiling);
+    $('jauge-texte').textContent = ceiling !== null ? `${fr(mine)} / ${fr(ceiling)} or HÉROÏQUE${ok ? ' ✓' : ''}` : `Armée : ${fr(mine)} or`;
+    $('jauge').title =
+      ceiling !== null
+        ? `HÉROÏQUE : gagner avec une armée de ${fr(ceiling)} or au maximum (seules les unités placées comptent : ` +
+          `laissez-en en réserve). Armée placée : ${fr(mine)} or. Repère doré : le plafond.`
+        : `Armée placée : ${fr(mine)} or (pas de note HÉROÏQUE ici).`;
+  }
+
   private refreshTile(k: number): void {
     const f = this.player;
     const t = this.tiles[k]!;
@@ -1091,16 +1121,18 @@ export class PrepScreen implements ToolHandler {
     t.toPlace.classList.toggle('reste', left > 0);
     t.choice.title = info
       ? `${u.nom} : ${u.role} · armée ${fr(owned)} sur ${fr(cap)} au plus (capacité) · ${fr(f.placed[k]!)} placées, ${fr(left)} à placer (touche ${k + 1})`
-      : `${u.nom} : ${u.role} · ${fr(owned)} en réserve d\u2019essai · ${fr(f.placed[k]!)} placées, ${fr(left)} à placer (touche ${k + 1})`;
+      : `${u.nom} : ${u.role} · ${fr(owned)} en ${this.reserveName} · ${fr(f.placed[k]!)} placées, ${fr(left)} à placer (touche ${k + 1})`;
     t.root.classList.toggle('epuise', left <= 0);
     t.root.classList.toggle('verrouille', info !== null && !info.unlocked);
     t.choice.disabled = owned <= 0;
     t.price.textContent = `${fr(u.or)} or/u`;
     t.price.title = `Prix : ${fr(u.or)} or par unité`;
-    t.infos.title = info ? '' : 'Bataille d\u2019essai : réserve d\u2019essai, pas d\u2019achat';
+    t.infos.title = info ? '' : `${this.reserveName[0]!.toUpperCase()}${this.reserveName.slice(1)} : pas d\u2019achat`;
     t.price.hidden = !info;
     t.buyRow.hidden = !info || !info.unlocked;
-    t.unlock.hidden = !info || info.unlocked;
+    t.unlock.hidden = !info || info.unlocked || info.forbidden === true;
+    t.root.classList.toggle('interdite', info?.forbidden === true);
+    if (info?.forbidden) t.choice.title = `${u.nom} : ${info.reason}`;
     if (info && info.unlocked) {
       const max = info.max;
       const why = (n: number): string => (max >= n ? '' : info.reason || 'Or, capacité ou place insuffisants');

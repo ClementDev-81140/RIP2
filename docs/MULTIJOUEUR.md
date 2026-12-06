@@ -34,7 +34,7 @@
 | Défi par code | 1 + 1 | Code d'armée à copier-coller, sans serveur |
 | Duel | 1 contre 1 | Budget égal, placement secret et simultané, révélation, combat |
 | Équipes | 2 contre 2 | Une zone et un budget par joueur, ordres par joueur, un Roi par joueur |
-| Mêlée | 3 à 8 | Chacun pour soi ou équipes ; demande de généraliser la simulation à plus de 2 camps |
+| Mêlée (retenue) | 3 à 8 | Chacun pour soi ou équipes ; demande de généraliser la simulation à plus de 2 camps |
 | Plus tard | | Arène asynchrone (armée de défense enregistrée), coopération contre hordes, draft, siège, tournoi avec écran de spectateur |
 
 ## Règles communes
@@ -63,9 +63,17 @@
   (championnat ou élimination). Un écran de spectateur pour la télévision montre les matchs et le
   classement.
 
+- **Mêlée de 3 à 8 joueurs (retenue) :** chacun pour soi, ou plusieurs équipes. Dernier camp
+  debout gagne. La simulation ne gère aujourd'hui que 2 camps (`TEAM_COUNT = 2`, tableaux d'ordres,
+  de Rois, de valeurs et de pertes indexés par équipe) : il faudra la généraliser à 8 camps sans
+  changer le résultat des batailles à 2 camps (même empreinte), et chercher l'ennemi le plus proche
+  parmi tous les camps hostiles sans ralentir les grandes batailles (mesurer à 30 000 unités).
+  Zones de déploiement réparties autour du champ selon le nombre de joueurs, 8 couleurs de la palette,
+  classement final par ordre d'élimination. À faire après le 2 contre 2.
+
 Idées à garder pour plus tard, sans priorité :
 - **Bannissement :** avant le duel, chaque joueur retire une forme à l'adversaire.
 - **Tactique à deux :** les puzzles existants se résolvent à deux, chacun peignant sa moitié.
 
 Autres pistes non retenues pour l'instant : coopération contre des hordes, draft, arène asynchrone
-avec classement, mêlée de 3 à 8 joueurs.
+avec classement.

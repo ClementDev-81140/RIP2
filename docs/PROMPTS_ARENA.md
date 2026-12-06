@@ -177,6 +177,8 @@ Récupère les derniers commits. Lis AGENTS.md, docs/MULTIJOUEUR.md et docs/JOUR
   joueur ; l'hostilité reste décidée par l'équipe. Deux joueurs de la même équipe ne se
   combattent pas et se traversent comme aujourd'hui les unités d'une même armée.
   Sans changement pour les modes existants : même graine = même résultat qu'avant (empreinte).
+  N'écris aucun nouveau code qui suppose seulement 2 équipes (la mêlée de 3 à 8 joueurs viendra) :
+  passe par des constantes et des boucles sur le nombre d'équipes.
 - Palette de 8 couleurs de joueur dans src/data/colors.ts : emplacement 1 magenta et
   emplacement 2 cyan, les 6 autres choisies par toi, toutes distinctes sur le fond sombre ; ajoute un
   script/test qui calcule la distance de couleur (CIEDE2000) entre toutes les paires, y compris sous
@@ -243,5 +245,5 @@ Récupère les derniers commits. Lis AGENTS.md, docs/MULTIJOUEUR.md et docs/JOUR
 ```
 
 ## Plus tard (prompts à rédiger au moment voulu)
-Variantes retenues, voir `docs/MULTIJOUEUR.md` : chasse au Roi, siège, tournoi avec écran de
-spectateur. Idées gardées sans priorité : bannissement, tactique à deux.
+Variantes retenues, voir `docs/MULTIJOUEUR.md` : mêlée de 3 à 8 joueurs (après le 2 contre 2),
+chasse au Roi, siège, tournoi avec écran de spectateur. Idées gardées sans priorité : bannissement, tactique à deux.

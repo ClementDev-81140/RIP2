@@ -160,3 +160,89 @@ Récupère les derniers commits. Lis AGENTS.md, docs/branding/README.md et docs/
 - Reconstruis dist/ (qui doit contenir toutes les icônes), mets à jour le journal, montre des
   captures, puis commite et envoie tout sur GitHub et confirme le numéro du dernier commit.
 ```
+
+
+---
+
+## Multijoueur : à faire dans cet ordre
+Lis d'abord `docs/MULTIJOUEUR.md` (décisions : jeu à distance via tunnel Cloudflare, budget égal,
+8 couleurs). Ordre conseillé : `RETOURS_COULEURS.md`, étape 9, puis étapes 10, 11 et 12.
+
+## Étape 10 : fondations du multijoueur (sans réseau)
+```
+Récupère les derniers commits. Lis AGENTS.md, docs/MULTIJOUEUR.md et docs/JOURNAL.md.
+Étape 10 uniquement : préparer le multijoueur sans écrire de réseau.
+- Joueur et équipe distincts dans la simulation : chaque unité a un emplacement de joueur (1 à 8)
+  en plus de son équipe ; les ordres de groupe, le Roi et les statistiques de fin se comptent par
+  joueur ; l'hostilité reste décidée par l'équipe. Deux joueurs de la même équipe ne se
+  combattent pas et se traversent comme aujourd'hui les unités d'une même armée.
+  Sans changement pour les modes existants : même graine = même résultat qu'avant (empreinte).
+- Palette de 8 couleurs de joueur dans src/data/colors.ts : emplacement 1 magenta et
+  emplacement 2 cyan, les 6 autres choisies par toi, toutes distinctes sur le fond sombre ; ajoute un
+  script/test qui calcule la distance de couleur (CIEDE2000) entre toutes les paires, y compris sous
+  simulation de daltonisme, et un repère de forme ou de contour pour les cas difficiles.
+  En jeu par équipes, chaque équipe a une famille de teintes (propose et justifie).
+- Déterminisme entre navigateurs : remplace les appels trigonométriques et exponentiels de
+  src/sim par des versions maison (opérations + - * / sqrt seulement, ou tables), garde les
+  résultats proches de l'ancien comportement (signale tout changement d'équilibre), ajoute une
+  empreinte d'état exposée par le worker, et un test qui joue la même bataille dans Chromium et
+  Firefox (Playwright) et compare les empreintes à chaque seconde de jeu.
+- Défi par code : bouton « Partager mon armée » qui produit un code texte compact (armée peinte,
+  ordres, budget, versions) et « Relever un défi » qui le colle, avec validation stricte
+  (version, taille, budget, formes permises). Combat local contre l'armée du code, budget égal.
+- Mets à jour le cahier (§8 et nouvelle section Multijoueur), le journal, les tests, les captures,
+  puis commite et envoie tout sur GitHub et confirme le numéro du dernier commit.
+```
+
+## Étape 11 : relais, salons et duel 1 contre 1 en ligne
+```
+Récupère les derniers commits. Lis AGENTS.md, docs/MULTIJOUEUR.md, docs/RASPBERRY_PI.md et docs/JOURNAL.md.
+Étape 11 uniquement : jouer à distance en duel 1 contre 1, budget égal, placement secret.
+- Relais WebSocket dans server/ (TypeScript, bibliothèque « ws »), compilé et regroupé en UN fichier
+  server/dist/relay.mjs COMMITÉ (comme dist/), pour que le Pi n'ait pas à faire npm install.
+  Compatible Node 18. Il ne calcule aucune bataille : salons (code de 5 caractères), arrivée et départ,
+  réception des armées, contrôle du budget et des formes autorisées avec les données de src/data,
+  attribution de la graine, diffusion des armées révélées, collecte des empreintes et du résultat.
+  Limites : taille de message, débit, nombre de salons, nettoyage des salons inactifs.
+  Messages de présence toutes les 25 s (le tunnel Cloudflare coupe après environ 100 s d'inactivité).
+- Client : menu « En ligne » (créer un salon, rejoindre par code, réglages de l'hôte : budget,
+  améliorations, formes interdites, délai de placement), préparation avec le budget égal,
+  état « prêt », attente de l'adversaire, révélation, combat identique des deux côtés,
+  écran de résultat, revanche. L'adresse du relais se déduit de la page (wss sous https, ws sous
+  http, chemin /ws) ; message clair si le relais est injoignable. Reconnexion par jeton.
+- En cas d'empreintes différentes, arrêt et message de désynchronisation, avec un code à nous
+  envoyer pour déboguer.
+- Déploiement : mets à jour deploy/install-pi.sh et docs/RASPBERRY_PI.md : service systemd
+  rip2-relay (Node), bloc nginx /ws avec Upgrade et délai de lecture long, `rip2-update` qui
+  redémarre le service. N'écrase aucun autre site nginx du Pi et ne touche pas au tunnel Cloudflare :
+  documente ce que je dois régler côté tunnel. Teste le script avec des commandes simulées,
+  sans affirmer qu'il marche sur un vrai Pi.
+- Tests : relais (salons, budget refusé, formes interdites, déconnexion, reconnexion), duel complet
+  entre deux navigateurs Playwright via le vrai relais local, y compris en passant par un nginx
+  si disponible, sinon dis-le.
+- Mets à jour cahier, journal, captures, puis commite et envoie tout sur GitHub et confirme le
+  numéro du dernier commit.
+```
+
+## Étape 12 : 2 contre 2 et spectateurs
+```
+Récupère les derniers commits. Lis AGENTS.md, docs/MULTIJOUEUR.md et docs/JOURNAL.md.
+Étape 12 uniquement : parties par équipes (2 contre 2) et spectateurs, sur le relais existant.
+- Salon : 2 équipes de 1 à 4 joueurs, choix de l'équipe et de la couleur parmi les 8, hôte qui règle
+  les équipes. Une zone et un budget égal par joueur ; zones de surface égale, disposées de façon
+  lisible (équipe à gauche contre équipe à droite, joueurs d'une équipe l'un au-dessus de l'autre).
+- Chaque joueur place ses unités, donne ses ordres de groupe et a son propre Roi ; les coéquipiers
+  voient la préparation les uns des autres, pas celle de l'autre équipe. Révélation simultanée.
+- Victoire quand l'équipe adverse n'a plus de soldat ; résultats par joueur et par équipe.
+- Spectateurs : un lien/code permet de regarder une bataille (révélée, en direct, caméra libre)
+  sur un autre appareil, sans jouer.
+- Tests : 2 contre 2 complet à 4 navigateurs Playwright, désynchronisation simulée, un joueur
+  qui se déconnecte au placement et en combat.
+- Mets à jour cahier, journal, captures, puis commite et envoie tout sur GitHub et confirme le
+  numéro du dernier commit.
+```
+
+## Plus tard (à valider avec le propriétaire avant de rédiger)
+Mêlée de 3 à 8 joueurs (la simulation doit gérer plus de 2 camps), arène asynchrone avec
+classement, coopération contre des hordes, draft, siège, tournoi avec écran de spectateur,
+chasse au Roi.

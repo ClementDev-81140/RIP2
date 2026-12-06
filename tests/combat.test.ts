@@ -9,7 +9,7 @@ import { formatArmySpec, formatDuelQuery, parseArmySpec, parseDuelQuery } from '
 import { SimEngine } from '../src/sim/engine.ts';
 import { EVENT_FLOATS, EV_EXPLOSION, EV_MORT } from '../src/sim/events.ts';
 import { demoSetup, duelSetup } from '../src/sim/setup.ts';
-import { PHASE_EN_COURS, PHASE_VICTOIRE_CYAN, PHASE_VICTOIRE_MAGENTA, type World } from '../src/sim/world.ts';
+import { PHASE_EN_COURS, PHASE_VICTOIRE_JOUEUR, PHASE_VICTOIRE_ENNEMI, type World } from '../src/sim/world.ts';
 import { customEngine, stateHash } from './helpers.ts';
 
 const k = (id: ShapeId): number => kindIndex(id);
@@ -26,8 +26,8 @@ function wins(a: DuelArmy, b: DuelArmy, seeds: readonly number[]): { won: number
   let won = 0;
   let games = 0;
   for (const s of seeds) {
-    if (runBattle(duelSetup(a, b, s)).winner === 'cyan') won++;
-    if (runBattle(duelSetup(b, a, s)).winner === 'magenta') won++;
+    if (runBattle(duelSetup(a, b, s)).winner === 'joueur') won++;
+    if (runBattle(duelSetup(b, a, s)).winner === 'ennemi') won++;
     games += 2;
   }
   return { won, games };
@@ -145,7 +145,7 @@ describe('Ordres MARCHE et TENIR (cahier §4)', () => {
   });
 
   it('MARCHE continue d’avancer après le contact', () => {
-    // Cercles en MARCHE contre Carrés en TENIR : le front cyan gagne du terrain dans la mêlée.
+    // Cercles en MARCHE contre Carrés en TENIR : le front magenta gagne du terrain dans la mêlée.
     const e = SimEngine.fromSetup(
       duelSetup(
         { units: { cercle: 300 }, ordre: 'marche', roi: false },
@@ -197,7 +197,7 @@ describe('Roi', () => {
       200,
     );
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1; // TENIR : les ennemis attendent
+    w.setTeamOrder(TEAM_ENEMY, 1); // TENIR : les ennemis attendent
     w.crown(0);
     for (let t = 0; t < 30; t++) e.step();
     expect(w.target[1]).toBeGreaterThanOrEqual(0);
@@ -231,7 +231,7 @@ describe('Roi', () => {
 
   it('une armée de Cercles avec Roi bat la même armée sans Roi', () => {
     const p = DUEL_PRESETS.find((d) => d.id === 'roi')!;
-    for (const s of [1, 2, 3]) expect(runBattle(duelSetup(p.armees[0], p.armees[1], s)).winner).toBe('cyan');
+    for (const s of [1, 2, 3]) expect(runBattle(duelSetup(p.armees[0], p.armees[1], s)).winner).toBe('joueur');
   });
 });
 
@@ -242,8 +242,8 @@ describe('Projectiles simulés', () => {
       ['cercle', TEAM_ENEMY, 8, 0],
     ]);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1; // TENIR : la cible ne bouge pas d'elle-même
-    w.order[TEAM_PLAYER] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1); // TENIR : la cible ne bouge pas d'elle-même
+    w.setTeamOrder(TEAM_PLAYER, 1);
     let fired = -1;
     for (let t = 0; t < 120 && fired < 0; t++) {
       e.step();
@@ -268,8 +268,8 @@ describe('Projectiles simulés', () => {
       ['hexagone', TEAM_ENEMY, 8, 0],
     ]);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
-    w.order[TEAM_PLAYER] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
+    w.setTeamOrder(TEAM_PLAYER, 1);
     w.cooldown[1] = 999;
     const hp0 = w.hp[1]!;
     let fired = -1;
@@ -290,8 +290,8 @@ describe('Projectiles simulés', () => {
     for (let i = 0; i < 9; i++) units.push(['cercle', TEAM_ENEMY, -4 + i * 1.0, 0]);
     const e = customEngine(units);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
-    w.order[TEAM_PLAYER] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
+    w.setTeamOrder(TEAM_PLAYER, 1);
     w.cooldown[0] = 0;
     let shots = 0;
     for (let t = 0; t < 30; t++) {
@@ -308,8 +308,8 @@ describe('Projectiles simulés', () => {
     for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) units.push(['carre', TEAM_ENEMY, 6 + i * 1.0, -2 + j * 1.0]);
     const e = customEngine(units);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
-    w.order[TEAM_PLAYER] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
+    w.setTeamOrder(TEAM_PLAYER, 1);
     w.cooldown[0] = 0;
     let explosions = 0;
     for (let t = 0; t < 120 && explosions === 0; t++) {
@@ -328,8 +328,8 @@ describe('Projectiles simulés', () => {
     for (let j = 0; j < 4; j++) units.push(['cercle', TEAM_ENEMY, 1.6, -1.5 + j * 1.0]);
     const e = customEngine(units);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
-    w.order[TEAM_PLAYER] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
+    w.setTeamOrder(TEAM_PLAYER, 1);
     w.cooldown[0] = 0;
     for (let i = 1; i < w.count; i++) w.cooldown[i] = 99; // les Cercles ne ripostent pas
     e.step();
@@ -354,7 +354,7 @@ describe('Charge de cavalerie', () => {
       ['carre', TEAM_ENEMY, 0, 0],
     ]);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
     w.cooldown[1] = 999; // le Carré ne frappe pas
     w.cooldown[0] = 0;
     const hp0 = w.hp[1]!;
@@ -377,7 +377,7 @@ describe('Charge de cavalerie', () => {
       ['cercle', TEAM_ENEMY, 0, 0],
     ]);
     const w = e.world;
-    w.order[TEAM_ENEMY] = 1;
+    w.setTeamOrder(TEAM_ENEMY, 1);
     w.cooldown[1] = 999;
     w.hp[1] = 1000; // survit au choc pour qu'on mesure le recul
     let maxPush = 0;
@@ -399,13 +399,13 @@ describe('Fin de bataille', () => {
       for (let v = 0; v < e.events.count; v++) if (e.events.data[v * EVENT_FLOATS] === EV_MORT) deathsEv++;
       e.events.clear();
     }
-    expect([PHASE_VICTOIRE_CYAN, PHASE_VICTOIRE_MAGENTA]).toContain(w.phase);
+    expect([PHASE_VICTOIRE_JOUEUR, PHASE_VICTOIRE_ENNEMI]).toContain(w.phase);
     let v0 = 0;
     for (let i = 0; i < w.count; i++) if (w.team[i] === TEAM_PLAYER) v0 += UNITS[w.kind[i]!]!.or;
     expect(w.value[TEAM_PLAYER]).toBe(v0);
     expect(w.startValue[TEAM_PLAYER]).toBe(300);
     expect(deathsEv).toBe(w.deaths);
-    expect(w.alive[w.phase === PHASE_VICTOIRE_CYAN ? TEAM_ENEMY : TEAM_PLAYER]).toBe(0);
+    expect(w.alive[w.phase === PHASE_VICTOIRE_JOUEUR ? TEAM_ENEMY : TEAM_PLAYER]).toBe(0);
   });
 
   it('égalité à la limite de temps', () => {

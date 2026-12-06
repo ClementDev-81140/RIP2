@@ -1,0 +1,40 @@
+{
+  "numero": 26,
+  "id": "n26",
+  "nom": "Les rochers",
+  "description": "Des rochers éparpillent les hordes ennemies. Elles se reforment derrière eux : profitez des trous.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 290,
+  "partOr": 0.051,
+  "plafondHeroique": 19623,
+  "dureeMax": 420,
+  "blocs": [
+    {"forme": "cercle", "x": 27, "y": 0, "profondeur": 30, "largeur": 150},
+    {"forme": "carre", "x": 48, "y": 0, "profondeur": 10, "largeur": 133},
+    {"forme": "triangle", "x": 59, "y": 0, "profondeur": 10, "largeur": 114}
+  ],
+  "champ": {"minX": -66, "minY": -82, "maxX": 116, "maxY": 82},
+  "zoneJoueur": {"minX": -60, "minY": -48, "maxX": -12, "maxY": 48},
+  "zoneEnnemie": {"minX": 12, "minY": -76, "maxX": 66, "maxY": 76},
+  "terrain": [
+    {"type": "roc", "x0": -3, "y0": -33, "x1": 3, "y1": -27},
+    {"type": "roc", "x0": -3, "y0": -3, "x1": 3, "y1": 3},
+    {"type": "roc", "x0": -3, "y0": 27, "x1": 3, "y1": 33},
+    {"type": "roc", "x0": -9, "y0": -18, "x1": -3, "y1": -12},
+    {"type": "roc", "x0": -9, "y0": 12, "x1": -3, "y1": 18},
+    {"type": "roc", "x0": 3, "y0": -48, "x1": 9, "y1": -42},
+    {"type": "roc", "x0": 3, "y0": 42, "x1": 9, "y1": 48}
+  ],
+  "vagues": [
+    {"temps": 15, "blocs": [
+      {"forme": "cercle", "x": 83, "y": 0, "profondeur": 26, "largeur": 150},
+      {"forme": "losange", "x": 102, "y": 0, "profondeur": 10, "largeur": 46}
+    ]},
+    {"temps": 40, "blocs": [
+      {"forme": "carre", "x": 75, "y": 0, "profondeur": 10, "largeur": 114},
+      {"forme": "hexagone", "x": 82.5, "y": 0, "profondeur": 1, "largeur": 10}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres"]
+}

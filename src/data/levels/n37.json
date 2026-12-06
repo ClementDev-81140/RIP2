@@ -1,0 +1,43 @@
+{
+  "numero": 37,
+  "id": "n37",
+  "nom": "Bastions",
+  "description": "Trois bastions murés en quinconce. Brisez-en un pour ouvrir la ligne, ou passez entre eux sous le feu croisé.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 200,
+  "partOr": 0.0136,
+  "plafondHeroique": 23759,
+  "dureeMax": 540,
+  "blocs": [
+    {"forme": "triangle", "x": 27, "y": -31, "profondeur": 10, "largeur": 15},
+    {"forme": "triangle", "x": 27, "y": 32, "profondeur": 10, "largeur": 15},
+    {"forme": "triangle", "x": 44, "y": 0, "profondeur": 10, "largeur": 20},
+    {"forme": "carre", "x": 72, "y": 0, "profondeur": 32, "largeur": 140, "attente": 40},
+    {"forme": "cercle", "x": 111.5, "y": 0, "profondeur": 45, "largeur": 140, "attente": 40},
+    {"forme": "hexagone", "x": 136.5, "y": 0, "profondeur": 1, "largeur": 10, "attente": 40},
+    {"forme": "losange", "x": 141.5, "y": 42, "profondeur": 13, "largeur": 42, "attente": 40},
+    {"forme": "losange", "x": 141.5, "y": -42, "profondeur": 13, "largeur": 42, "attente": 40}
+  ],
+  "champ": {"minX": -80, "minY": -78, "maxX": 156, "maxY": 78},
+  "zoneJoueur": {"minX": -74, "minY": -50, "maxX": -22, "maxY": 50},
+  "zoneEnnemie": {"minX": 22, "minY": -72, "maxX": 150, "maxY": 72},
+  "terrain": [
+    {"type": "mur", "x0": 18, "y0": -42, "x1": 20, "y1": -20},
+    {"type": "mur", "x0": 34, "y0": -42, "x1": 36, "y1": -20},
+    {"type": "mur", "x0": 18, "y0": -42, "x1": 36, "y1": -40},
+    {"type": "mur", "x0": 18, "y0": -22, "x1": 36, "y1": -20},
+    {"type": "porte", "x0": 18, "y0": -33, "x1": 20, "y1": -27},
+    {"type": "mur", "x0": 18, "y0": 20, "x1": 20, "y1": 44},
+    {"type": "mur", "x0": 34, "y0": 20, "x1": 36, "y1": 44},
+    {"type": "mur", "x0": 18, "y0": 20, "x1": 36, "y1": 22},
+    {"type": "mur", "x0": 18, "y0": 42, "x1": 36, "y1": 44},
+    {"type": "porte", "x0": 18, "y0": 29, "x1": 20, "y1": 35},
+    {"type": "mur", "x0": 36, "y0": -14, "x1": 38, "y1": 14},
+    {"type": "mur", "x0": 50, "y0": -14, "x1": 52, "y1": 14},
+    {"type": "mur", "x0": 36, "y0": -14, "x1": 52, "y1": -12},
+    {"type": "mur", "x0": 36, "y0": 12, "x1": 52, "y1": 14},
+    {"type": "porte", "x0": 36, "y0": -3, "x1": 38, "y1": 3}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts"]
+}

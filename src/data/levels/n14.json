@@ -1,0 +1,23 @@
+{
+  "numero": 14,
+  "id": "n14",
+  "nom": "L’aile en retard",
+  "description": "Le centre et la droite ennemis avancent ensemble ; la gauche part vingt secondes plus tard pour vous prendre de flanc.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 290,
+  "partOr": 0.2426,
+  "plafondHeroique": 3150,
+  "dureeMax": 240,
+  "blocs": [
+    {"forme": "carre", "x": 15, "y": 10, "profondeur": 6, "largeur": 46},
+    {"forme": "losange", "x": 16.5, "y": -26, "profondeur": 9, "largeur": 12, "attente": 20},
+    {"forme": "cercle", "x": 32, "y": 10, "profondeur": 20, "largeur": 46},
+    {"forme": "cercle", "x": 38, "y": -26, "profondeur": 32, "largeur": 12, "attente": 20},
+    {"forme": "triangle", "x": 58.5, "y": 10, "profondeur": 7, "largeur": 46},
+    {"forme": "hexagone", "x": 56.5, "y": -26, "profondeur": 1, "largeur": 1, "attente": 20}
+  ],
+  "champ": {"minX": -58, "minY": -46, "maxX": 70, "maxY": 46},
+  "zoneJoueur": {"minX": -52, "minY": -40, "maxX": -12, "maxY": 40},
+  "zoneEnnemie": {"minX": 12, "minY": -34, "maxX": 64, "maxY": 34}
+}

@@ -1,0 +1,34 @@
+{
+  "numero": 22,
+  "id": "n22",
+  "nom": "Marée",
+  "description": "Trois vagues de plus en plus lourdes. La dernière apporte des Hexagones.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 330,
+  "partOr": 0.1,
+  "plafondHeroique": 12527,
+  "dureeMax": 360,
+  "blocs": [
+    {"forme": "cercle", "x": 23, "y": 0, "profondeur": 22, "largeur": 110},
+    {"forme": "triangle", "x": 40, "y": 0, "profondeur": 10, "largeur": 64}
+  ],
+  "champ": {"minX": -66, "minY": -62, "maxX": 92, "maxY": 62},
+  "zoneJoueur": {"minX": -60, "minY": -48, "maxX": -12, "maxY": 48},
+  "zoneEnnemie": {"minX": 12, "minY": -56, "maxX": 46, "maxY": 56},
+  "vagues": [
+    {"temps": 20, "blocs": [
+      {"forme": "carre", "x": 55, "y": 0, "profondeur": 10, "largeur": 79},
+      {"forme": "cercle", "x": 68, "y": 0, "profondeur": 14, "largeur": 110}
+    ]},
+    {"temps": 45, "blocs": [
+      {"forme": "cercle", "x": 61, "y": 0, "profondeur": 22, "largeur": 110},
+      {"forme": "triangle", "x": 78, "y": 0, "profondeur": 10, "largeur": 53}
+    ]},
+    {"temps": 75, "blocs": [
+      {"forme": "hexagone", "x": 51.5, "y": 0, "profondeur": 1, "largeur": 6},
+      {"forme": "losange", "x": 58, "y": 0, "profondeur": 8, "largeur": 40}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres"]
+}

@@ -1,0 +1,39 @@
+{
+  "numero": 10,
+  "id": "n10",
+  "nom": "La ville",
+  "description": "Une ville : deux enceintes murées, chacune percée d’une porte, de part et d’autre d’une grand-rue gardée par le Roi. Forcez la rue, ou brisez les portes (Pentagones et Cerfs-volants frappent fort les murs) pour déloger les archers.",
+  "ordre": "tenir",
+  "roi": true,
+  "prime": 250,
+  "plafondHeroique": 1130,
+  "dureeMax": 300,
+  "terrain": [
+    {"type": "mur", "x0": 16, "x1": 18, "y0": -36, "y1": -8},
+    {"type": "mur", "x0": 40, "x1": 42, "y0": -36, "y1": -8},
+    {"type": "mur", "x0": 16, "x1": 42, "y0": -36, "y1": -34},
+    {"type": "mur", "x0": 16, "x1": 42, "y0": -10, "y1": -8},
+    {"type": "porte", "x0": 16, "x1": 18, "y0": -26, "y1": -18},
+    {"type": "mur", "x0": 20, "x1": 24, "y0": -32, "y1": -28},
+    {"type": "mur", "x0": 20, "x1": 24, "y0": -16, "y1": -12},
+    {"type": "mur", "x0": 16, "x1": 18, "y0": 8, "y1": 36},
+    {"type": "mur", "x0": 40, "x1": 42, "y0": 8, "y1": 36},
+    {"type": "mur", "x0": 16, "x1": 42, "y0": 34, "y1": 36},
+    {"type": "mur", "x0": 16, "x1": 42, "y0": 8, "y1": 10},
+    {"type": "porte", "x0": 16, "x1": 18, "y0": 18, "y1": 26},
+    {"type": "mur", "x0": 20, "x1": 24, "y0": 28, "y1": 32},
+    {"type": "mur", "x0": 20, "x1": 24, "y0": 12, "y1": 16}
+  ],
+  "blocs": [
+    {"forme": "carre", "x": 19, "y": 0, "profondeur": 3, "largeur": 14},
+    {"forme": "cercle", "x": 26, "y": 0, "profondeur": 8, "largeur": 14},
+    {"forme": "hexagone", "x": 33, "y": 0, "profondeur": 1, "largeur": 1},
+    {"forme": "pentagone", "x": 38, "y": 0, "profondeur": 1, "largeur": 1},
+    {"forme": "cercle", "x": 27, "y": -21, "profondeur": 6, "largeur": 15},
+    {"forme": "triangle", "x": 33.5, "y": -21, "profondeur": 4, "largeur": 20},
+    {"forme": "losange", "x": 38, "y": -21, "profondeur": 2, "largeur": 12},
+    {"forme": "cercle", "x": 27, "y": 21, "profondeur": 6, "largeur": 15},
+    {"forme": "triangle", "x": 33.5, "y": 21, "profondeur": 4, "largeur": 20},
+    {"forme": "losange", "x": 38, "y": 21, "profondeur": 2, "largeur": 12}
+  ]
+}

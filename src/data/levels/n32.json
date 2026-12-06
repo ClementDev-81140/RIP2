@@ -1,0 +1,25 @@
+{
+  "numero": 32,
+  "id": "n32",
+  "nom": "Le noyau",
+  "description": "Au cœur de l’armée ennemie, un noyau d’Hexagones et de Cerfs-volants. Les rangs légers s’effacent ; le noyau, lui, ne recule pas.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 240,
+  "partOr": 0.0216,
+  "plafondHeroique": 22076,
+  "dureeMax": 480,
+  "blocs": [
+    {"forme": "cercle", "x": 28.5, "y": 0, "profondeur": 33, "largeur": 140},
+    {"forme": "carre", "x": 58, "y": -42, "profondeur": 24, "largeur": 49},
+    {"forme": "hexagone", "x": 52, "y": 0, "profondeur": 4, "largeur": 4},
+    {"forme": "carre", "x": 58, "y": 42, "profondeur": 24, "largeur": 49},
+    {"forme": "triangle", "x": 78, "y": 0, "profondeur": 14, "largeur": 140},
+    {"forme": "cerfVolant", "x": 88, "y": 0, "profondeur": 2, "largeur": 5},
+    {"forme": "cercle", "x": 99, "y": 0, "profondeur": 16, "largeur": 140}
+  ],
+  "champ": {"minX": -70, "minY": -78, "maxX": 114, "maxY": 78},
+  "zoneJoueur": {"minX": -64, "minY": -50, "maxX": -12, "maxY": 50},
+  "zoneEnnemie": {"minX": 12, "minY": -72, "maxX": 108, "maxY": 72},
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts"]
+}

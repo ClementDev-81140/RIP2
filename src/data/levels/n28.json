@@ -1,0 +1,39 @@
+{
+  "numero": 28,
+  "id": "n28",
+  "nom": "Le dernier carré",
+  "description": "Objectif : tenir 3 minutes, encerclé. Les hordes viennent de partout.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 270,
+  "partOr": 0.0364,
+  "plafondHeroique": 25503,
+  "dureeMax": 180,
+  "blocs": [
+    {"forme": "cercle", "x": 32, "y": 0, "profondeur": 40, "largeur": 110},
+    {"forme": "carre", "x": 58.5, "y": 0, "profondeur": 11, "largeur": 110}
+  ],
+  "objectif": "survivre",
+  "champ": {"minX": -66, "minY": -72, "maxX": 104, "maxY": 72},
+  "zoneJoueur": {"minX": -60, "minY": -48, "maxX": -12, "maxY": 48},
+  "zoneEnnemie": {"minX": 12, "minY": -56, "maxX": 66, "maxY": 56},
+  "vagues": [
+    {"temps": 15, "blocs": [
+      {"forme": "carre", "x": 0, "y": -62.5, "profondeur": 50, "largeur": 17},
+      {"forme": "carre", "x": 0, "y": 62.5, "profondeur": 50, "largeur": 17}
+    ]},
+    {"temps": 40, "blocs": [
+      {"forme": "carre", "x": 76.5, "y": 0, "profondeur": 13, "largeur": 110},
+      {"forme": "triangle", "x": 89.5, "y": 0, "profondeur": 11, "largeur": 110}
+    ]},
+    {"temps": 65, "blocs": [
+      {"forme": "losange", "x": 0, "y": -65, "profondeur": 30, "largeur": 12},
+      {"forme": "losange", "x": 0, "y": 65, "profondeur": 30, "largeur": 12}
+    ]},
+    {"temps": 90, "blocs": [
+      {"forme": "carre", "x": 75.5, "y": 0, "profondeur": 11, "largeur": 110},
+      {"forme": "hexagone", "x": 83.5, "y": 0, "profondeur": 1, "largeur": 12}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres"]
+}

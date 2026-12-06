@@ -6,9 +6,9 @@ import { Camera } from '../src/render/camera.ts';
 import { VERTEX_FLOATS, buildShapeMesh } from '../src/render/shapes.ts';
 
 describe('Données', () => {
-  it('impose cyan pour le joueur et magenta pour l’ennemi', () => {
-    expect(TEAM_COLORS[0]).toBe('#00E5FF');
-    expect(TEAM_COLORS[1]).toBe('#FF2BD6');
+  it('impose magenta pour le joueur et cyan pour l’ennemi', () => {
+    expect(TEAM_COLORS[0]).toBe('#FF2BD6');
+    expect(TEAM_COLORS[1]).toBe('#00E5FF');
     expect(hexToRgb01('#00E5FF')).toEqual([0, 229 / 255, 1]);
   });
 
@@ -98,16 +98,39 @@ describe('Caméra', () => {
     });
   }
 
-  it('2D : le haut de l’écran correspond au haut de la carte (+y), la gauche à -x', () => {
+  it('2D et 3D : magenta (x < 0) en bas de l’écran, cyan (x > 0) en haut, fronts en largeur', () => {
+    for (const mode of ['2d', '3d'] as const) {
+      const c = new Camera();
+      c.setViewport(800, 600);
+      c.mode = mode;
+      c.frame(-100, -100, 100, 100);
+      c.update();
+      const top = new Float64Array(2);
+      const bottom = new Float64Array(2);
+      const left = new Float64Array(2);
+      const right = new Float64Array(2);
+      c.screenToGround(400, 150, top);
+      c.screenToGround(400, 450, bottom);
+      c.screenToGround(200, 300, left);
+      c.screenToGround(600, 300, right);
+      expect(top[0]!, mode).toBeGreaterThan(c.targetX + 10);
+      expect(bottom[0]!, mode).toBeLessThan(c.targetX - 10);
+      // Gauche / droite de l'écran = l'axe latéral y (le front).
+      expect(Math.abs(left[1]! - right[1]!), mode).toBeGreaterThan(50);
+      expect(Math.abs(left[0]! - right[0]!), mode).toBeLessThan(1);
+    }
+  });
+
+  it('frameInside : le rectangle tourné tient dans la partie libre de l’écran', () => {
     const c = new Camera();
-    c.setViewport(800, 600);
-    c.frame(-100, -100, 100, 100);
+    c.setViewport(1280, 720);
+    c.frameInside(-44, -32, 44, 32, [0, 40, 0, 160]);
     c.update();
-    const top = new Float64Array(2);
-    const left = new Float64Array(2);
-    c.screenToGround(400, 10, top);
-    c.screenToGround(10, 300, left);
-    expect(top[1]!).toBeGreaterThan(50);
-    expect(left[0]!).toBeLessThan(-50);
+    const p = new Float64Array(2);
+    // Coins de l'écran libre : le rectangle (88 de long en x, vertical à l'écran) doit y tenir.
+    c.screenToGround(640, 40, p);
+    expect(p[0]!).toBeGreaterThanOrEqual(44);
+    c.screenToGround(640, 560, p);
+    expect(p[0]!).toBeLessThanOrEqual(-44);
   });
 });

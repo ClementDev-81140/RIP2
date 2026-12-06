@@ -1,0 +1,19 @@
+{
+  "numero": 8,
+  "id": "n08",
+  "nom": "Artillerie",
+  "description": "Un Pentagone bombarde de loin derrière une infanterie épaisse. Ne restez pas immobiles.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 170,
+  "plafondHeroique": 425,
+  "dureeMax": 240,
+  "blocs": [
+    {"forme": "pentagone", "x": 36, "y": 0, "profondeur": 1, "largeur": 1},
+    {"forme": "carre", "x": 14, "y": 0, "profondeur": 4, "largeur": 24},
+    {"forme": "cercle", "x": 21, "y": 0, "profondeur": 6, "largeur": 30},
+    {"forme": "losange", "x": 21, "y": -22, "profondeur": 2, "largeur": 6},
+    {"forme": "losange", "x": 21, "y": 22, "profondeur": 2, "largeur": 6},
+    {"forme": "triangle", "x": 29, "y": 0, "profondeur": 3, "largeur": 24}
+  ]
+}

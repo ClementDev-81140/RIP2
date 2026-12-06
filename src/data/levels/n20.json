@@ -1,0 +1,34 @@
+{
+  "numero": 20,
+  "id": "n20",
+  "nom": "La ville du fleuve",
+  "description": "Une ville fortifiée derrière un fleuve. Deux ponts mènent à ses deux portes ; ses archers tirent par-dessus l’eau.",
+  "ordre": "tenir",
+  "roi": true,
+  "prime": 350,
+  "partOr": 0.14,
+  "plafondHeroique": 9244,
+  "dureeMax": 420,
+  "blocs": [
+    {"forme": "carre", "x": 29, "y": 0, "profondeur": 10, "largeur": 80},
+    {"forme": "triangle", "x": 41, "y": 0, "profondeur": 12, "largeur": 96},
+    {"forme": "cercle", "x": 60.5, "y": 0, "profondeur": 25, "largeur": 96},
+    {"forme": "losange", "x": 77, "y": 0, "profondeur": 6, "largeur": 40},
+    {"forme": "pentagone", "x": 77, "y": 30, "profondeur": 3, "largeur": 1},
+    {"forme": "hexagone", "x": 82.5, "y": 0, "profondeur": 1, "largeur": 4}
+  ],
+  "champ": {"minX": -74, "minY": -58, "maxX": 92, "maxY": 58},
+  "zoneJoueur": {"minX": -68, "minY": -44, "maxX": -24, "maxY": 44},
+  "zoneEnnemie": {"minX": 24, "minY": -52, "maxX": 86, "maxY": 52},
+  "terrain": [
+    {"type": "eau", "x0": 4, "y0": -58, "x1": 10, "y1": 58},
+    {"type": "pont", "x0": 4, "y0": -26, "x1": 10, "y1": -18},
+    {"type": "pont", "x0": 4, "y0": 18, "x1": 10, "y1": 26},
+    {"type": "mur", "x0": 20, "y0": -52, "x1": 22, "y1": 52},
+    {"type": "mur", "x0": 88, "y0": -52, "x1": 90, "y1": 52},
+    {"type": "mur", "x0": 20, "y0": -52, "x1": 90, "y1": -50},
+    {"type": "mur", "x0": 20, "y0": 50, "x1": 90, "y1": 52},
+    {"type": "porte", "x0": 20, "y0": -28, "x1": 22, "y1": -16},
+    {"type": "porte", "x0": 20, "y0": 16, "x1": 22, "y1": 28}
+  ]
+}

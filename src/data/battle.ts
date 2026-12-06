@@ -7,6 +7,9 @@ export const SIM = {
   tickHz: 30,
   /** Nombre maximal de ticks rattrapés d'un coup (évite la spirale de la mort). */
   maxStepsPerUpdate: 4,
+  /** Vitesses de jeu proposées (pause à part) et vitesse maximale acceptée par le worker. [Fans/Choix] */
+  speeds: [1, 2, 4] as const,
+  maxSpeed: 4,
   /** Graine par défaut : même graine = même bataille. */
   defaultSeed: 20261205,
   /** Unités sur la scène de démonstration (sans ?bench). */
@@ -76,7 +79,7 @@ export interface DuelPreset {
   readonly armees: readonly [DuelArmy, DuelArmy];
 }
 
-/** Préréglages du duel de test (cyan à gauche, magenta à droite). */
+/** Préréglages du duel de test (magenta à gauche, cyan à droite). */
 export const DUEL_PRESETS: readonly DuelPreset[] = [
   {
     id: 'triangles-carres',

@@ -1,0 +1,40 @@
+{
+  "numero": 29,
+  "id": "n29",
+  "nom": "Nuit sans fin",
+  "description": "Cinq vagues. Les premières sont légères ; les dernières sont un mur de Carrés et de Cerfs-volants.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 260,
+  "partOr": 0.0308,
+  "plafondHeroique": 20975,
+  "dureeMax": 480,
+  "blocs": [
+    {"forme": "cercle", "x": 25.5, "y": 0, "profondeur": 27, "largeur": 110},
+    {"forme": "triangle", "x": 45, "y": 0, "profondeur": 10, "largeur": 82}
+  ],
+  "champ": {"minX": -66, "minY": -62, "maxX": 98, "maxY": 62},
+  "zoneJoueur": {"minX": -60, "minY": -48, "maxX": -12, "maxY": 48},
+  "zoneEnnemie": {"minX": 12, "minY": -56, "maxX": 52, "maxY": 56},
+  "vagues": [
+    {"temps": 20, "blocs": [
+      {"forme": "cercle", "x": 69.5, "y": 0, "profondeur": 27, "largeur": 110}
+    ]},
+    {"temps": 45, "blocs": [
+      {"forme": "carre", "x": 61, "y": 0, "profondeur": 10, "largeur": 98}
+    ]},
+    {"temps": 70, "blocs": [
+      {"forme": "cercle", "x": 67, "y": 0, "profondeur": 22, "largeur": 110},
+      {"forme": "losange", "x": 84, "y": 0, "profondeur": 10, "largeur": 40}
+    ]},
+    {"temps": 95, "blocs": [
+      {"forme": "carre", "x": 61, "y": 0, "profondeur": 10, "largeur": 82},
+      {"forme": "cerfVolant", "x": 68, "y": 0, "profondeur": 1, "largeur": 8}
+    ]},
+    {"temps": 120, "blocs": [
+      {"forme": "hexagone", "x": 57.5, "y": 0, "profondeur": 1, "largeur": 12},
+      {"forme": "chevron", "x": 61, "y": 0, "profondeur": 1, "largeur": 2}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres"]
+}

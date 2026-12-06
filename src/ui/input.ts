@@ -13,6 +13,26 @@ export interface InputActions {
   restart(): void;
   togglePause(): void;
   toggleDuel(): void;
+  /** Raccourcis propres à l'écran courant ; renvoie vrai si la touche est traitée. */
+  onKey?(e: KeyboardEvent): boolean;
+}
+
+/**
+ * Outil de l'écran de préparation (pinceau, gomme, sélection…). Coordonnées en pixels du canevas.
+ * Quand `active()` est vrai, le bouton principal (ou un doigt) sert l'outil au lieu de déplacer la vue.
+ */
+export interface ToolHandler {
+  active(): boolean;
+  down(x: number, y: number, e: PointerEvent): void;
+  move(x: number, y: number): void;
+  up(x: number, y: number): void;
+  /** Un second doigt est arrivé : abandonner le geste en cours (on passe au pincement). */
+  cancel(): void;
+  /** Survol sans bouton (souris) : aperçu du pinceau. */
+  hover(x: number, y: number): void;
+  leave(): void;
+  /** Molette : vrai si l'outil l'a prise (Ctrl+molette = taille du pinceau ou de la gomme). */
+  wheel?(deltaY: number, ctrl: boolean): boolean;
 }
 
 /**
@@ -26,6 +46,9 @@ export class CameraInput {
   private readonly canvas: HTMLCanvasElement;
   private readonly camera: Camera;
   private readonly actions: InputActions;
+  /** Outil actif (écran de préparation), ou null. */
+  tool: ToolHandler | null = null;
+  private toolPointer = -1;
 
   constructor(canvas: HTMLCanvasElement, camera: Camera, actions: InputActions) {
     this.canvas = canvas;
@@ -35,6 +58,7 @@ export class CameraInput {
     canvas.addEventListener('pointermove', this.onMove);
     canvas.addEventListener('pointerup', this.onUp);
     canvas.addEventListener('pointercancel', this.onUp);
+    canvas.addEventListener('pointerleave', () => this.tool?.leave());
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', this.onKeyDown);
@@ -48,10 +72,27 @@ export class CameraInput {
   }
 
   private readonly onDown = (e: PointerEvent): void => {
-    this.canvas.setPointerCapture(e.pointerId);
+    try {
+      this.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Pointeur déjà relâché (tape très brève sur un appareil lent) : le geste continue sans capture.
+    }
     const s = this.scale();
-    this.pointers.set(e.pointerId, { x: e.offsetX * s, y: e.offsetY * s, button: e.button });
-    if (this.pointers.size === 2) this.pinchDist = this.currentPinch();
+    const x = e.offsetX * s;
+    const y = e.offsetY * s;
+    this.pointers.set(e.pointerId, { x, y, button: e.button });
+    if (this.pointers.size === 1 && e.button === 0 && this.tool?.active()) {
+      this.toolPointer = e.pointerId;
+      this.tool.down(x, y, e);
+      return;
+    }
+    if (this.pointers.size === 2) {
+      if (this.toolPointer >= 0) {
+        this.tool?.cancel();
+        this.toolPointer = -1;
+      }
+      this.pinchDist = this.currentPinch();
+    }
     this.canvas.classList.add('glisse');
   };
 
@@ -64,10 +105,19 @@ export class CameraInput {
 
   private readonly onMove = (e: PointerEvent): void => {
     const p = this.pointers.get(e.pointerId);
-    if (!p) return;
     const s = this.scale();
     const x = e.offsetX * s;
     const y = e.offsetY * s;
+    if (!p) {
+      if (this.pointers.size === 0 && e.pointerType === 'mouse') this.tool?.hover(x, y);
+      return;
+    }
+    if (e.pointerId === this.toolPointer) {
+      p.x = x;
+      p.y = y;
+      this.tool?.move(x, y);
+      return;
+    }
     const cam = this.camera;
     if (this.pointers.size >= 2) {
       // Pincer : zoom autour du milieu des deux doigts, plus déplacement.
@@ -86,7 +136,7 @@ export class CameraInput {
       cam.dragGround(mx0, my0, mx1, my1);
       return;
     }
-    const rotating = cam.mode === '3d' && (p.button === 2 || e.shiftKey);
+    const rotating = cam.perspective && (p.button === 2 || e.shiftKey);
     if (rotating) {
       cam.rotate(-(x - p.x) * CAMERA.mouseRotateSpeed, (y - p.y) * CAMERA.mouseRotateSpeed);
     } else {
@@ -97,6 +147,12 @@ export class CameraInput {
   };
 
   private readonly onUp = (e: PointerEvent): void => {
+    if (e.pointerId === this.toolPointer) {
+      this.toolPointer = -1;
+      const s = this.scale();
+      if (e.type === 'pointercancel') this.tool?.cancel();
+      else this.tool?.up(e.offsetX * s, e.offsetY * s);
+    }
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinchDist = 0;
     if (this.pointers.size === 0) this.canvas.classList.remove('glisse');
@@ -104,6 +160,7 @@ export class CameraInput {
 
   private readonly onWheel = (e: WheelEvent): void => {
     e.preventDefault();
+    if (this.tool?.active() && this.tool.wheel?.(e.deltaY, e.ctrlKey || e.metaKey)) return;
     const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
     const steps = (-e.deltaY * unit) / 100;
     const s = this.scale();
@@ -112,6 +169,11 @@ export class CameraInput {
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    if (this.actions.onKey?.(e)) {
+      e.preventDefault();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     this.keys.add(e.code);
     if (e.repeat) return;
     switch (e.code) {

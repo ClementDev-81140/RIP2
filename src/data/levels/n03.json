@@ -1,0 +1,18 @@
+{
+  "numero": 3,
+  "id": "n03",
+  "nom": "Pluie de flèches",
+  "description": "Des archers tiennent derrière un rideau de Carrés. Les Losanges savent les atteindre.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 100,
+  "plafondHeroique": 100,
+  "dureeMax": 180,
+  "blocs": [
+    {"forme": "carre", "x": 16, "y": 0, "profondeur": 1, "largeur": 16},
+    {"forme": "triangle", "x": 21, "y": 0, "profondeur": 2, "largeur": 10},
+    {"forme": "cercle", "x": 17, "y": -14, "profondeur": 3, "largeur": 5},
+    {"forme": "cercle", "x": 17, "y": 14, "profondeur": 3, "largeur": 5},
+    {"forme": "cercle", "x": 26, "y": 0, "profondeur": 2, "largeur": 10}
+  ]
+}

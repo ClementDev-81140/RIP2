@@ -1,5 +1,7 @@
+import { pixelScale } from './scale.ts';
 import { EFFECT_COLORS, SCENE_COLORS, TEAM_COLORS, hexToRgb01 } from '../data/colors.ts';
 import { ROI } from '../data/combat.ts';
+import type { Zone } from '../data/prep.ts';
 import { CAMERA } from '../data/settings.ts';
 import { KIND_COUNT, UNITS } from '../data/units.ts';
 import { H_COUNT, H_KIND_COUNTS, HEADER_FLOATS, INSTANCE_BYTES, INSTANCE_FLOATS } from '../sim/protocol.ts';
@@ -7,6 +9,8 @@ import type { Camera } from './camera.ts';
 import { Effects } from './effects.ts';
 import { GROUND_FS, GROUND_VS, UNIT_FS, UNIT_VS } from './shaders.ts';
 import { VERTEX_FLOATS, buildShapeMesh } from './shapes.ts';
+import { WallRenderer } from './walls.ts';
+import type { WallCell } from '../sim/walls.ts';
 
 interface KindDraw {
   vao: WebGLVertexArrayObject;
@@ -63,6 +67,8 @@ export class Renderer {
   private readonly clearColor = hexToRgb01(SCENE_COLORS.background);
   /** Projectiles, éclats et halos du Roi. */
   readonly effects: Effects;
+  /** Murs et portes (villes). */
+  readonly walls: WallRenderer;
   /** Nombre d'appels de dessin lors de la dernière image. */
   drawCalls = 0;
 
@@ -76,6 +82,12 @@ export class Renderer {
   private readonly gViewProj: WebGLUniformLocation | null;
   private readonly gArea: WebGLUniformLocation | null;
   private readonly gBounds: WebGLUniformLocation | null;
+  private readonly gZone0: WebGLUniformLocation | null;
+  private readonly gZone1: WebGLUniformLocation | null;
+  private readonly gZoneMode: WebGLUniformLocation | null;
+  private readonly gZoneStrength: WebGLUniformLocation | null;
+  /** Zones de déploiement en rectangles (null = dégradé gauche/droite des étapes 1-2). */
+  private zones: { z0: Float32Array; z1: Float32Array; strength: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', {
@@ -101,6 +113,10 @@ export class Renderer {
     this.gViewProj = uniform(gl, this.groundProg, 'u_viewProj');
     this.gArea = uniform(gl, this.groundProg, 'u_area');
     this.gBounds = uniform(gl, this.groundProg, 'u_bounds');
+    this.gZone0 = uniform(gl, this.groundProg, 'u_zone0');
+    this.gZone1 = uniform(gl, this.groundProg, 'u_zone1');
+    this.gZoneMode = uniform(gl, this.groundProg, 'u_zoneMode');
+    this.gZoneStrength = uniform(gl, this.groundProg, 'u_zoneStrength');
 
     // Uniformes constants.
     gl.useProgram(this.unitProg);
@@ -121,6 +137,8 @@ export class Renderer {
     gl.uniform3fv(uniform(gl, this.groundProg, 'u_team0'), c0);
     gl.uniform3fv(uniform(gl, this.groundProg, 'u_team1'), c1);
     gl.uniform1f(uniform(gl, this.groundProg, 'u_zoneTint'), SCENE_COLORS.zoneTint);
+    gl.uniform1f(uniform(gl, this.groundProg, 'u_zoneFill'), SCENE_COLORS.zoneFill);
+    gl.uniform1f(uniform(gl, this.groundProg, 'u_zoneBorder'), SCENE_COLORS.zoneBorder);
 
     const ib = gl.createBuffer();
     if (!ib) throw new Error('Tampon impossible');
@@ -173,6 +191,12 @@ export class Renderer {
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
     gl.bindVertexArray(null);
     this.effects = new Effects(gl);
+    this.walls = new WallRenderer(gl, [l[0]! / ll, l[1]! / ll, l[2]! / ll]);
+  }
+
+  /** Plan des murs de la bataille affichée (liste vide : aucun mur). */
+  setWalls(cells: readonly WallCell[], owner = 1): void {
+    this.walls.setLayout(cells, owner);
   }
 
   setBounds(minX: number, minY: number, maxX: number, maxY: number): void {
@@ -180,6 +204,16 @@ export class Renderer {
     this.bounds[1] = minY;
     this.bounds[2] = maxX;
     this.bounds[3] = maxY;
+  }
+
+  /** Zones de déploiement dessinées au sol (rectangles), ou null pour le dégradé simple. */
+  setZones(z0: Zone | null, z1: Zone | null, strength = 1): void {
+    if (!z0 || !z1) {
+      this.zones = null;
+      return;
+    }
+    const v = (z: Zone): Float32Array => new Float32Array([z.minX, z.minY, z.maxX, z.maxY]);
+    this.zones = { z0: v(z0), z1: v(z1), strength };
   }
 
   /** Envoie un instantané du worker au GPU (le tampon peut être rendu au worker ensuite). */
@@ -196,11 +230,12 @@ export class Renderer {
     }
     if (count > 0) gl.bufferSubData(gl.ARRAY_BUFFER, 0, snapshot, HEADER_FLOATS, count * INSTANCE_FLOATS);
     this.effects.ingest(snapshot);
+    this.walls.ingest(snapshot);
   }
 
   /** Ajuste la taille du canevas à l'affichage (plafonné à 2x la densité de pixels). */
   resize(canvas: HTMLCanvasElement, camera: Camera): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = pixelScale();
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -228,15 +263,23 @@ export class Renderer {
     const pad = Math.max(b[2]! - b[0]!, b[3]! - b[1]!) * 3;
     gl.uniform4f(this.gArea, b[0]! - pad, b[1]! - pad, b[2]! + pad, b[3]! + pad);
     gl.uniform4fv(this.gBounds, b);
+    const z = this.zones;
+    gl.uniform1f(this.gZoneMode, z ? 1 : 0);
+    if (z) {
+      gl.uniform4fv(this.gZone0, z.z0);
+      gl.uniform4fv(this.gZone1, z.z1);
+      gl.uniform1f(this.gZoneStrength, z.strength);
+    }
     gl.bindVertexArray(this.groundVao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     this.drawCalls++;
     this.effects.prepare(alpha);
     this.drawCalls += this.effects.renderGround(camera);
+    this.drawCalls += this.walls.render(camera);
 
     // Unités.
     if (this.instanceCount > 0) {
-      const is3d = camera.mode === '3d';
+      const is3d = camera.perspective;
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(true);

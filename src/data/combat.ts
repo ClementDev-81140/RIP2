@@ -6,6 +6,33 @@ export const ORDER_TENIR = 1;
 export const ORDER_IDS: readonly OrderId[] = ['marche', 'tenir'];
 export const ORDER_NAMES: Readonly<Record<OrderId, string>> = { marche: 'MARCHE', tenir: 'TENIR' };
 
+/**
+ * Ordres par groupe, donnés en préparation avec l'outil Sélection [Choix : l'interface du jeu
+ * original est inconnue, voir docs/RETOURS_ETAPE4.md]. Un groupe a un ordre (MARCHE ou TENIR),
+ * une attente avant de marcher et un trajet facultatif de quelques points de passage.
+ */
+export const ORDRES_GROUPE = {
+  /** Groupes par armée. */
+  groupesMax: 16,
+  /**
+   * Points de passage par trajet. La flèche (courbe à une poignée) est échantillonnée en 1 point
+   * (droite) à `pointsMax` points (très courbée) ; les anciens trajets de 3 points restent lisibles.
+   */
+  pointsMax: 6,
+  /** Écart (unités de monde) entre la poignée et le milieu de la corde par point ajouté à la flèche. */
+  courbureParPoint: 3,
+  /** ATTENDRE puis MARCHER : durée réglable (s). */
+  attenteMin: 1,
+  attenteMax: 60,
+  /**
+   * Sur un trajet, une unité quitte sa route pour un ennemi dont le bord est à moins de cette
+   * distance (ou à portée de tir), puis la reprend une fois l'ennemi tombé ou hors d'atteinte.
+   */
+  engagementTrajet: 3,
+  /** Un point de passage est atteint à moins de cette distance (ou une fois dépassé). */
+  arriveeTrajet: 2,
+} as const;
+
 export const COMBAT = {
   /** Une unité réévalue sa cible tous les N ticks (décalés selon l'unité). */
   ticksCiblage: 6,

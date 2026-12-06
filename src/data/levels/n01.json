@@ -1,0 +1,18 @@
+{
+  "numero": 1,
+  "id": "n01",
+  "nom": "Premier sang",
+  "description": "Cinq éclaireurs en échelon tiennent leur poste. Ils ne viendront pas : marchez sur eux, groupés, et prenez-les un par un.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 30,
+  "plafondHeroique": 4,
+  "dureeMax": 120,
+  "blocs": [
+    {"forme": "cercle", "x": 14, "y": -20, "profondeur": 1, "largeur": 1},
+    {"forme": "cercle", "x": 20, "y": -10, "profondeur": 1, "largeur": 1},
+    {"forme": "cercle", "x": 26, "y": 0, "profondeur": 1, "largeur": 1},
+    {"forme": "cercle", "x": 32, "y": 10, "profondeur": 1, "largeur": 1},
+    {"forme": "cercle", "x": 38, "y": 20, "profondeur": 1, "largeur": 1}
+  ]
+}

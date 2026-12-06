@@ -1,0 +1,51 @@
+{
+  "numero": 49,
+  "id": "n49",
+  "nom": "Les portes du nord",
+  "description": "Un fleuve, puis un rempart à trois portes. Les renforts ennemis sortent de la ville en deux vagues.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 150,
+  "partOr": 0.0065,
+  "plafondHeroique": 28527,
+  "dureeMax": 660,
+  "blocs": [
+    {"forme": "carre", "x": 29.5, "y": 0, "profondeur": 7, "largeur": 170},
+    {"forme": "triangle", "x": 38.5, "y": 0, "profondeur": 9, "largeur": 170},
+    {"forme": "cercle", "x": 61.5, "y": 0, "profondeur": 35, "largeur": 170, "attente": 45},
+    {"forme": "pentagone", "x": 81, "y": 0, "profondeur": 1, "largeur": 6},
+    {"forme": "hexagone", "x": 83, "y": -42, "profondeur": 2, "largeur": 4},
+    {"forme": "hexagone", "x": 83, "y": 43, "profondeur": 2, "largeur": 4}
+  ],
+  "champ": {"minX": -88, "minY": -96, "maxX": 134, "maxY": 96},
+  "zoneJoueur": {"minX": -82, "minY": -54, "maxX": -26, "maxY": 54},
+  "zoneEnnemie": {"minX": 26, "minY": -90, "maxX": 88, "maxY": 90},
+  "terrain": [
+    {"type": "eau", "x0": -4, "y0": -96, "x1": 4, "y1": 96},
+    {"type": "pont", "x0": -4, "y0": -44, "x1": 4, "y1": -36},
+    {"type": "pont", "x0": -4, "y0": -4, "x1": 4, "y1": 4},
+    {"type": "pont", "x0": -4, "y0": 36, "x1": 4, "y1": 44},
+    {"type": "mur", "x0": 22, "y0": -90, "x1": 24, "y1": 90},
+    {"type": "mur", "x0": 90, "y0": -90, "x1": 92, "y1": 90},
+    {"type": "mur", "x0": 22, "y0": -90, "x1": 92, "y1": -88},
+    {"type": "mur", "x0": 22, "y0": 88, "x1": 92, "y1": 90},
+    {"type": "porte", "x0": 22, "y0": -46, "x1": 24, "y1": -34},
+    {"type": "porte", "x0": 22, "y0": -6, "x1": 24, "y1": 6},
+    {"type": "porte", "x0": 22, "y0": 34, "x1": 24, "y1": 46},
+    {"type": "porte", "x0": 90, "y0": -46, "x1": 92, "y1": -34},
+    {"type": "porte", "x0": 90, "y0": -6, "x1": 92, "y1": 6},
+    {"type": "porte", "x0": 90, "y0": 34, "x1": 92, "y1": 46}
+  ],
+  "vagues": [
+    {"temps": 50, "blocs": [
+      {"forme": "cercle", "x": 106, "y": 0, "profondeur": 28, "largeur": 170},
+      {"forme": "losange", "x": 123, "y": 0, "profondeur": 4, "largeur": 102}
+    ]},
+    {"temps": 110, "blocs": [
+      {"forme": "carre", "x": 94.5, "y": 0, "profondeur": 5, "largeur": 170},
+      {"forme": "cerfVolant", "x": 100, "y": 0, "profondeur": 2, "largeur": 6},
+      {"forme": "chevron", "x": 99, "y": 34, "profondeur": 1, "largeur": 2}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts", "s_thorns", "t_barbed", "h_wide", "d_blooded"]
+}

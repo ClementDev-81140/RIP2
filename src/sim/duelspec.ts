@@ -1,6 +1,6 @@
 // Description textuelle d'une armée de duel, partagée par l'adresse (?duel=) et `npm run sim`.
 // Format : « triangle:100,carre:20 » (noms des formes de src/data/units.ts).
-// Adresse : ?duel=<armée cyan>/<armée magenta>&ordres=marche,tenir&roi=1,0&graine=42
+// Adresse : ?duel=<armée magenta>/<armée cyan>&ordres=marche,tenir&roi=1,0&graine=42
 import type { DuelArmy } from '../data/battle.ts';
 import { ORDER_IDS, type OrderId } from '../data/combat.ts';
 import { UNITS, type ShapeId } from '../data/units.ts';

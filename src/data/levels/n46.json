@@ -1,0 +1,27 @@
+{
+  "numero": 46,
+  "id": "n46",
+  "nom": "Le noyau ardent",
+  "description": "Un noyau dur (Hexagones, Cerfs-volants, Chevrons) au milieu d’une horde de Cercles. Tant que le noyau tient, la horde suit.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 150,
+  "partOr": 0.0065,
+  "plafondHeroique": 26982,
+  "dureeMax": 600,
+  "blocs": [
+    {"forme": "cercle", "x": 35, "y": 0, "profondeur": 46, "largeur": 170},
+    {"forme": "cercle", "x": 78, "y": -47, "profondeur": 38, "largeur": 68},
+    {"forme": "chevron", "x": 60, "y": 0, "profondeur": 1, "largeur": 4},
+    {"forme": "cercle", "x": 78, "y": 47, "profondeur": 38, "largeur": 68},
+    {"forme": "carre", "x": 103, "y": -47, "profondeur": 10, "largeur": 68},
+    {"forme": "hexagone", "x": 102.5, "y": 0, "profondeur": 3, "largeur": 6},
+    {"forme": "carre", "x": 103, "y": 47, "profondeur": 10, "largeur": 68},
+    {"forme": "triangle", "x": 112, "y": 0, "profondeur": 6, "largeur": 170},
+    {"forme": "cerfVolant", "x": 118, "y": 0, "profondeur": 2, "largeur": 7}
+  ],
+  "champ": {"minX": -74, "minY": -92, "maxX": 128, "maxY": 92},
+  "zoneJoueur": {"minX": -68, "minY": -52, "maxX": -12, "maxY": 52},
+  "zoneEnnemie": {"minX": 12, "minY": -86, "maxX": 122, "maxY": 86},
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts", "s_thorns", "t_barbed", "h_wide", "d_blooded"]
+}

@@ -1,0 +1,20 @@
+{
+  "numero": 9,
+  "id": "n09",
+  "nom": "Charge lourde",
+  "description": "Des Cerfs-volants percent les lignes, suivis de près par une masse de Cercles et de Losanges.",
+  "ordre": "marche",
+  "roi": true,
+  "prime": 200,
+  "plafondHeroique": 830,
+  "dureeMax": 240,
+  "blocs": [
+    {"forme": "cerfVolant", "x": 15, "y": -8, "profondeur": 1, "largeur": 1},
+    {"forme": "cerfVolant", "x": 15, "y": 8, "profondeur": 1, "largeur": 1},
+    {"forme": "losange", "x": 18, "y": 0, "profondeur": 2, "largeur": 14},
+    {"forme": "cercle", "x": 23, "y": 0, "profondeur": 6, "largeur": 36},
+    {"forme": "triangle", "x": 30, "y": 0, "profondeur": 3, "largeur": 30},
+    {"forme": "carre", "x": 19, "y": -26, "profondeur": 3, "largeur": 6},
+    {"forme": "carre", "x": 19, "y": 26, "profondeur": 3, "largeur": 6}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "numero": 17,
+  "id": "n17",
+  "nom": "Le crochet",
+  "description": "Le centre ennemi tient pendant que sa cavalerie fait le tour par le nord pour tomber sur vos arrières.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 320,
+  "partOr": 0.1843,
+  "plafondHeroique": 5327,
+  "dureeMax": 300,
+  "blocs": [
+    {"forme": "carre", "x": 18, "y": 0, "profondeur": 12, "largeur": 40, "attente": 40},
+    {"forme": "losange", "x": 19.5, "y": -38, "profondeur": 15, "largeur": 18, "ordre": "marche", "trajet": [10,-46,-30,-46,-40,-10]},
+    {"forme": "triangle", "x": 35.5, "y": 0, "profondeur": 15, "largeur": 40},
+    {"forme": "cerfVolant", "x": 29, "y": -38, "profondeur": 1, "largeur": 2, "ordre": "marche", "trajet": [10,-46,-30,-46,-40,-10]},
+    {"forme": "cercle", "x": 54.5, "y": 0, "profondeur": 21, "largeur": 70, "attente": 40}
+  ],
+  "champ": {"minX": -62, "minY": -58, "maxX": 72, "maxY": 58},
+  "zoneJoueur": {"minX": -56, "minY": -44, "maxX": -12, "maxY": 44},
+  "zoneEnnemie": {"minX": 12, "minY": -48, "maxX": 66, "maxY": 48}
+}

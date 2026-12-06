@@ -1,0 +1,31 @@
+{
+  "numero": 18,
+  "id": "n18",
+  "nom": "Méandres",
+  "description": "Deux bras de rivière aux ponts décalés : l’ennemi serpente pour vous atteindre. Ses colonnes arrivent l’une après l’autre.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 330,
+  "partOr": 0.1682,
+  "plafondHeroique": 6374,
+  "dureeMax": 300,
+  "blocs": [
+    {"forme": "carre", "x": 25, "y": 0, "profondeur": 10, "largeur": 59},
+    {"forme": "cercle", "x": 44.5, "y": 0, "profondeur": 27, "largeur": 70},
+    {"forme": "triangle", "x": 66, "y": 0, "profondeur": 14, "largeur": 44},
+    {"forme": "losange", "x": 67, "y": -32, "profondeur": 16, "largeur": 6},
+    {"forme": "losange", "x": 67, "y": 32, "profondeur": 16, "largeur": 6},
+    {"forme": "hexagone", "x": 77.5, "y": 0, "profondeur": 1, "largeur": 3},
+    {"forme": "cerfVolant", "x": 77, "y": 14, "profondeur": 1, "largeur": 2}
+  ],
+  "champ": {"minX": -70, "minY": -50, "maxX": 86, "maxY": 50},
+  "zoneJoueur": {"minX": -64, "minY": -44, "maxX": -20, "maxY": 44},
+  "zoneEnnemie": {"minX": 20, "minY": -36, "maxX": 80, "maxY": 36},
+  "terrain": [
+    {"type": "eau", "x0": 8, "y0": -50, "x1": 12, "y1": 50},
+    {"type": "pont", "x0": 8, "y0": -32, "x1": 12, "y1": -24},
+    {"type": "pont", "x0": 8, "y0": 24, "x1": 12, "y1": 32},
+    {"type": "eau", "x0": -6, "y0": -50, "x1": -2, "y1": 50},
+    {"type": "pont", "x0": -6, "y0": -5, "x1": -2, "y1": 5}
+  ]
+}

@@ -5,19 +5,54 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <meta name="color-scheme" content="dark" />
     <title>RIP2</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
-  <body>
+  <body data-mode="preparation" data-jeu="campagne">
     <canvas id="scene" aria-label="Champ de bataille"></canvas>
+    <canvas id="calque" aria-hidden="true"></canvas>
 
-    <div id="hud" class="panel">
-      <div class="titre">RIP2</div>
-      <div class="ligne"><span class="cle">Images/s</span><span id="hud-fps" class="val">–</span></div>
-      <div class="ligne">
-        <span class="cle">Unités</span><span id="hud-unites" class="val">–</span>
+    <header id="haut">
+      <div class="haut-gauche">
+        <div class="logo" aria-label="RIP2">RIP2</div>
+        <div id="etiquette" class="etiquette seul-prep" aria-live="polite"></div>
       </div>
+
+      <div id="compteur" class="panel">
+        <div id="cpt-titre" class="cpt-titre"></div>
+        <div class="cpt-ligne">
+          <span id="cpt-joueur" class="joueur"></span>
+          <span id="cpt-valeur-joueur" class="cpt-valeur"></span>
+          <span class="cpt-contre">contre</span>
+          <span id="cpt-ennemi" class="ennemi"></span>
+        </div>
+        <div id="cpt-barre" class="cpt-barre seul-combat" aria-hidden="true">
+          <span id="cpt-barre-joueur"></span><span id="cpt-barre-ennemi"></span>
+        </div>
+      </div>
+
+      <div class="haut-droite">
+        <!-- Petit écran : les boutons secondaires passent dans un menu déroulant -->
+        <button id="btn-plus" type="button" class="btn-plus" aria-expanded="false" aria-controls="secondaires" title="Autres boutons : cadrer, infos, duel">
+          <span class="glyphe-menu" aria-hidden="true"></span>Menu
+        </button>
+        <div id="secondaires" class="secondaires">
+          <button id="btn-menu-principal" type="button" class="seul-prep" title="Menu principal : Campagne, Tactique, Commandement, Rassemblement, Bac à sable">Modes</button>
+          <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
+          <button id="btn-infos" type="button" title="Images/s, unités, coût de la simulation (I)">Infos</button>
+          <button id="btn-succes" type="button" title="Succès obtenus et à obtenir">Succès</button>
+          <button id="btn-options" type="button" title="Son (volumes), qualité d'affichage, particules, secousses">Options</button>
+          <button id="btn-duel" type="button" title="Duel de test (T)">Duel</button>
+        </div>
+      </div>
+    </header>
+    <div id="astuce" class="astuce"></div>
+
+    <div id="hud" class="panel" hidden>
+      <div class="titre">Infos</div>
+      <div class="ligne"><span class="cle">Images/s</span><span id="hud-fps" class="val">–</span></div>
+      <div class="ligne"><span class="cle">Unités</span><span id="hud-unites" class="val">–</span></div>
       <div class="ligne equipes">
-        <span class="cyan" id="hud-cyan">–</span><span class="sep">·</span><span class="magenta" id="hud-magenta">–</span>
+        <span class="joueur" id="hud-joueur">–</span><span class="sep">·</span><span class="ennemi" id="hud-ennemi">–</span>
       </div>
       <div class="ligne"><span class="cle">Bataille</span><span id="hud-bataille" class="val">–</span></div>
       <div class="ligne"><span class="cle">Ordres</span><span id="hud-ordres" class="val">–</span></div>
@@ -27,15 +62,316 @@
       <div class="ligne petit"><span id="hud-gpu"></span></div>
     </div>
 
-    <div id="barre" class="panel">
-      <div class="groupe" role="group" aria-label="Caméra">
-        <button id="btn-2d" type="button" title="Vue de dessus (C)">2D</button>
-        <button id="btn-3d" type="button" title="Vue en perspective (C)">3D</button>
+    <!-- Bas de l'écran : caméras et jauge au-dessus du bandeau de préparation -->
+    <div id="bas">
+      <div class="bas-dessus">
+        <span class="bas-cote"></span>
+        <div id="cameras" class="groupe" role="group" aria-label="Caméra">
+          <button id="btn-2d" type="button" title="Vue de dessus (C)">2D</button>
+          <button id="btn-3d" type="button" title="Vue en perspective (C)">3D</button>
+          <button id="btn-survol" type="button" title="Survol cinématique, libre dès qu'on touche la vue (C)">Survol</button>
+        </div>
+        <div class="bas-cote droite">
+          <div id="jauge" class="jauge seul-prep" title="Valeur de votre armée placée face au plafond HÉROÏQUE du niveau.">
+            <span id="cpt-roi" class="cpt-roi"></span>
+            <span class="jauge-piste" aria-hidden="true"><span id="jauge-remplie" class="jauge-remplie"></span><span id="jauge-seuil" class="jauge-seuil"></span></span>
+            <span id="jauge-texte" class="jauge-texte"></span>
+          </div>
+        </div>
       </div>
-      <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
-      <button id="btn-pause" type="button" title="Pause (Espace)">Pause</button>
-      <button id="btn-recommencer" type="button" title="Recommencer (R)">Recommencer</button>
-      <button id="btn-duel" type="button" title="Composer un duel (T)">Duel</button>
+
+      <!-- Taille du pinceau ou de la gomme (unités par coup) -->
+      <div id="taille" class="panel seul-prep" role="group" aria-label="Taille de l'outil" hidden>
+        <span id="taille-titre" class="ordres-titre">Pinceau</span>
+        <input id="taille-curseur" type="range" min="0" max="1000" step="1" value="566" aria-label="Taille : unités par coup (réglage logarithmique de 1 à 1 000)" title="Unités par coup, de 1 à 1 000 ([ et ], Ctrl+molette)" />
+        <label class="taille-saisie">
+          <input id="taille-valeur" type="number" min="1" max="1000" step="1" value="50" inputmode="numeric" aria-label="Taille : unités par coup" />
+          <span id="taille-unite" class="ordres-aide">unités par coup</span>
+        </label>
+        <div id="taille-rapides" class="groupe taille-rapides" role="group" aria-label="Tailles rapides"></div>
+      </div>
+
+      <!-- Ordres du groupe choisi (outil Ordres) -->
+      <div id="ordres" class="panel seul-prep" role="group" aria-label="Ordres du groupe" hidden>
+        <span id="ordres-titre" class="ordres-titre"></span>
+        <span id="ordres-aide" class="ordres-aide">MARCHE / TENIR, attente et flèche pour ces unités</span>
+        <div class="groupe ordre" role="group" aria-label="Ordre du groupe">
+          <button id="ordres-marche" type="button" title="Le groupe avance (et suit sa flèche)">MARCHE</button>
+          <button id="ordres-tenir" type="button" title="Le groupe garde sa place tout le combat">TENIR</button>
+        </div>
+        <label class="ordres-attente" title="Le groupe garde sa place (et frappe ce qui est à portée), puis marche">
+          <span class="ordres-cle">ATTENDRE</span>
+          <input id="ordres-attente" type="range" min="0" max="60" step="1" value="0" aria-label="Attente avant de marcher, en secondes" />
+          <span id="ordres-attente-val" class="ordres-val">0 s</span>
+        </label>
+        <button id="ordres-fleche" type="button" title="Glisser du groupe vers sa destination, puis courber avec la poignée du milieu">FLÈCHE</button>
+        <button id="ordres-sans-fleche" type="button" title="Retirer la flèche du groupe">Sans flèche</button>
+        <button id="ordres-supprimer" type="button" title="Supprimer l'ordre : ces unités reprennent l'ordre de l'armée">Supprimer l'ordre</button>
+      </div>
+
+      <div id="dock" class="panel seul-prep">
+        <div id="dock-defile" class="dock-defile">
+        <nav id="outils" class="dock-groupe dock-outils" aria-label="Outils de préparation">
+          <div class="dock-rang">
+            <button type="button" class="carre" data-outil="vue" title="Déplacer la vue (H)"><span class="glyphe vue" aria-hidden="true"></span>Vue</button>
+            <button type="button" class="carre" data-outil="pinceau" title="Pinceau : taille réglable de 1 à 1 000 unités par coup (P)"><span class="pastille pinceau" aria-hidden="true"></span>Pinceau</button>
+            <button type="button" class="carre" data-outil="gomme" title="Gomme : taille réglable de 1 à 1 000 unités par coup (X)"><span class="glyphe gomme" aria-hidden="true"></span>Gomme</button>
+            <button type="button" class="carre" data-outil="ordres" title="Ordres : encadrer ou toucher un groupe ; ordres, flèche, copier, coller, déplacer (O)"><span class="glyphe cadre" aria-hidden="true"></span>Ordres</button>
+          </div>
+          <div class="dock-rang">
+            <button id="btn-copier" type="button" title="Copier la sélection (Ctrl+C)">Copier</button>
+            <button id="btn-coller" type="button" title="Coller la copie (Ctrl+V)">Coller</button>
+            <button id="btn-supprimer" type="button" title="Retirer les unités sélectionnées (Suppr)">Supprimer</button>
+          </div>
+        </nav>
+        <span class="dock-sep" aria-hidden="true"></span>
+        <div class="dock-groupe dock-formes">
+          <div id="palette" role="radiogroup" aria-label="Formes"></div>
+          <p id="palette-legende" class="palette-legende">ARMÉE : possédées / capacité · or/u : prix d'une unité · +1, +10, Max : acheter</p>
+        </div>
+        <span class="dock-sep" aria-hidden="true"></span>
+        <div class="dock-groupe dock-actions">
+          <div class="dock-rang">
+            <button id="btn-annuler" type="button" title="Annuler le dernier coup de pinceau ou d'ordre (Ctrl+Z) ; un achat ne s'annule pas">ANNULER</button>
+            <button id="btn-effacer" type="button" title="Retirer toutes les unités du champ">EFFACER</button>
+            <button id="btn-tout-placer" type="button" title="Poser toutes les unités encore en réserve dans les cases libres">TOUT PLACER</button>
+          </div>
+          <div class="dock-rang">
+            <button id="btn-ameliorations" type="button" class="seul-campagne" title="Arbre des améliorations">AMÉLIORATIONS</button>
+            <button id="btn-atouts" type="button" class="seul-bacasable" title="Bac à sable : atouts (améliorations) de chaque armée">ATOUTS</button>
+            <button id="btn-niveaux" type="button" title="Choisir le niveau de campagne ou une bataille d'essai (Tactique : le puzzle ; Rassemblement : le défi)">NIVEAUX</button>
+          </div>
+          <div class="dock-rang">
+            <button id="btn-formations" type="button" title="Enregistrer ou charger une formation">FORMATIONS</button>
+            <button id="btn-sauvegarde" type="button" class="seul-campagne" title="Sauvegarde de la campagne : exporter, importer, nouvelle campagne">SAUVEGARDE</button>
+            <button id="btn-editeur" type="button" class="seul-bacasable" aria-pressed="false" title="Bac à sable : éditeur du terrain, des zones, du champ et de l'armée cyan">ÉDITEUR</button>
+          </div>
+        </div>
+        </div>
+        <div id="lancement" class="dock-groupe dock-lancement">
+          <div id="or" class="or" aria-label="Or disponible"><span id="or-montant">0</span></div>
+          <button id="btn-rendre" type="button" class="rendre" hidden title="Rassemblement : rendre toute l'armée achetée (budget plein)">Rendre l'armée</button>
+          <div id="places" class="places" title="Cases occupées par toute l'armée possédée / cases de la plus grande zone de déploiement débloquée">Places : <span id="places-montant">0 / 0</span></div>
+          <div class="groupe ordre" role="group" aria-label="Ordre">
+            <button id="btn-marche" type="button" class="actif" aria-pressed="true" title="L'armée avance et pousse au contact (M)">MARCHE</button>
+            <button id="btn-tenir" type="button" aria-pressed="false" title="Chaque unité garde sa place peinte (M)">TENIR</button>
+          </div>
+          <button id="btn-combattre" type="button" class="combattre" title="Lancer le combat (Entrée)">COMBATTRE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Combat, mode Commandement : cible, ordres en temps réel, pouvoirs -->
+    <div id="commandement" class="panel seul-combat" hidden>
+      <div class="cmd-rang">
+        <span class="ordres-titre">Bataille</span>
+        <span class="cmd-jauge" aria-hidden="true"><span id="cmd-jauge-remplie" class="cmd-jauge-remplie"></span></span>
+        <span id="cmd-bataille" class="cmd-bataille" title="Points de Bataille : gagnés pendant le combat, ils paient les pouvoirs">0 / 100</span>
+      </div>
+      <div id="cmd-cibles" class="groupe cmd-cibles" role="radiogroup" aria-label="Cible des ordres"></div>
+      <div class="cmd-rang">
+        <div class="groupe" role="group" aria-label="Ordres en temps réel">
+          <button id="cmd-charger" type="button" title="La cible marche sur l'ennemi">CHARGER</button>
+          <button id="cmd-tenir" type="button" title="La cible garde sa place actuelle">TENIR</button>
+          <button id="cmd-aller" type="button" aria-pressed="false" title="Choisir, puis toucher la destination : la cible y marche en gardant sa forme, puis tient">ALLER ICI</button>
+        </div>
+      </div>
+      <div id="cmd-pouvoirs" class="groupe cmd-pouvoirs" role="group" aria-label="Pouvoirs"></div>
+      <div id="cmd-aide" class="ordres-aide cmd-aide" aria-live="polite"></div>
+    </div>
+
+    <!-- Combat -->
+    <div id="controle" class="panel seul-combat">
+      <span id="ctrl-ordre" class="ctrl-ordre"></span>
+      <div class="groupe" role="group" aria-label="Vitesse de jeu">
+        <button id="btn-pause" type="button" title="Pause (Espace)">Pause</button>
+        <button type="button" data-vitesse="1" title="Vitesse normale (1)">x1</button>
+        <button type="button" data-vitesse="2" title="Vitesse double (2)">x2</button>
+        <button type="button" data-vitesse="4" title="Vitesse quadruple (3)">x4</button>
+      </div>
+      <button id="btn-renforts" type="button" class="renforts" hidden title="Déployer la réserve : cliquer ensuite sur le champ, dans la zone magenta">Renforts</button>
+      <button id="btn-recommencer" type="button" title="Retour à la préparation, formation conservée (R)">Recommencer</button>
+      <button id="btn-preparation" type="button" class="seul-duel" title="Revenir à l'écran de préparation">Préparation</button>
+    </div>
+
+    <!-- Menu principal : les quatre modes (cahier §8) -->
+    <div id="menu-principal" class="voile" hidden>
+      <div class="panel carte-menu" role="dialog" aria-modal="true" aria-labelledby="menu-titre">
+        <div id="menu-titre" class="menu-titre">RIP2</div>
+        <div class="menu-sous">Choisissez un mode</div>
+        <div id="menu-modes" class="menu-modes"></div>
+        <div class="actions menu-actions">
+          <button id="menu-succes" type="button" title="Succès obtenus et à obtenir">Succès <span id="menu-succes-compte" class="petit"></span></button>
+          <button id="menu-options" type="button" title="Son, qualité d'affichage, particules">Options</button>
+        </div>
+        <p class="petit menu-note">La sauvegarde de campagne n’est utilisée que par Campagne et Commandement. Tactique, Rassemblement et Bac à sable ne la modifient jamais.</p>
+      </div>
+    </div>
+
+    <!-- Options (étape 8) : son, affichage. Enregistrées dans le navigateur, sans effet sur les batailles. -->
+    <div id="options" class="voile voile-haut" hidden>
+      <div class="panel carte-options" role="dialog" aria-modal="true" aria-labelledby="options-titre">
+        <div class="titre-ligne">
+          <div id="options-titre" class="titre">Options</div>
+          <button type="button" class="fermer" data-fermer-voile="options" aria-label="Fermer">×</button>
+        </div>
+        <div class="opt-section">Son</div>
+        <label class="opt-ligne"><span>Volume général</span><input id="opt-volume" type="range" min="0" max="100" step="5" /><output id="opt-volume-val" for="opt-volume"></output></label>
+        <label class="opt-ligne"><span>Bataille</span><input id="opt-bataille" type="range" min="0" max="100" step="5" /><output id="opt-bataille-val" for="opt-bataille"></output></label>
+        <label class="opt-ligne"><span>Interface</span><input id="opt-interface" type="range" min="0" max="100" step="5" /><output id="opt-interface-val" for="opt-interface"></output></label>
+        <div class="opt-ligne">
+          <label><input id="opt-muet" type="checkbox" /> Couper le son</label>
+          <button id="opt-tester" type="button" title="Jouer quelques sons de bataille et d'interface">Tester le son</button>
+        </div>
+        <div class="opt-section">Affichage</div>
+        <div class="opt-ligne"><span>Qualité</span><span id="opt-qualite" class="groupe" role="radiogroup" aria-label="Qualité d'affichage"></span></div>
+        <p id="opt-qualite-aide" class="petit opt-aide"></p>
+        <div class="opt-ligne"><span>Particules</span><span id="opt-particules" class="groupe" role="radiogroup" aria-label="Particules"></span></div>
+        <label class="opt-ligne"><span><input id="opt-secousses" type="checkbox" /> Secousses de l'écran (explosions, chute d'un Roi)</span></label>
+        <p class="petit opt-aide">Enregistrées dans ce navigateur. Elles ne changent rien au déroulement des batailles. « Aucune » particule garde les ondes des explosions et des pouvoirs.</p>
+      </div>
+    </div>
+
+    <!-- Succès (étape 8, cahier §10) : enregistrés dans le navigateur, sous leur propre clé. -->
+    <div id="succes" class="voile voile-haut" hidden>
+      <div class="panel carte-succes" role="dialog" aria-modal="true" aria-labelledby="succes-titre">
+        <div class="titre-ligne">
+          <div id="succes-titre" class="titre">Succès</div>
+          <span id="succes-compte" class="arbre-infos"></span>
+          <button type="button" class="fermer" data-fermer-voile="succes" aria-label="Fermer">×</button>
+        </div>
+        <div id="succes-liste" class="succes-liste"></div>
+      </div>
+    </div>
+    <div id="annonce-succes" class="annonce-succes" role="status" aria-live="polite" hidden></div>
+
+    <div id="resultat" class="voile" hidden>
+      <div class="panel carte-resultat" role="dialog" aria-modal="true" aria-labelledby="resultat-titre">
+        <div id="resultat-titre" class="resultat-titre"></div>
+        <div id="resultat-sous" class="resultat-sous"></div>
+        <dl id="resultat-stats" class="resultat-stats"></dl>
+        <div class="actions">
+          <button id="res-suivant" type="button" class="principal" hidden>Niveau suivant</button>
+          <button id="res-recommencer" type="button" class="principal">Recommencer</button>
+          <button id="res-rejouer" type="button">Rejouer le combat</button>
+          <button id="res-voir" type="button">Voir le champ</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="niveaux" class="panel fenetre" hidden>
+      <div class="titre-ligne">
+        <div id="niveaux-titre" class="titre">Niveaux</div>
+        <button type="button" class="fermer" data-fermer="niveaux" aria-label="Fermer">×</button>
+      </div>
+      <p id="niveaux-regles" class="petit">Trois étoiles par niveau : victoire, DÉCISIVE (au moins la moitié de votre armée en vie), HÉROÏQUE (gagner avec une armée placée sous le plafond en or du niveau, affiché pour chaque niveau : laissez des unités en réserve). Les trois : MAÎTRISÉ.</p>
+      <div id="niveaux-liste" class="liste"></div>
+    </div>
+
+    <div id="sauvegarde" class="panel fenetre" hidden>
+      <div class="titre-ligne">
+        <div class="titre">Sauvegarde</div>
+        <button type="button" class="fermer" data-fermer="sauvegarde" aria-label="Fermer">×</button>
+      </div>
+      <p id="save-resume" class="petit"></p>
+      <div class="actions gauche">
+        <button id="save-exporter" type="button" title="Télécharger la sauvegarde dans un fichier">Exporter</button>
+        <button id="save-importer" type="button" title="Charger une sauvegarde depuis un fichier">Importer</button>
+        <button id="save-nouvelle" type="button" title="Recommencer la campagne depuis le début">Nouvelle campagne</button>
+        <input id="save-fichier" type="file" accept=".json,application/json" hidden />
+      </div>
+    </div>
+
+    <div id="ameliorations" class="panel arbre-ecran" hidden>
+      <div class="titre-ligne">
+        <div class="arbre-or"><span id="arbre-or" class="or-texte"></span></div>
+        <div class="titre">Améliorations</div>
+        <span id="arbre-compte" class="arbre-infos"></span>
+        <button type="button" class="fermer" data-fermer="ameliorations" aria-label="Fermer">×</button>
+      </div>
+      <div class="arbre-corps">
+        <div class="arbre-gauche">
+          <div id="arbre-racine" class="arbre-racine"></div>
+          <div id="arbre-branches" class="arbre-branches"></div>
+          <div class="arbre-detail">
+            <div class="arbre-detail-texte">
+              <div id="arbre-nom" class="arbre-nom"></div>
+              <div id="arbre-effet"></div>
+              <div id="arbre-etat" class="petit"></div>
+            </div>
+            <button id="arbre-acheter" type="button" class="principal">Acheter</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bac à sable : éditeur de niveaux (panneau latéral, le champ reste visible) -->
+    <div id="editeur" class="panel editeur seul-prep seul-bacasable" role="region" aria-label="Éditeur de niveaux" hidden>
+      <div class="titre-ligne">
+        <div class="titre">Éditeur</div>
+        <button id="ed-fermer" type="button" class="fermer" aria-label="Fermer l'éditeur" title="Fermer l'éditeur : retour à l'armée magenta (Échap)">×</button>
+      </div>
+      <div id="ed-outils" class="ed-outils" role="radiogroup" aria-label="Outil de l'éditeur"></div>
+      <p id="ed-aide" class="ordres-aide ed-aide" aria-live="polite"></p>
+      <div id="ed-pinceau" class="ed-bloc" hidden>
+        <div id="ed-formes" class="ed-formes" role="radiogroup" aria-label="Forme du pinceau cyan"></div>
+        <label class="ed-ligne">Unités par coup <input id="ed-taille" type="number" step="1" inputmode="numeric" /></label>
+      </div>
+      <div class="ed-bloc">
+        <div class="ed-ligne"><span class="ennemi">Armée cyan</span>
+          <span class="groupe" role="group" aria-label="Ordre de l'armée cyan">
+            <button id="ed-marche" type="button" title="L'armée cyan avance">MARCHE</button>
+            <button id="ed-tenir" type="button" title="L'armée cyan garde sa place">TENIR</button>
+          </span>
+          <label title="Couronne le Cercle cyan le plus central"><input id="ed-roi" type="checkbox" /> Roi</label>
+        </div>
+        <div class="ed-ligne">Champ
+          <input id="ed-largeur" type="number" inputmode="numeric" aria-label="Largeur du champ" /> ×
+          <input id="ed-hauteur" type="number" inputmode="numeric" aria-label="Hauteur du champ" />
+          <button id="ed-champ" type="button" title="Appliquer la taille du champ (centré ; le terrain et les zones sont ramenés dedans)">Appliquer</button>
+        </div>
+        <div class="ed-ligne">Chrono <input id="ed-duree" type="number" inputmode="numeric" aria-label="Chronomètre en secondes" /> s
+          <select id="ed-objectif" aria-label="Objectif">
+            <option value="aneantir">Anéantir</option>
+            <option value="survivre">Tenir jusqu'au bout</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions gauche">
+        <button id="ed-annuler" type="button" title="Annuler la dernière modification de l'éditeur (Ctrl+Z)">Annuler</button>
+        <button id="ed-vider-terrain" type="button" title="Retirer tout le terrain">Effacer le terrain</button>
+        <button id="ed-vider-ennemi" type="button" title="Retirer toute l'armée cyan">Effacer le cyan</button>
+      </div>
+      <p id="ed-resume" class="petit"></p>
+    </div>
+
+    <div id="atouts" class="panel fenetre fenetre-large" hidden>
+      <div class="titre-ligne">
+        <div class="titre">Atouts</div>
+        <span id="atouts-compte" class="arbre-infos"></span>
+        <button type="button" class="fermer" data-fermer="atouts" aria-label="Fermer">×</button>
+      </div>
+      <p class="petit">Les améliorations qui changent une bataille, pour chaque armée de ce niveau. Ici, ni or ni prérequis : cochez librement. Le Roi magenta demande « Général ».</p>
+      <div class="actions gauche">
+        <button id="atouts-joueur-tout" type="button" class="joueur">Tout magenta</button>
+        <button id="atouts-joueur-rien" type="button">Aucun magenta</button>
+        <button id="atouts-ennemi-tout" type="button" class="ennemi">Tout cyan</button>
+        <button id="atouts-ennemi-rien" type="button">Aucun cyan</button>
+      </div>
+      <div id="atouts-liste" class="liste"></div>
+    </div>
+    <input id="bac-fichier" type="file" accept=".json,application/json" hidden />
+
+    <div id="formations" class="panel fenetre" hidden>
+      <div class="titre-ligne">
+        <div class="titre">Formations</div>
+        <button type="button" class="fermer" data-fermer="formations" aria-label="Fermer">×</button>
+      </div>
+      <form id="formations-form" class="champ">
+        <input id="formations-nom" type="text" maxlength="40" placeholder="Nom de la formation" aria-label="Nom de la formation" />
+        <button type="submit" class="principal">Enregistrer</button>
+      </form>
+      <div id="formations-liste" class="liste"></div>
     </div>
 
     <div id="duel" class="panel" hidden></div>
@@ -49,10 +385,7 @@
       </div>
     </div>
 
-    <div id="aide" class="panel petit">
-      Glisser : déplacer · Molette / pincer : zoom · Clic droit glissé : pivoter (3D) ·
-      ZQSD / flèches : déplacer · A / E : pivoter · C : caméra · F : cadrer · T : duel · R : rejouer
-    </div>
+    <div id="message" class="message" role="status" aria-live="polite" hidden></div>
 
     <div id="bench" class="panel" hidden>
       <div class="titre">Banc d'essai</div>

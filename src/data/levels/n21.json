@@ -1,0 +1,31 @@
+{
+  "numero": 21,
+  "id": "n21",
+  "nom": "Première horde",
+  "description": "Une armée ordinaire… puis deux hordes de Cercles surgissent derrière elle. Gardez des forces pour la suite.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 340,
+  "partOr": 0.1183,
+  "plafondHeroique": 10788,
+  "dureeMax": 360,
+  "blocs": [
+    {"forme": "carre", "x": 17, "y": 0, "profondeur": 10, "largeur": 83},
+    {"forme": "triangle", "x": 29.5, "y": 0, "profondeur": 13, "largeur": 64},
+    {"forme": "losange", "x": 29, "y": -42, "profondeur": 12, "largeur": 12},
+    {"forme": "losange", "x": 29, "y": 42, "profondeur": 12, "largeur": 12}
+  ],
+  "champ": {"minX": -66, "minY": -62, "maxX": 82, "maxY": 62},
+  "zoneJoueur": {"minX": -60, "minY": -48, "maxX": -12, "maxY": 48},
+  "zoneEnnemie": {"minX": 12, "minY": -50, "maxX": 38, "maxY": 50},
+  "vagues": [
+    {"temps": 10, "blocs": [
+      {"forme": "cercle", "x": 57.5, "y": 0, "profondeur": 31, "largeur": 110}
+    ]},
+    {"temps": 22, "blocs": [
+      {"forme": "cercle", "x": 54.5, "y": 0, "profondeur": 25, "largeur": 110},
+      {"forme": "hexagone", "x": 69.5, "y": 0, "profondeur": 1, "largeur": 3}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres"]
+}

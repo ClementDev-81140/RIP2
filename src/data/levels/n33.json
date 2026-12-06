@@ -1,0 +1,43 @@
+{
+  "numero": 33,
+  "id": "n33",
+  "nom": "Redoutes",
+  "description": "Trois redoutes murées, chacune avec sa porte, couvrent la ligne ennemie. On peut passer entre elles… sous les flèches des trois.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 230,
+  "partOr": 0.0197,
+  "plafondHeroique": 22115,
+  "dureeMax": 540,
+  "blocs": [
+    {"forme": "triangle", "x": 28, "y": -42, "profondeur": 12, "largeur": 18},
+    {"forme": "triangle", "x": 28, "y": 0, "profondeur": 12, "largeur": 18},
+    {"forme": "triangle", "x": 28, "y": 42, "profondeur": 12, "largeur": 18},
+    {"forme": "carre", "x": 53, "y": 0, "profondeur": 24, "largeur": 140, "attente": 35},
+    {"forme": "cercle", "x": 87.5, "y": 0, "profondeur": 43, "largeur": 140, "attente": 35},
+    {"forme": "losange", "x": 120, "y": -42, "profondeur": 20, "largeur": 42, "attente": 35},
+    {"forme": "pentagone", "x": 111, "y": 0, "profondeur": 1, "largeur": 4},
+    {"forme": "losange", "x": 120, "y": 42, "profondeur": 20, "largeur": 42, "attente": 35}
+  ],
+  "champ": {"minX": -80, "minY": -78, "maxX": 138, "maxY": 78},
+  "zoneJoueur": {"minX": -74, "minY": -50, "maxX": -22, "maxY": 50},
+  "zoneEnnemie": {"minX": 22, "minY": -72, "maxX": 132, "maxY": 72},
+  "terrain": [
+    {"type": "mur", "x0": 18, "y0": -54, "x1": 20, "y1": -30},
+    {"type": "mur", "x0": 36, "y0": -54, "x1": 38, "y1": -30},
+    {"type": "mur", "x0": 18, "y0": -54, "x1": 38, "y1": -52},
+    {"type": "mur", "x0": 18, "y0": -32, "x1": 38, "y1": -30},
+    {"type": "porte", "x0": 18, "y0": -45, "x1": 20, "y1": -39},
+    {"type": "mur", "x0": 18, "y0": -12, "x1": 20, "y1": 12},
+    {"type": "mur", "x0": 36, "y0": -12, "x1": 38, "y1": 12},
+    {"type": "mur", "x0": 18, "y0": -12, "x1": 38, "y1": -10},
+    {"type": "mur", "x0": 18, "y0": 10, "x1": 38, "y1": 12},
+    {"type": "porte", "x0": 18, "y0": -3, "x1": 20, "y1": 3},
+    {"type": "mur", "x0": 18, "y0": 30, "x1": 20, "y1": 54},
+    {"type": "mur", "x0": 36, "y0": 30, "x1": 38, "y1": 54},
+    {"type": "mur", "x0": 18, "y0": 30, "x1": 38, "y1": 32},
+    {"type": "mur", "x0": 18, "y0": 52, "x1": 38, "y1": 54},
+    {"type": "porte", "x0": 18, "y0": 39, "x1": 20, "y1": 45}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts"]
+}

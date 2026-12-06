@@ -34,6 +34,8 @@ export class Projectiles {
   /** Flèches : unité visée (index du monde, remappé au compactage ; -1 = aucune) et dégâts attendus. */
   readonly target: Int32Array;
   readonly expected: Float32Array;
+  /** Tir sur un mur : index du bloc visé (-1 = tir sur une unité). */
+  readonly wall: Int32Array;
   /** 0 = à retirer en fin de tick. */
   readonly live: Uint8Array;
   /** Tirs perdus faute de place. */
@@ -60,6 +62,7 @@ export class Projectiles {
     this.damage = f();
     this.expected = f();
     this.target = new Int32Array(capacity);
+    this.wall = new Int32Array(capacity);
     this.pierce = new Uint8Array(capacity);
     this.team = new Uint8Array(capacity);
     this.type = new Uint8Array(capacity);
@@ -90,6 +93,7 @@ export class Projectiles {
     this.live[p] = 1;
     this.target[p] = -1;
     this.expected[p] = 0;
+    this.wall[p] = -1;
     return p;
   }
 
@@ -180,6 +184,7 @@ export class Projectiles {
         this.damage[w] = this.damage[p]!;
         this.target[w] = this.target[p]!;
         this.expected[w] = this.expected[p]!;
+        this.wall[w] = this.wall[p]!;
         this.live[w] = 1;
       }
       w++;

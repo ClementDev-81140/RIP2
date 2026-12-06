@@ -1,0 +1,18 @@
+{
+  "numero": 5,
+  "id": "n05",
+  "nom": "Le colosse",
+  "description": "Un Hexagone avance au centre. Les flèches le touchent à peine : il faut le submerger.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 100,
+  "plafondHeroique": 700,
+  "dureeMax": 240,
+  "blocs": [
+    {"forme": "hexagone", "x": 14, "y": 0, "profondeur": 1, "largeur": 1},
+    {"forme": "carre", "x": 18, "y": 0, "profondeur": 2, "largeur": 10},
+    {"forme": "cercle", "x": 23, "y": 0, "profondeur": 4, "largeur": 15},
+    {"forme": "losange", "x": 18, "y": -18, "profondeur": 2, "largeur": 4},
+    {"forme": "triangle", "x": 28, "y": 0, "profondeur": 2, "largeur": 8}
+  ]
+}

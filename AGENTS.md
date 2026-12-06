@@ -26,7 +26,12 @@
 - Nom du jeu : **RIP2**. Le nom « We March as One » n'apparaît nulle part dans le jeu.
 - Tout est créé ici : aucun fichier, code, son, musique, police, logo, texte ou niveau
   extrait ou recopié du jeu original.
-- Couleurs : joueur = cyan `#00E5FF`, ennemi = magenta `#FF2BD6`. Aucun bleu/rouge d'équipe.
+- Couleurs : joueur = magenta `#FF2BD6`, ennemi = cyan `#00E5FF` ; interface (boutons, sélection,
+  accents, titres, focus, survol) **magenta**, comme le joueur ; texte sombre `#08060A` sur fond
+  magenta (contraste WCAG AA vérifié par test). Or `#E6C86E` réservé à l'argent, aux pouvoirs et aux
+  erreurs. Rien d'interface en cyan : le cyan désigne toujours l'ennemi. Aucun bleu/rouge d'équipe. Valeurs dans `src/data/colors.ts` seulement (le CSS les
+  reçoit par `--joueur`, `--ennemi`, `--accent`) ; dans le code, dire `joueur` / `ennemi`, jamais
+  le nom d'une couleur.
 
 ## Définition de « terminé » (à chaque étape)
 - `npm run typecheck`, `npm test` et `npm run build` réussissent.

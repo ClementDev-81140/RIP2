@@ -1,0 +1,32 @@
+{
+  "numero": 35,
+  "id": "n35",
+  "nom": "Trois rues",
+  "description": "Trois rues entre de grands bâtiments. Une colonne ennemie s’engage dans chacune ; la plus lourde est au centre.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 220,
+  "partOr": 0.0164,
+  "plafondHeroique": 22963,
+  "dureeMax": 540,
+  "blocs": [
+    {"forme": "carre", "x": 32, "y": -35, "profondeur": 24, "largeur": 56},
+    {"forme": "chevron", "x": 21, "y": 0, "profondeur": 1, "largeur": 2},
+    {"forme": "carre", "x": 32, "y": 35, "profondeur": 24, "largeur": 56},
+    {"forme": "cercle", "x": 64, "y": 0, "profondeur": 38, "largeur": 140},
+    {"forme": "triangle", "x": 92.5, "y": 0, "profondeur": 17, "largeur": 140},
+    {"forme": "losange", "x": 106.5, "y": -42, "profondeur": 9, "largeur": 42},
+    {"forme": "hexagone", "x": 103.5, "y": 0, "profondeur": 1, "largeur": 8},
+    {"forme": "losange", "x": 106.5, "y": 42, "profondeur": 9, "largeur": 42}
+  ],
+  "champ": {"minX": -78, "minY": -78, "maxX": 118, "maxY": 78},
+  "zoneJoueur": {"minX": -72, "minY": -50, "maxX": -20, "maxY": 50},
+  "zoneEnnemie": {"minX": 20, "minY": -72, "maxX": 112, "maxY": 72},
+  "terrain": [
+    {"type": "batiment", "x0": -12, "y0": -78, "x1": 10, "y1": -34},
+    {"type": "batiment", "x0": -12, "y0": -22, "x1": 10, "y1": -8},
+    {"type": "batiment", "x0": -12, "y0": 8, "x1": 10, "y1": 22},
+    {"type": "batiment", "x0": -12, "y0": 34, "x1": 10, "y1": 78}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts"]
+}

@@ -1,0 +1,33 @@
+{
+  "numero": 23,
+  "id": "n23",
+  "nom": "Encerclement",
+  "description": "L’ennemi tient le terrain en face ; ses hordes arrivent par les deux flancs. Ne vous laissez pas prendre en tenaille.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 320,
+  "partOr": 0.0845,
+  "plafondHeroique": 14567,
+  "dureeMax": 360,
+  "blocs": [
+    {"forme": "carre", "x": 17, "y": 0, "profondeur": 10, "largeur": 107, "attente": 30},
+    {"forme": "triangle", "x": 29, "y": 0, "profondeur": 12, "largeur": 110},
+    {"forme": "hexagone", "x": 37.5, "y": 0, "profondeur": 1, "largeur": 4}
+  ],
+  "champ": {"minX": -66, "minY": -72, "maxX": 46, "maxY": 72},
+  "zoneJoueur": {"minX": -60, "minY": -48, "maxX": -12, "maxY": 48},
+  "zoneEnnemie": {"minX": 12, "minY": -56, "maxX": 40, "maxY": 56},
+  "vagues": [
+    {"temps": 30, "blocs": [
+      {"forme": "cercle", "x": 0, "y": -39, "profondeur": 40, "largeur": 64},
+      {"forme": "cercle", "x": 0, "y": 39, "profondeur": 40, "largeur": 64}
+    ]},
+    {"temps": 60, "blocs": [
+      {"forme": "carre", "x": 0, "y": -64, "profondeur": 30, "largeur": 14},
+      {"forme": "carre", "x": 0, "y": 64, "profondeur": 30, "largeur": 14},
+      {"forme": "losange", "x": 0, "y": -50.5, "profondeur": 20, "largeur": 11},
+      {"forme": "losange", "x": 0, "y": 50.5, "profondeur": 20, "largeur": 11}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres"]
+}

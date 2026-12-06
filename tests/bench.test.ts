@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SIM } from '../src/data/battle.ts';
 import { BENCH } from '../src/data/settings.ts';
-import { BenchRunner, parseBenchParam } from '../src/ui/bench.ts';
+import { CAMPAIGN } from '../src/data/campaign.ts';
+import { maxArmySetup } from '../src/progress/maxarmy.ts';
+import { setupUnitCount } from '../src/sim/setup.ts';
+import { BenchRunner, parseBenchLevel, parseBenchParam } from '../src/ui/bench.ts';
 
 describe('?bench=N', () => {
   it('lit et borne le nombre d’unités', () => {
@@ -11,6 +14,17 @@ describe('?bench=N', () => {
     expect(parseBenchParam('?bench=abc')).toBeNull();
     expect(parseBenchParam('?bench=0')).toBeNull();
     expect(parseBenchParam('?bench=99999999')).toBe(SIM.maxUnits);
+  });
+
+  it('?bench=n48 : niveau de campagne avec l’armée maximale', () => {
+    expect(parseBenchLevel('?bench=n48')).toBe('n48');
+    expect(parseBenchLevel('?bench=30000')).toBeNull();
+    expect(parseBenchLevel('?bench=n4')).toBeNull();
+    expect(parseBenchParam('?bench=n48')).toBeNull();
+    const level = CAMPAIGN.find((l) => l.id === 'n48')!;
+    const s = maxArmySetup(level);
+    expect(s.armies[0].counts.reduce((a, b) => a + b, 0)).toBeGreaterThan(3900);
+    expect(setupUnitCount(s)).toBeGreaterThan(20000);
   });
 });
 

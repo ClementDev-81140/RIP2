@@ -61,6 +61,11 @@ function outlineOf(id: ShapeId): ShapeOutline {
   }
 }
 
+/** Contour 2D d'une forme (pointe vers +x), pour les icônes de l'interface. */
+export function shapeOutline(id: ShapeId): readonly (readonly [number, number])[] {
+  return outlineOf(id).points;
+}
+
 export function buildShapeMesh(id: ShapeId): ShapeMesh {
   const { points, center } = outlineOf(id);
   const n = points.length;

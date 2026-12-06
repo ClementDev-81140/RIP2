@@ -62,7 +62,7 @@ export class DuelPanel {
     // Grille des deux armées.
     const grid = make('div', 'duel-grille');
     grid.append(make('span'));
-    const teamCls = ['cyan', 'magenta'] as const;
+    const teamCls = ['joueur', 'ennemi'] as const;
     for (let t = 0; t < 2; t++) grid.append(make('span', `entete ${teamCls[t]}`, TEAM_NAMES[t]));
     const inputs: [Map<ShapeId, HTMLInputElement>, Map<ShapeId, HTMLInputElement>] = [new Map(), new Map()];
     for (const u of UNITS) {

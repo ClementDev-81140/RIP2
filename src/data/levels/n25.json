@@ -1,0 +1,39 @@
+{
+  "numero": 25,
+  "id": "n25",
+  "nom": "La grande horde",
+  "description": "Quatre vagues, des milliers de soldats. Une armée seule ne suffit pas : il faut durer.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 300,
+  "partOr": 0.0603,
+  "plafondHeroique": 19295,
+  "dureeMax": 420,
+  "blocs": [
+    {"forme": "carre", "x": 17, "y": 0, "profondeur": 10, "largeur": 92},
+    {"forme": "cercle", "x": 33.5, "y": 0, "profondeur": 21, "largeur": 110},
+    {"forme": "triangle", "x": 50, "y": 0, "profondeur": 10, "largeur": 76}
+  ],
+  "champ": {"minX": -66, "minY": -62, "maxX": 106, "maxY": 62},
+  "zoneJoueur": {"minX": -60, "minY": -48, "maxX": -12, "maxY": 48},
+  "zoneEnnemie": {"minX": 12, "minY": -56, "maxX": 56, "maxY": 56},
+  "vagues": [
+    {"temps": 12, "blocs": [
+      {"forme": "cercle", "x": 72.5, "y": 0, "profondeur": 25, "largeur": 110},
+      {"forme": "triangle", "x": 91, "y": 0, "profondeur": 10, "largeur": 61}
+    ]},
+    {"temps": 28, "blocs": [
+      {"forme": "carre", "x": 65, "y": 0, "profondeur": 10, "largeur": 76},
+      {"forme": "losange", "x": 75.5, "y": 0, "profondeur": 9, "largeur": 40}
+    ]},
+    {"temps": 44, "blocs": [
+      {"forme": "cercle", "x": 70.5, "y": 0, "profondeur": 21, "largeur": 110},
+      {"forme": "hexagone", "x": 83.5, "y": 0, "profondeur": 1, "largeur": 8}
+    ]},
+    {"temps": 60, "blocs": [
+      {"forme": "cerfVolant", "x": 61, "y": 0, "profondeur": 1, "largeur": 8},
+      {"forme": "chevron", "x": 64, "y": 0, "profondeur": 1, "largeur": 1}
+    ]}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres"]
+}

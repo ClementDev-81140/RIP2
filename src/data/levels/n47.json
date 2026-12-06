@@ -1,0 +1,37 @@
+{
+  "numero": 47,
+  "id": "n47",
+  "nom": "Le labyrinthe",
+  "description": "Un dédale de bâtiments et de rochers en chicane. Les routes se croisent ; les archers ennemis tiennent les sorties.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 150,
+  "partOr": 0.0065,
+  "plafondHeroique": 27295,
+  "dureeMax": 600,
+  "blocs": [
+    {"forme": "carre", "x": 30, "y": 0, "profondeur": 12, "largeur": 170, "attente": 35},
+    {"forme": "cercle", "x": 66.5, "y": 0, "profondeur": 59, "largeur": 170, "attente": 35},
+    {"forme": "hexagone", "x": 100, "y": 0, "profondeur": 2, "largeur": 7, "attente": 35},
+    {"forme": "losange", "x": 101.5, "y": -51, "profondeur": 9, "largeur": 51, "attente": 35},
+    {"forme": "losange", "x": 101.5, "y": 51, "profondeur": 9, "largeur": 51, "attente": 35},
+    {"forme": "triangle", "x": 116, "y": 0, "profondeur": 18, "largeur": 170}
+  ],
+  "champ": {"minX": -86, "minY": -92, "maxX": 132, "maxY": 92},
+  "zoneJoueur": {"minX": -80, "minY": -52, "maxX": -24, "maxY": 52},
+  "zoneEnnemie": {"minX": 24, "minY": -86, "maxX": 126, "maxY": 86},
+  "terrain": [
+    {"type": "batiment", "x0": -14, "y0": -92, "x1": -6, "y1": -50},
+    {"type": "batiment", "x0": -14, "y0": -34, "x1": -6, "y1": -4},
+    {"type": "batiment", "x0": -14, "y0": 12, "x1": -6, "y1": 40},
+    {"type": "batiment", "x0": -14, "y0": 56, "x1": -6, "y1": 92},
+    {"type": "batiment", "x0": 4, "y0": -92, "x1": 12, "y1": -60},
+    {"type": "batiment", "x0": 4, "y0": -44, "x1": 12, "y1": -14},
+    {"type": "batiment", "x0": 4, "y0": 2, "x1": 12, "y1": 30},
+    {"type": "batiment", "x0": 4, "y0": 46, "x1": 12, "y1": 92},
+    {"type": "roc", "x0": -4, "y0": -56, "x1": 0, "y1": -52},
+    {"type": "roc", "x0": -4, "y0": 4, "x1": 0, "y1": 8},
+    {"type": "roc", "x0": -4, "y0": 48, "x1": 0, "y1": 52}
+  ],
+  "ameliorations": ["c_blades", "s_mail", "t_rapid", "d_sabres", "c_blades2", "s_wall", "s_pikes", "t_rapid2", "t_longbows", "d_sabres2", "h_plate", "k_mounts", "s_thorns", "t_barbed", "h_wide", "d_blooded"]
+}

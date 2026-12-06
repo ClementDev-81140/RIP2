@@ -3,9 +3,12 @@
 import { EFFECT_COLORS, TEAM_COLORS, hexToRgb01 } from '../data/colors.ts';
 import { ROI } from '../data/combat.ts';
 import { EFFECTS } from '../data/settings.ts';
+import { SECOUSSES } from '../data/options.ts';
+import { scaledCount } from '../progress/options.ts';
 import { UNITS } from '../data/units.ts';
-import { EVENT_FLOATS, EV_EXPLOSION, EV_MORT } from '../sim/events.ts';
+import { EVENT_FLOATS, EV_EXPLOSION, EV_POUVOIR, EV_MORT } from '../sim/events.ts';
 import {
+  H_COUNT,
   H_EVENT_COUNT,
   H_EVENT_OFFSET,
   H_KIND_COUNTS,
@@ -148,7 +151,7 @@ export class Effects {
   private readonly size0 = new Float32Array(this.cap);
   private readonly size1 = new Float32Array(this.cap);
   private readonly alpha0 = new Float32Array(this.cap);
-  /** Couleur : 0 = cyan, 1 = magenta, 2 = neutre (explosion). Forme : 0 éclat, 1 anneau. */
+  /** Couleur : 0 = magenta, 1 = cyan, 2 = neutre (explosion). Forme : 0 éclat, 1 anneau. */
   private readonly color = new Uint8Array(this.cap);
   private readonly shape = new Uint8Array(this.cap);
   /** Données GPU : particules + 2 halos de Roi. */
@@ -164,6 +167,12 @@ export class Effects {
   private readonly uPart: Record<string, WebGLUniformLocation | null>;
   /** Éclats ignorés faute de place (diagnostic). */
   droppedParticles = 0;
+  /** Option « Particules » : multiplicateur du nombre d'éclats (0 : aucun éclat, les ondes restent). */
+  particleMult = 1;
+  /** Secousse demandée depuis la dernière lecture (pixels), lue et remise à zéro par main.ts. */
+  shakeImpulse = 0;
+  /** Chutes de Roi vues depuis la dernière lecture (tests, diagnostic). */
+  kingFalls = 0;
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
@@ -281,12 +290,27 @@ export class Effects {
         const kind = snap[o + 4]! | 0;
         const king = snap[o + 5]! > 0;
         const r = king ? ROI.rayon : (UNITS[kind]?.rayon ?? 0.5);
-        const pieces = EFFECTS.deathFragments * (king ? EFFECTS.kingBurst : 1) * Math.max(1, Math.round(r / 0.45));
+        const pieces = scaledCount(EFFECTS.deathFragments * (king ? EFFECTS.kingBurst : 1) * Math.max(1, Math.round(r / 0.45)), this.particleMult, Math.random());
         for (let k = 0; k < pieces; k++) this.fragment(x, y, team, r);
+        if (king) {
+          // Chute d'un Roi (étape 8) : double onde de la couleur de son armée et secousse.
+          this.spawn(x, y, 0, 0, EFFECTS.roiLife, ROI.rayon, ROI.rayonAura * 1.6, 0.9, team, 1);
+          this.spawn(x, y, 0, 0, EFFECTS.roiLife * 0.6, ROI.rayon, ROI.rayonAura * 0.8, 1, 2, 1);
+          this.shakeImpulse += SECOUSSES.roi;
+          this.kingFalls++;
+        }
       } else if (snap[o] === EV_EXPLOSION) {
         const radius = snap[o + 4]!;
         this.spawn(x, y, 0, 0, EFFECTS.explosionLife, radius * 0.25, radius, 0.85, 2, 1);
-        for (let k = 0; k < EFFECTS.explosionFragments; k++) this.fragment(x, y, 2, radius * 0.25);
+        const n = scaledCount(EFFECTS.explosionFragments, this.particleMult, Math.random());
+        for (let k = 0; k < n; k++) this.fragment(x, y, 2, radius * 0.25);
+        this.shakeImpulse += SECOUSSES.explosion * Math.min(2, radius / 3);
+      } else if (snap[o] === EV_POUVOIR) {
+        // Pouvoir (Commandement) : onde de la couleur de l'équipe sur toute la zone touchée.
+        const radius = snap[o + 4]!;
+        this.spawn(x, y, 0, 0, EFFECTS.pouvoirLife, radius * 0.2, radius, 0.45, team, 1);
+        const n = scaledCount(EFFECTS.pouvoirFragments, this.particleMult, Math.random());
+        for (let k = 0; k < n; k++) this.fragment(x, y, team, radius * 0.12);
       }
     }
 
@@ -304,6 +328,29 @@ export class Effects {
       this.kings[t * 4 + 3] = snap[o + 3]!;
       this.kingAlive[t] = 1;
     }
+  }
+
+  /**
+   * Salve de victoire (étape 8) : ondes et éclats montant de quelques unités de l'armée gagnante,
+   * prises à intervalle régulier dans l'instantané. Rien en cas d'égalité.
+   */
+  victory(snap: Float32Array, team: number): number {
+    const n = snap[H_COUNT]! | 0;
+    if (n === 0) return 0;
+    const stride = Math.max(1, Math.floor(n / (EFFECTS.victoireOndes * 3)));
+    let made = 0;
+    for (let i = 0; i < n && made < EFFECTS.victoireOndes; i += stride) {
+      const o = HEADER_FLOATS + i * INSTANCE_FLOATS;
+      if ((snap[o + 5]! | 0) % 2 !== team) continue;
+      const x = snap[o + 2]!;
+      const y = snap[o + 3]!;
+      const delay = made / EFFECTS.victoireOndes;
+      this.spawn(x, y, 0, 0, EFFECTS.victoireLife + delay, 0.3, 2.5 + 2 * delay, 0.7, team, 1);
+      const k = scaledCount(EFFECTS.victoireEclats, this.particleMult, Math.random());
+      for (let j = 0; j < k; j++) this.fragment(x, y, team, 0.9);
+      made++;
+    }
+    return made;
   }
 
   private fragment(x: number, y: number, color: number, r: number): void {
@@ -431,7 +478,7 @@ export class Effects {
     const gl = this.gl;
     gl.useProgram(this.partProg);
     gl.uniformMatrix4fv(this.uPart.u_viewProj!, false, camera.viewProj);
-    gl.uniform1f(this.uPart.u_is3d!, camera.mode === '3d' ? 1 : 0);
+    gl.uniform1f(this.uPart.u_is3d!, camera.perspective ? 1 : 0);
     gl.bindVertexArray(this.partVao);
     // Pas de baseInstance en WebGL2 : on décale les pointeurs d'attributs.
     gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuffer);
@@ -451,7 +498,7 @@ export class Effects {
 
   render(camera: Camera, alpha: number): number {
     const gl = this.gl;
-    const is3d = camera.mode === '3d' ? 1 : 0;
+    const is3d = camera.perspective ? 1 : 0;
     let calls = 0;
 
     if (this.projCount > 0) {

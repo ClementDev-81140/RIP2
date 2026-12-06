@@ -1,0 +1,27 @@
+{
+  "numero": 13,
+  "id": "n13",
+  "nom": "Les deux ponts",
+  "description": "L’ennemi attend derrière la rivière, archers en tête de pont. Il faut passer les ponts sous les flèches.",
+  "ordre": "tenir",
+  "roi": false,
+  "prime": 280,
+  "partOr": 0.2659,
+  "plafondHeroique": 2569,
+  "dureeMax": 300,
+  "blocs": [
+    {"forme": "carre", "x": 22.5, "y": -20, "profondeur": 13, "largeur": 14, "attente": 25},
+    {"forme": "carre", "x": 22.5, "y": 20, "profondeur": 13, "largeur": 14, "attente": 25},
+    {"forme": "triangle", "x": 33.5, "y": 0, "profondeur": 7, "largeur": 50},
+    {"forme": "cercle", "x": 43.5, "y": 0, "profondeur": 11, "largeur": 70, "attente": 25},
+    {"forme": "losange", "x": 51, "y": 0, "profondeur": 2, "largeur": 30, "attente": 25}
+  ],
+  "champ": {"minX": -62, "minY": -46, "maxX": 60, "maxY": 46},
+  "zoneJoueur": {"minX": -56, "minY": -40, "maxX": -16, "maxY": 40},
+  "zoneEnnemie": {"minX": 16, "minY": -36, "maxX": 54, "maxY": 36},
+  "terrain": [
+    {"type": "eau", "x0": 6, "y0": -46, "x1": 10, "y1": 46},
+    {"type": "pont", "x0": 6, "y0": -24, "x1": 10, "y1": -16},
+    {"type": "pont", "x0": 6, "y0": 16, "x1": 10, "y1": 24}
+  ]
+}

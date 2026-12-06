@@ -4,7 +4,7 @@ import { SIM } from '../data/battle.ts';
 import { FixedClock } from './clock.ts';
 import { SimEngine } from './engine.ts';
 import { SNAPSHOT_POOL, snapshotFloats, type ToWorker } from './protocol.ts';
-import { type BattleSetup, setupUnitCount } from './setup.ts';
+import { type BattleSetup, setupCapacity, setupExtraProjectiles } from './setup.ts';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -12,6 +12,7 @@ let engine: SimEngine | null = null;
 const clock = new FixedClock(SIM.tickHz, SIM.maxStepsPerUpdate);
 let generation = 0;
 let paused = false;
+let speed = 1;
 let lastTime = 0;
 let initTime = 0;
 let timer: ReturnType<typeof setTimeout> | 0 = 0;
@@ -65,7 +66,7 @@ function loop(): void {
   const elapsed = now - lastTime;
   lastTime = now;
   if (engine && !paused) {
-    const steps = clock.advance(elapsed);
+    const steps = clock.advance(elapsed * speed);
     if (steps > 0) {
       const t0 = performance.now();
       for (let s = 0; s < steps; s++) engine.step();
@@ -76,15 +77,16 @@ function loop(): void {
       sendSnapshot(); // un instantané en attente faute de tampon libre
     }
   }
-  timer = setTimeout(loop, paused ? 50 : clock.msUntilNextStep());
+  timer = setTimeout(loop, paused ? 50 : clock.msUntilNextStep() / speed);
 }
 
 function init(setup: BattleSetup): void {
   generation++;
-  const units = Math.max(1, setupUnitCount(setup));
-  engine = new SimEngine(units);
+  const units = setupCapacity(setup);
+  const extra = setupExtraProjectiles(setup);
+  engine = new SimEngine(units, extra);
   engine.reset(setup);
-  snapshotBytes = snapshotFloats(units) * 4;
+  snapshotBytes = snapshotFloats(units, engine.walls.list.length, extra) * 4;
   for (let i = 0; i < pool.length; i++) pool[i] = new ArrayBuffer(snapshotBytes);
   clock.reset();
   initTime = performance.now();
@@ -106,8 +108,20 @@ ctx.onmessage = (e: MessageEvent<ArrayBuffer | ToWorker>): void => {
     case 'init':
       init(data.setup);
       break;
+    case 'deploy':
+      if (engine && engine.deployReserve(0, data.x, data.y) > 0) sendSnapshot();
+      break;
+    case 'commande':
+      engine?.command(data.commande);
+      break;
     case 'pause':
       paused = data.paused;
+      lastTime = performance.now();
+      break;
+    case 'speed':
+      speed = Math.max(0.25, Math.min(SIM.maxSpeed, data.speed));
+      // Le rattrapage autorisé suit la vitesse (x4 = jusqu'à 4 fois plus de ticks d'un coup).
+      clock.maxSteps = Math.ceil(SIM.maxStepsPerUpdate * speed);
       lastTime = performance.now();
       break;
   }

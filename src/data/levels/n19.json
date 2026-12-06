@@ -1,0 +1,28 @@
+{
+  "numero": 19,
+  "id": "n19",
+  "nom": "L’oblique",
+  "description": "Ordre oblique : l’aile droite ennemie attaque d’abord, le centre suit, la gauche ferme la marche. Une armée qui frappe en échelons.",
+  "ordre": "marche",
+  "roi": false,
+  "prime": 340,
+  "partOr": 0.1534,
+  "plafondHeroique": 7535,
+  "dureeMax": 300,
+  "blocs": [
+    {"forme": "carre", "x": 18, "y": 34, "profondeur": 12, "largeur": 30},
+    {"forme": "carre", "x": 17, "y": 0, "profondeur": 10, "largeur": 30, "attente": 10},
+    {"forme": "carre", "x": 17, "y": -34, "profondeur": 10, "largeur": 30, "attente": 20},
+    {"forme": "cercle", "x": 34.5, "y": 34, "profondeur": 19, "largeur": 30},
+    {"forme": "cercle", "x": 34.5, "y": 0, "profondeur": 19, "largeur": 30, "attente": 10},
+    {"forme": "losange", "x": 28, "y": -34, "profondeur": 6, "largeur": 30, "attente": 20},
+    {"forme": "triangle", "x": 51, "y": 34, "profondeur": 12, "largeur": 30},
+    {"forme": "triangle", "x": 50, "y": 0, "profondeur": 10, "largeur": 30, "attente": 10},
+    {"forme": "triangle", "x": 49, "y": -34, "profondeur": 8, "largeur": 30, "attente": 20},
+    {"forme": "hexagone", "x": 59.5, "y": 0, "profondeur": 1, "largeur": 3, "attente": 10},
+    {"forme": "cerfVolant", "x": 59, "y": 34, "profondeur": 1, "largeur": 3}
+  ],
+  "champ": {"minX": -62, "minY": -56, "maxX": 68, "maxY": 56},
+  "zoneJoueur": {"minX": -56, "minY": -44, "maxX": -12, "maxY": 44},
+  "zoneEnnemie": {"minX": 12, "minY": -50, "maxX": 62, "maxY": 50}
+}

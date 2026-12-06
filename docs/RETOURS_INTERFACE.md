@@ -20,7 +20,7 @@ RETOURS_COULEURS.md si elle n'est pas encore faite ; si elle est déjà faite, l
 - Tests : remboursement exact après plusieurs achats, sauvegarde cohérente, aucun gain d'or.
 
 ## 3. Pinceau et sélection de troupe dans la barre du bas
-- Le pinceau (taille, forme) et la sélection du type de troupe ne doivent plus être au-dessus du champ. Ils vont dans la barre du bas, en bas à droite, sous ou à côté de la gomme, des ordres, d'ANNULER et d'EFFACER, comme un seul groupe d'outils.
+- Le pinceau (taille, forme) et la sélection du type de troupe ne doivent plus être au-dessus du champ. Ils vont dans la barre du bas, en bas à GAUCHE, sous ou à côté de la gomme, des ordres, d'ANNULER et d'EFFACER, comme un seul groupe d'outils.
 - Libère le haut de l'écran. Vérifie l'affichage de 390×844 à 3840×2160 sans texte coupé ni recouvrement des boutons de caméra et de la jauge HÉROÏQUE.
 
 ## 4. Flèches d'ordres

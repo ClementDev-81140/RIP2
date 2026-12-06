@@ -1954,3 +1954,188 @@ button.rendre {
     width: auto;
   }
 }
+
+/* ------------------------------------------------------------------ Bac à sable (étape 7) */
+
+body:not([data-jeu='bacasable']) .seul-bacasable {
+  display: none !important;
+}
+
+/* Armée sans limite : « Tout placer » n'a pas de sens. */
+body[data-jeu='bacasable'] #btn-tout-placer {
+  display: none;
+}
+
+/* Éditeur : panneau latéral à gauche, le champ reste visible et utilisable. */
+#editeur {
+  top: 4.2rem;
+  left: 0.6rem;
+  width: min(21rem, calc(100vw - 1.2rem));
+  max-height: max(12rem, calc(100vh - 5rem - var(--bas-h, 8.6rem)));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  background: var(--panneau-fort);
+  z-index: 3;
+}
+
+#editeur[hidden] {
+  display: none;
+}
+
+.ed-outils,
+.ed-formes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.3rem;
+}
+
+.ed-formes {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.ed-outil,
+.ed-forme {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 2.2rem;
+  padding: 0.15rem 0.3rem;
+  font-size: 0.82rem;
+  white-space: normal;
+  line-height: 1.1;
+}
+
+.ed-forme {
+  flex-direction: column;
+  font-size: 0.7rem;
+}
+
+.ed-forme .icone-forme {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: var(--magenta);
+}
+
+.ed-forme.actif {
+  border-color: var(--magenta);
+  color: var(--texte-fort);
+}
+
+.ed-forme.verrouille {
+  opacity: 0.35;
+}
+
+.ed-pastille {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 1px solid var(--bord-fort);
+  border-radius: 0.15rem;
+  flex: none;
+}
+
+.ed-aide {
+  margin: 0;
+  min-height: 2.2em;
+}
+
+.ed-bloc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--bord);
+}
+
+.ed-bloc[hidden] {
+  display: none;
+}
+
+.ed-ligne {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.ed-ligne input[type='number'] {
+  width: 4.6rem;
+}
+
+.ed-ligne .groupe button {
+  font-size: 0.82rem;
+  min-height: 2rem;
+}
+
+#editeur .actions {
+  margin: 0.2rem 0 0;
+}
+
+#editeur .actions button {
+  font-size: 0.82rem;
+}
+
+/* Atouts : une ligne par amélioration, une case par armée. */
+.fenetre-large {
+  width: min(36rem, 100vw - 1.2rem);
+  left: max(0.6rem, min(12.4rem, 100vw - 36.6rem));
+}
+
+.atout {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--bord);
+}
+
+.atout-texte {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.atout-nom {
+  font-weight: 700;
+  color: var(--texte-fort);
+}
+
+.atout-effet {
+  font-size: 0.8rem;
+  color: var(--texte-faible);
+}
+
+.atout-case {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.atout-case input:disabled + * {
+  opacity: 0.4;
+}
+
+.bac-form input {
+  flex: 1;
+}
+
+@media (max-width: 700px) {
+  /* Petit écran : l'éditeur occupe le haut, le champ reste visible dessous. */
+  #editeur {
+    width: calc(100vw - 1.2rem);
+    max-height: 45vh;
+  }
+}
+
+/* Les messages (refus, import, déblocage) passent devant le panneau de l'éditeur. */
+body[data-jeu='bacasable'] .message {
+  z-index: 4;
+}

@@ -1,9 +1,10 @@
-// Menu principal et modes de jeu (cahier §8) : textes du menu, clés de stockage propres aux modes.
+// Menu principal et modes de jeu (cahier §8) : textes du menu, clés de stockage propres aux modes
+// (celles du Bac à sable sont dans bacasable.ts).
 // La campagne garde sa propre sauvegarde ; Tactique et Rassemblement ont
 // leurs propres clés et n'y touchent jamais.
 
-export type GameMode = 'campagne' | 'tactique' | 'commandement' | 'rassemblement';
-export const GAME_MODES: readonly GameMode[] = ['campagne', 'tactique', 'commandement', 'rassemblement'];
+export type GameMode = 'campagne' | 'tactique' | 'commandement' | 'rassemblement' | 'bacasable';
+export const GAME_MODES: readonly GameMode[] = ['campagne', 'tactique', 'commandement', 'rassemblement', 'bacasable'];
 
 export interface ModeDef {
   readonly nom: string;
@@ -35,6 +36,13 @@ export const MODES: Record<GameMode, ModeDef> = {
     nom: 'Rassemblement',
     resume: '15 défis · un budget neuf à chaque bataille',
     regles: 'Un budget fixe par défi : achetez votre armée, placez-la, combattez. Rien n’est conservé.',
+  },
+  bacasable: {
+    nom: 'Bac à sable',
+    resume: 'Éditeur de niveaux · terrain, zones, les deux armées, atouts',
+    regles:
+      'Dessinez le terrain et les zones (ÉDITEUR), peignez les deux armées, choisissez leurs atouts, puis COMBATTRE pour tester. ' +
+      'Enregistrez vos niveaux ou échangez-les en fichiers JSON. Une forme se débloque quand vous l’avez rencontrée dans un autre mode.',
   },
 };
 

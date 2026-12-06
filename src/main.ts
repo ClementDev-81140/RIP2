@@ -7,7 +7,7 @@ import { CAMPAIGN, levelLayout } from './data/campaign.ts';
 import { GAME_MODES, type GameMode, MODES } from './data/modes.ts';
 import { BENCH } from './data/settings.ts';
 import { maxArmySetup } from './progress/maxarmy.ts';
-import { KIND_COUNT } from './data/units.ts';
+import { KIND_COUNT, UNITS } from './data/units.ts';
 import { prepSetup } from './prep/battle.ts';
 import { solutionFormation } from './modes/battle.ts';
 import { campaignSetup } from './progress/battle.ts';
@@ -55,6 +55,8 @@ import { PHASE_EGALITE, PHASE_EN_COURS, PHASE_VICTOIRE_CYAN, PHASE_VICTOIRE_MAGE
 import { CampaignScreen, starIcons } from './ui/campaign.ts';
 import { CommandPanel } from './ui/command.ts';
 import { ModesScreen } from './ui/modes.ts';
+import { SandboxScreen } from './ui/sandbox.ts';
+import { toFileObject } from './sandbox/level.ts';
 import { BenchRunner, formatBenchResult, parseBenchLevel, parseBenchParam, type BenchResult } from './ui/bench.ts';
 import { DuelPanel } from './ui/duel.ts';
 import { Hud } from './ui/hud.ts';
@@ -123,6 +125,8 @@ declare global {
       target: number;
       /** Puzzles et défis réussis (progrès des modes, clé à part). */
       solved: { tactique: number; rassemblement: number };
+      /** Bac à sable : éditeur ouvert, outil, terrain, unités magenta, niveaux enregistrés, formes débloquées, nom. */
+      bacasable: { editor: boolean; tool: string; terrain: number; enemy: number; levels: number; unlocked: string[]; name: string };
     };
     /** Aides aux tests : conversion monde -> pixels CSS de la page, import d'une sauvegarde. */
     __RIP2_TEST__?: {
@@ -144,6 +148,9 @@ declare global {
       groupCenter(g: number): [number, number] | null;
       /** Tactique, Rassemblement : pose la solution vérifiée du puzzle ou du défi (avec les unités possédées). */
       loadSolution(): boolean;
+      /** Bac à sable : niveau en cours (objet du fichier exporté), import d'un texte de fichier. */
+      sandboxLevel(): Record<string, unknown> | null;
+      sandboxImport(text: string): boolean;
     };
   }
 }
@@ -222,6 +229,7 @@ function start(): void {
   let prep: PrepScreen;
   let campaign: CampaignScreen | null = null;
   let modes: ModesScreen | null = null;
+  let sandbox: SandboxScreen | null = null;
   /** Mode de jeu choisi au menu principal. */
   const jeuParam = params.get('mode');
   let jeu: GameMode = GAME_MODES.includes(jeuParam as GameMode) ? (jeuParam as GameMode) : 'campagne';
@@ -282,12 +290,13 @@ function start(): void {
     commands: 0,
     target: -1,
     solved: { tactique: 0, rassemblement: 0 },
+    bacasable: { editor: false, tool: '', terrain: 0, enemy: 0, levels: 0, unlocked: [], name: '' },
   };
   window.__RIP2__ = state;
 
   /** Murs du niveau choisi (villes), PV pleins ; aucun en bataille d'essai. */
   const syncWalls = (): void => {
-    const l = modes?.scenario ?? campaign?.level;
+    const l = sandbox?.isActive ? sandbox.level : (modes?.scenario ?? campaign?.level);
     const c = prep.layout.champ;
     const cells = l?.terrain ? wallCells(l.terrain, c.minX, c.minY, c.maxX, c.maxY) : [];
     renderer.setWalls(cells, TEAM_ENEMY);
@@ -295,6 +304,18 @@ function start(): void {
     state.wallIntegrity = 1;
   };
   /** Unités de la réserve cyan déjà déployées (comptées dans l'effectif de départ). */
+  const syncSandboxState = (): void => {
+    if (!sandbox) return;
+    state.bacasable = {
+      editor: sandbox.editorOpen,
+      tool: sandbox.tool,
+      terrain: sandbox.level.terrain.length,
+      enemy: prep.enemy.count,
+      levels: sandbox.levels.list().length,
+      unlocked: UNITS.filter((_, k) => sandbox!.unlocked[k]).map((u) => u.id),
+      name: sandbox.level.nom,
+    };
+  };
   const reserveDeployed = (s: BattleSetup, snap: Float32Array): number => {
     let total = 0;
     for (const c of s.armies[0].reserve ?? []) total += c;
@@ -304,6 +325,7 @@ function start(): void {
     state.jeu = jeu;
     state.scenario = modes?.scenario?.id ?? null;
     if (modes) state.solved = { tactique: modes.solvedCount('tactique'), rassemblement: modes.solvedCount('rassemblement') };
+    if (sandbox) syncSandboxState();
     if (!campaign) return;
     const m = campaign.summary();
     state.gold = m.gold;
@@ -416,8 +438,11 @@ function start(): void {
     title.textContent = won ? 'VICTOIRE' : lost ? 'DÉFAITE' : 'ÉGALITÉ';
     title.className = `resultat-titre ${won ? 'cyan' : lost ? 'magenta' : ''}`;
     const sc = modes?.scenario ?? null;
-    const lvl = sc ? null : (campaign?.level ?? null);
-    const name = sc
+    const sbx = sandbox?.isActive ? sandbox.level : null;
+    const lvl = sc || sbx ? null : (campaign?.level ?? null);
+    const name = sbx
+      ? `Bac à sable · ${sbx.nom}`
+      : sc
       ? `${MODES[jeu].nom} ${sc.numero} · ${sc.nom}`
       : lvl
         ? `${jeu === 'commandement' ? 'Commandement · ' : ''}Niveau ${lvl.numero} · ${lvl.nom}`
@@ -461,6 +486,9 @@ function start(): void {
       row(jeu === 'tactique' ? 'Puzzle' : 'Défi', won ? (modeRecord.first ? 'réussi pour la première fois ✓' : 'réussi ✓') : 'à retenter', won ? 'cyan' : '');
       if (modeRecord.best !== null) row('Record', `${fr(modeRecord.best, 1)} s`);
       row('Campagne', 'sauvegarde non modifiée');
+    } else if (sbx) {
+      row('Bac à sable', 'ni or, ni étoiles, ni progression');
+      row('Campagne', 'sauvegarde non modifiée');
     } else if (jeu === 'commandement' && lvl) {
       row('Commandes', `${fr(command.sent)} ordres et pouvoirs`);
       row('Or', 'Commandement : ni or ni étoiles');
@@ -469,7 +497,7 @@ function start(): void {
     }
     row('Retour', 'les soldats tombés reviennent à la préparation');
     const nextSc = won && sc ? modes!.next() : null;
-    const next = won && !sc ? campaign?.nextLevel() : null;
+    const next = won && !sc && !sbx ? campaign?.nextLevel() : null;
     $('res-suivant').hidden = !next && !nextSc;
     if (next) $('res-suivant').textContent = `Niveau ${next.numero} : ${next.nom}`;
     if (nextSc) $('res-suivant').textContent = `${MODES[jeu].nom} ${nextSc.numero} : ${nextSc.nom}`;
@@ -663,7 +691,12 @@ function start(): void {
     const top = rect('compteur') ?? rect('haut');
     const bottom = rect('bas');
     const pad = 8;
-    return [pad * s, ((top?.bottom ?? 0) + pad) * s, pad * s, ((bottom ? H - bottom.top : 0) + pad) * s];
+    // Éditeur du Bac à sable : à gauche sur grand écran, en haut sur petit écran.
+    const ed = rect('editeur');
+    const wide = ed !== null && ed.width < canvas.clientWidth * 0.6;
+    const left = ed && wide ? ed.right : 0;
+    const topY = Math.max(top?.bottom ?? 0, ed && !wide ? ed.bottom : 0);
+    return [(left + pad) * s, (topY + pad) * s, pad * s, ((bottom ? H - bottom.top : 0) + pad) * s];
   };
   let framedAt = -Infinity;
   const frameField = (): void => {
@@ -703,9 +736,10 @@ function start(): void {
     mode = m;
     state.mode = m;
     document.body.dataset.mode = m;
-    prep.enabled = m === 'preparation';
+    const editing = m === 'preparation' && !!sandbox?.editorOpen;
+    prep.enabled = m === 'preparation' && !editing;
     if (m !== 'combat') command.stop();
-    input.tool = m === 'preparation' ? prep : m === 'combat' && command.active ? command.tool : null;
+    input.tool = editing ? sandbox : m === 'preparation' ? prep : m === 'combat' && command.active ? command.tool : null;
     resultEl.hidden = true;
     banner.hidden = true;
     if (m !== 'duel') duel.toggle(false);
@@ -787,7 +821,16 @@ function start(): void {
     const lvl = campaign?.level ?? null;
     let s: BattleSetup;
     const scenarioSetup = modes?.scenario ? modes.setup() : null;
-    if (scenarioSetup) {
+    if (sandbox?.isActive) {
+      // Bac à sable : le niveau édité, armées peintes, atouts ; aucune progression.
+      const why = sandbox.blocker();
+      if (why) {
+        message(why);
+        return;
+      }
+      reserveAtStart = [];
+      s = sandbox.setup()!;
+    } else if (scenarioSetup) {
       reserveAtStart = [];
       s = scenarioSetup;
     } else if (jeu === 'commandement' && lvl && campaign) {
@@ -801,6 +844,11 @@ function start(): void {
     } else {
       reserveAtStart = [];
       s = prepSetup(prep.player, prep.enemy, prep.order, prep.battle.ordre);
+    }
+    // Hors Bac à sable : les formes de la bataille y sont « rencontrées » (débloquées dans l'éditeur).
+    if (!sandbox?.isActive && sandbox) {
+      const fresh = sandbox.noteBattle(s);
+      if (fresh.length > 0) window.setTimeout(() => message(`Bac à sable : ${fresh.join(', ')} débloqué${fresh.length > 1 ? 's' : ''}`), 300);
     }
     state.lastGold = null;
     state.lastNotes = '';
@@ -873,6 +921,7 @@ function start(): void {
         }
         return false;
       }
+      if (mode === 'preparation' && sandbox?.onKey(e)) return true;
       if (mode === 'preparation') return prep.onKey(e);
       if (mode === 'combat' && command.onKey(e)) return true;
       if ((mode === 'combat' || mode === 'duel') && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -922,6 +971,7 @@ function start(): void {
     changed: () => {
       showPrepArmies();
       state.units = prep.player.count + prep.enemy.count;
+      sandbox?.changed();
     },
     fight,
     message,
@@ -946,6 +996,29 @@ function start(): void {
   };
   campaign = new CampaignScreen(prep, { message, battleChanged, saveChanged: syncCampaignState }, params.has('essai'));
   modes = new ModesScreen(prep, { message, battleChanged });
+  sandbox = new SandboxScreen(prep, camera, overlay, {
+    // Enregistrer, charger, importer, supprimer : chacun s'annonce par un message ; état de test resynchronisé.
+    message: (text) => {
+      message(text);
+      syncSandboxState();
+    },
+    battleChanged,
+    armiesChanged: () => {
+      showPrepArmies();
+      state.units = prep.player.count + prep.enemy.count;
+      syncSandboxState();
+    },
+    editing: (on) => {
+      if (mode === 'preparation') {
+        prep.enabled = !on;
+        input.tool = on ? sandbox : prep;
+        prep.refresh();
+        prep.drawOverlay(true);
+        reframeIfUntouched();
+      }
+      syncSandboxState();
+    },
+  });
 
   // ------------------------------------------------------------------ menu principal (cahier §8)
   const menuEl = $('menu-principal');
@@ -961,9 +1034,15 @@ function start(): void {
     prep.showPanel('niveaux', false);
     prep.showPanel('ameliorations', false);
     prep.showPanel('sauvegarde', false);
+    if (m !== 'bacasable') sandbox!.exit();
     if (m === 'tactique' || m === 'rassemblement') {
       campaign!.leave();
       modes!.enter(m, scenarioId);
+    } else if (m === 'bacasable') {
+      campaign!.leave();
+      modes!.leave();
+      // Armée de campagne possédée (lecture seule) : ses formes comptent comme rencontrées.
+      sandbox!.enter(campaign!.summary().army);
     } else {
       modes!.leave();
       $('btn-rendre').hidden = true;
@@ -981,6 +1060,7 @@ function start(): void {
       tactique: `${modes!.solvedCount('tactique')} / 15 puzzles réussis`,
       commandement: `${CAMPAIGN.filter((l) => campaign!.isOpen(l.id)).length} niveaux débloqués en Campagne`,
       rassemblement: `${modes!.solvedCount('rassemblement')} / 15 défis réussis`,
+      bacasable: `${sandbox!.levels.list().length} niveaux enregistrés · ${sandbox!.unlocked.filter(Boolean).length} / ${KIND_COUNT} formes débloquées`,
     };
     for (const m of GAME_MODES) {
       const b = document.createElement('button');
@@ -1149,6 +1229,12 @@ function start(): void {
       prep.setOrder(sc.solution.ordre);
       return true;
     },
+    sandboxLevel: () => (sandbox?.isActive ? toFileObject(sandbox.capture()) : null),
+    sandboxImport: (text) => {
+      const ok = sandbox?.isActive ? sandbox.importText(text, 'test') : false;
+      syncCampaignState();
+      return ok;
+    },
     importSave: (text) => {
       const ok = campaign?.importText(text) ?? false;
       syncCampaignState();
@@ -1185,8 +1271,10 @@ function start(): void {
     renderer.effects.update(!live || paused ? 0 : dt * speed);
     state.particles = renderer.effects.particleCount;
     renderer.render(camera, alpha);
-    if (mode === 'preparation') prep.drawOverlay(true);
-    else if (mode === 'combat') {
+    if (mode === 'preparation') {
+      prep.drawOverlay(true);
+      sandbox?.drawOverlay();
+    } else if (mode === 'combat') {
       prep.drawBattleOrders(state.battleTime);
       command.draw(state.battleTime);
     }

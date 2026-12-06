@@ -33,6 +33,7 @@ npm run parcours -- http://localhost:4173/   # parcours Playwright de l'écran d
 npm run parcours:etape4 -- http://localhost:4173/   # parcours Playwright de la campagne
 npm run parcours:modes -- http://localhost:4173/    # parcours Playwright du menu principal et des modes (étape 6)
 npm run modes                                  # rejoue les solutions des puzzles Tactique et des défis Rassemblement
+npm run parcours:bacasable -- http://localhost:4173/  # parcours Playwright du Bac à sable et de l'éditeur (étape 7)
 ```
 Pour les parcours, installer une fois le navigateur : `npx playwright install chromium`.
 
@@ -47,10 +48,18 @@ La page s'ouvre sur le **menu principal** (bouton « Modes » en haut à droite 
   ALLER ICI (puis toucher la destination) et lance les pouvoirs Ralliement, Pluie de flèches et
   Rempart (choisir, puis toucher le champ) payés en points de **Bataille** gagnés pendant le combat ;
 - **Rassemblement** : 15 défis, un budget neuf à chaque fois ; acheter avec +1 / +10 / Max dans les
-  cases de forme (formes interdites grisées), « Rendre l'armée » rembourse ; rien n'est conservé.
+  cases de forme (formes interdites grisées), « Rendre l'armée » rembourse ; rien n'est conservé ;
+- **Bac à sable** : vos propres batailles. ÉDITEUR ouvre un panneau à gauche : peindre le terrain
+  (mur, porte, bâtiment, roc, rivière, pont : glisser un rectangle ; gomme), tracer les zones de
+  déploiement, peindre l'armée magenta (forme, unités par coup), son ordre et son Roi, la taille du
+  champ, le chronomètre ; Annuler (Ctrl+Z), Échap ferme. L'armée cyan se peint comme d'habitude,
+  sans limite. ATOUTS : les améliorations de chaque armée, à cocher. NIVEAUX : enregistrer sous un
+  nom, charger, exporter / importer un fichier JSON (vérifié, message clair sinon ; format dans
+  `docs/NIVEAUX.md`). COMBATTRE teste le niveau. Une forme se débloque quand on l'a rencontrée dans
+  un autre mode (le Cercle d'emblée).
 
-Tactique et Rassemblement ne touchent jamais la sauvegarde de campagne (leur progrès a sa propre
-clé) ; Commandement la lit sans l'écrire. L'adresse retient le mode (`?mode=tactique&defi=t03`).
+Tactique, Rassemblement et Bac à sable ne touchent jamais la sauvegarde de campagne (ils ont leurs
+propres clés) ; Commandement la lit sans l'écrire. L'adresse retient le mode (`?mode=tactique&defi=t03`).
 
 La **campagne** commence au niveau 1, avec 0 or et 5 Cercles, à l'écran de préparation :
 - en haut : NIVEAUX (les 50 niveaux, débloqués un à un, et les batailles d'essai), ARMÉE

@@ -24,6 +24,7 @@
     "niveaux:blocages": "node scripts/niveaux-blocages.ts",
     "test:chevauchements": "node scripts/chevauchements.ts",
     "parcours:modes": "node scripts/parcours-modes.ts",
+    "parcours:bacasable": "node scripts/parcours-bacasable.ts",
     "modes": "node scripts/modes.ts"
   },
   "devDependencies": {

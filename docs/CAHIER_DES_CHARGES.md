@@ -220,6 +220,25 @@ les effectifs (`*cap*`) fixent la capacité affichée sur chaque tuile [Choix, r
    armées), sauvegarde, export/import JSON ; unités débloquées en les rencontrant ailleurs ;
    écran des atouts regroupant les améliorations.
 
+[Choix, étape 7] Bac à sable :
+- Éditeur en panneau latéral (le champ reste visible) : mur, porte, bâtiment, roc, rivière, pont
+  (glisser un rectangle, grille de 2), gomme du terrain, zones cyan et magenta (sans chevauchement),
+  pinceau et gomme de l'armée magenta (1 à 1 000 unités par coup), ordre et Roi magenta, taille du
+  champ (40 × 30 à 280 × 240, centré), chronomètre et objectif, Annuler. L'armée cyan se peint avec
+  les outils habituels de la préparation, sans limite pour les formes débloquées.
+- Écran ATOUTS : les améliorations à effet de bataille, par branche, à cocher pour chaque armée, ni
+  or ni prérequis ; celles qui n'ont pas de sens pour l'ennemi sont grisées côté magenta (comme dans
+  les niveaux de campagne) ; le Roi cyan demande « Général ».
+- Fichier `rip2-niveau` version 1 (détails dans `docs/NIVEAUX.md`) : le format des niveaux de
+  campagne, plus `joueur` (armée cyan, atouts, Roi). Un fichier est vérifié en entier avant de
+  remplacer le niveau en cours ; un fichier de niveau de campagne s'importe aussi. 40 niveaux
+  enregistrés au plus, 30 000 unités par armée, 400 rectangles de terrain.
+- Déblocage : une forme est débloquée dès qu'elle apparaît dans une bataille d'un autre mode (dans
+  l'une ou l'autre armée, vagues et réserve comprises) ou dans l'armée de campagne possédée ; au
+  départ, le Cercle seulement. Les formes verrouillées restent visibles, grisées.
+- Tester (COMBATTRE) : graine fixe, ni or, ni étoiles, ni progression. Le Bac à sable a ses propres
+  clés de stockage (niveaux, brouillon, rencontres) et ne touche jamais la sauvegarde de campagne.
+
 ## 9. Campagne (niveaux originaux)
 - Niveaux 1-10 : plaine, formations simples. 11-20 : flanc refusé, rivières et ponts.
 - 21-30 : hordes en vagues. 31-40 : couloirs, fortifications, noyau dur. 41-50 : variantes plus intenses.

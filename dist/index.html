@@ -6,8 +6,8 @@
     <meta name="color-scheme" content="dark" />
     <title>RIP2</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <script type="module" crossorigin src="./assets/index-BxQCClS3.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BNzN3NbO.css">
+    <script type="module" crossorigin src="./assets/index-DOEgSGUG.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Q0V53uTv.css">
   </head>
   <body data-mode="preparation" data-jeu="campagne">
     <canvas id="scene" aria-label="Champ de bataille"></canvas>
@@ -38,7 +38,7 @@
           <span class="glyphe-menu" aria-hidden="true"></span>Menu
         </button>
         <div id="secondaires" class="secondaires">
-          <button id="btn-menu-principal" type="button" class="seul-prep" title="Menu principal : Campagne, Tactique, Commandement, Rassemblement">Modes</button>
+          <button id="btn-menu-principal" type="button" class="seul-prep" title="Menu principal : Campagne, Tactique, Commandement, Rassemblement, Bac à sable">Modes</button>
           <button id="btn-cadrer" type="button" title="Cadrer tout le champ (F)">Cadrer</button>
           <button id="btn-infos" type="button" title="Images/s, unités, coût de la simulation (I)">Infos</button>
           <button id="btn-duel" type="button" title="Duel de test (T)">Duel</button>
@@ -138,11 +138,13 @@
           </div>
           <div class="dock-rang">
             <button id="btn-ameliorations" type="button" class="seul-campagne" title="Arbre des améliorations">AMÉLIORATIONS</button>
+            <button id="btn-atouts" type="button" class="seul-bacasable" title="Bac à sable : atouts (améliorations) de chaque armée">ATOUTS</button>
             <button id="btn-niveaux" type="button" title="Choisir le niveau de campagne ou une bataille d'essai (Tactique : le puzzle ; Rassemblement : le défi)">NIVEAUX</button>
           </div>
           <div class="dock-rang">
             <button id="btn-formations" type="button" title="Enregistrer ou charger une formation">FORMATIONS</button>
             <button id="btn-sauvegarde" type="button" class="seul-campagne" title="Sauvegarde de la campagne : exporter, importer, nouvelle campagne">SAUVEGARDE</button>
+            <button id="btn-editeur" type="button" class="seul-bacasable" aria-pressed="false" title="Bac à sable : éditeur du terrain, des zones, du champ et de l'armée magenta">ÉDITEUR</button>
           </div>
         </div>
         </div>
@@ -261,6 +263,63 @@
         </div>
       </div>
     </div>
+
+    <!-- Bac à sable : éditeur de niveaux (panneau latéral, le champ reste visible) -->
+    <div id="editeur" class="panel editeur seul-prep seul-bacasable" role="region" aria-label="Éditeur de niveaux" hidden>
+      <div class="titre-ligne">
+        <div class="titre">Éditeur</div>
+        <button id="ed-fermer" type="button" class="fermer" aria-label="Fermer l'éditeur" title="Fermer l'éditeur : retour à l'armée cyan (Échap)">×</button>
+      </div>
+      <div id="ed-outils" class="ed-outils" role="radiogroup" aria-label="Outil de l'éditeur"></div>
+      <p id="ed-aide" class="ordres-aide ed-aide" aria-live="polite"></p>
+      <div id="ed-pinceau" class="ed-bloc" hidden>
+        <div id="ed-formes" class="ed-formes" role="radiogroup" aria-label="Forme du pinceau magenta"></div>
+        <label class="ed-ligne">Unités par coup <input id="ed-taille" type="number" step="1" inputmode="numeric" /></label>
+      </div>
+      <div class="ed-bloc">
+        <div class="ed-ligne"><span class="magenta">Armée magenta</span>
+          <span class="groupe" role="group" aria-label="Ordre de l'armée magenta">
+            <button id="ed-marche" type="button" title="L'armée magenta avance">MARCHE</button>
+            <button id="ed-tenir" type="button" title="L'armée magenta garde sa place">TENIR</button>
+          </span>
+          <label title="Couronne le Cercle magenta le plus central"><input id="ed-roi" type="checkbox" /> Roi</label>
+        </div>
+        <div class="ed-ligne">Champ
+          <input id="ed-largeur" type="number" inputmode="numeric" aria-label="Largeur du champ" /> ×
+          <input id="ed-hauteur" type="number" inputmode="numeric" aria-label="Hauteur du champ" />
+          <button id="ed-champ" type="button" title="Appliquer la taille du champ (centré ; le terrain et les zones sont ramenés dedans)">Appliquer</button>
+        </div>
+        <div class="ed-ligne">Chrono <input id="ed-duree" type="number" inputmode="numeric" aria-label="Chronomètre en secondes" /> s
+          <select id="ed-objectif" aria-label="Objectif">
+            <option value="aneantir">Anéantir</option>
+            <option value="survivre">Tenir jusqu'au bout</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions gauche">
+        <button id="ed-annuler" type="button" title="Annuler la dernière modification de l'éditeur (Ctrl+Z)">Annuler</button>
+        <button id="ed-vider-terrain" type="button" title="Retirer tout le terrain">Effacer le terrain</button>
+        <button id="ed-vider-ennemi" type="button" title="Retirer toute l'armée magenta">Effacer le magenta</button>
+      </div>
+      <p id="ed-resume" class="petit"></p>
+    </div>
+
+    <div id="atouts" class="panel fenetre fenetre-large" hidden>
+      <div class="titre-ligne">
+        <div class="titre">Atouts</div>
+        <span id="atouts-compte" class="arbre-infos"></span>
+        <button type="button" class="fermer" data-fermer="atouts" aria-label="Fermer">×</button>
+      </div>
+      <p class="petit">Les améliorations qui changent une bataille, pour chaque armée de ce niveau. Ici, ni or ni prérequis : cochez librement. Le Roi cyan demande « Général ».</p>
+      <div class="actions gauche">
+        <button id="atouts-cyan-tout" type="button" class="cyan">Tout cyan</button>
+        <button id="atouts-cyan-rien" type="button">Aucun cyan</button>
+        <button id="atouts-magenta-tout" type="button" class="magenta">Tout magenta</button>
+        <button id="atouts-magenta-rien" type="button">Aucun magenta</button>
+      </div>
+      <div id="atouts-liste" class="liste"></div>
+    </div>
+    <input id="bac-fichier" type="file" accept=".json,application/json" hidden />
 
     <div id="formations" class="panel fenetre" hidden>
       <div class="titre-ligne">

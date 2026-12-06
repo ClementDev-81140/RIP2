@@ -199,6 +199,22 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
   groupe (`H_GROUPS`) ; `CommandPanel` (`src/ui/command.ts`) s'en sert pour les boutons, le choix d'un
   groupe au toucher et le calque (groupe choisi, zone du pouvoir visé).
 
+## Bac à sable (étape 7)
+- `src/sandbox/level.ts` : `SandboxLevel` (un `Scenario` + armée cyan `joueur`, atouts des deux
+  armées), fichier `rip2-niveau` (`toFileText`, `parseSandboxText` qui passe par `parseLevel` pour
+  les champs communs, `levelProblems`), édition pure (`paintTerrain` / `eraseTerrain` découpent les
+  rectangles, `snapZone`, `resizeField`, `placePlayer`) et `sandboxSetup` (graine
+  `BACASABLE.graine`, atouts cyan et magenta). Testé dans `tests/bacasable.test.ts`.
+- `src/sandbox/unlock.ts` : formes rencontrées (`setupShapes` sur le `BattleSetup` de chaque bataille
+  hors Bac à sable, au lancement), `src/sandbox/storage.ts` : niveaux enregistrés. Seules les clés
+  `BACASABLE_STOCKAGE` sont lues ou écrites ; un test vérifie que les sources du Bac à sable
+  n'accèdent ni à la sauvegarde de campagne ni au progrès des modes.
+- `src/ui/sandbox.ts` (`SandboxScreen`) : boutique de la préparation (`TileShop`, armée sans limite
+  pour les formes débloquées), outil du canevas quand l'éditeur est ouvert (`ToolHandler` ; la
+  préparation est alors désactivée et `main.ts` passe `input.tool` à l'éditeur), calque de l'outil,
+  pile d'annulation, écrans ATOUTS et NIVEAUX, import / export. `main.ts` cadre le champ à côté du
+  panneau (à gauche sur grand écran, dessous sur petit écran).
+
 ## Règles à garder
 - Toute valeur d'équilibrage ou de couleur va dans `src/data/`.
 - Cyan `#00E5FF` = joueur, magenta `#FF2BD6` = ennemi.

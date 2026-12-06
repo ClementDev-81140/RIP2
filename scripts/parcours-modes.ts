@@ -139,7 +139,7 @@ try {
   let s = await st(page);
   ok(s.menu && (await page.locator('#menu-principal').isVisible()), 'menu principal affiché à l’ouverture');
   const names = await page.locator('#menu-modes .menu-mode-nom').allTextContents();
-  ok(names.join(',') === 'CAMPAGNE,TACTIQUE,COMMANDEMENT,RASSEMBLEMENT', 'quatre modes au menu', names.join(' · '));
+  ok(names.join(',') === 'CAMPAGNE,TACTIQUE,COMMANDEMENT,RASSEMBLEMENT,BAC À SABLE', 'cinq modes au menu (Bac à sable depuis l’étape 7)', names.join(' · '));
   await shot(page, 'menu');
   const before = await savedCampaign(page);
   ok(before !== null && JSON.parse(before).or === 321, 'sauvegarde de campagne chargée (321 or, niveau 4)');

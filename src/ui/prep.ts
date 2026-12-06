@@ -77,6 +77,8 @@ export function sliderFromSize(n: number): number {
  */
 export function tileTexts(nom: string, owned: number, cap: number | null, placed: number): { count: string; toPlace: string; label: string } {
   const left = Math.max(0, owned - placed);
+  // Bac à sable : armée sans limite (formes débloquées).
+  if (owned === Infinity) return { count: 'Sans limite', toPlace: `${fr(placed)} placées`, label: `${nom} : sans limite · ${fr(placed)} placées` };
   const count = cap !== null ? `${fr(owned)} / ${fr(cap)}` : fr(owned);
   const toPlace = owned <= 0 ? 'Aucune' : left > 0 ? `À placer : ${fr(left)}` : 'Tout est placé';
   const army = cap !== null ? `armée ${fr(owned)} sur ${fr(cap)} au plus (capacité)` : `${fr(owned)} en réserve d\u2019essai`;
@@ -116,7 +118,8 @@ export interface ShopGauge {
 
 /** Achats depuis les cases de forme (fourni par la campagne ; absent en bataille d'essai et en duel). */
 export interface TileShop {
-  shopTile(kind: number): ShopTile;
+  /** null : pas d'achat pour cette forme (case affichée comme une réserve). */
+  shopTile(kind: number): ShopTile | null;
   /** Place sur le champ : cases occupées par toute l'armée possédée / cases disponibles. */
   places(): { occupees: number; disponibles: number };
   buy(kind: number, n: number): void;
@@ -163,7 +166,7 @@ export interface PrepCallbacks {
 const fr = (v: number): string => v.toLocaleString('fr-FR');
 
 /** Fenêtres de l'écran de préparation (une seule ouverte à la fois). */
-export const PANELS = ['niveaux', 'formations', 'sauvegarde', 'ameliorations'] as const;
+export const PANELS = ['niveaux', 'formations', 'sauvegarde', 'ameliorations', 'atouts'] as const;
 
 function $(id: string): HTMLElement {
   const e = document.getElementById(id);
@@ -254,6 +257,8 @@ export class PrepScreen implements ToolHandler {
   kingRefusal = '';
   /** Clé du brouillon de la formation (une par contexte : campagne, batailles d'essai). */
   private baseDraftKey: string = PREP.cleBrouillon;
+  /** Un brouillon par taille de zone (faux en Bac à sable : la zone change sans cesse, un seul brouillon). */
+  draftPerZone = true;
   /** Clé effective : celle du contexte, suivie de la taille de la zone si elle n'est pas celle par défaut. */
   private draftKey: string = PREP.cleBrouillon;
   /** Champ et zones de la bataille choisie. */
@@ -375,7 +380,7 @@ export class PrepScreen implements ToolHandler {
       this.cb.message(b.dataset.raison);
       return;
     }
-    const max = this.shop.shopTile(k).max;
+    const max = this.shop.shopTile(k)?.max ?? 0;
     this.shop.buy(k, n > 0 ? n : max);
   }
 
@@ -732,7 +737,7 @@ export class PrepScreen implements ToolHandler {
   private draftKeyFor(z: Zone): string {
     const d = PREP.zoneJoueur;
     const same = z.minX === d.minX && z.minY === d.minY && z.maxX === d.maxX && z.maxY === d.maxY;
-    return same ? this.baseDraftKey : `${this.baseDraftKey}.${z.maxX - z.minX}x${z.maxY - z.minY}`;
+    return same || !this.draftPerZone ? this.baseDraftKey : `${this.baseDraftKey}.${z.maxX - z.minX}x${z.maxY - z.minY}`;
   }
 
   /**
@@ -787,6 +792,14 @@ export class PrepScreen implements ToolHandler {
     this.changed();
   }
 
+  /** Remplace la formation du joueur (Bac à sable : armée d'un niveau chargé) ; annulation remise à zéro. */
+  resetPlayer(fill: (f: Formation) => void): void {
+    fill(this.player);
+    this.history.clear();
+    this.resetModes();
+    this.changed();
+  }
+
   undo(): void {
     if (this.history.undo(this.player)) {
       // La sélection reste (on peut corriger un ordre de suite), sauf si elle ne contient plus rien.
@@ -804,6 +817,10 @@ export class PrepScreen implements ToolHandler {
     const f = this.player;
     if (f.allPlaced()) {
       this.cb.message('Tout est déjà placé');
+      return;
+    }
+    if (f.owned.some((n) => n === Infinity)) {
+      this.cb.message('Armée sans limite : peignez-la au pinceau');
       return;
     }
     const before = f.count;
@@ -1121,7 +1138,9 @@ export class PrepScreen implements ToolHandler {
     t.toPlace.classList.toggle('reste', left > 0);
     t.choice.title = info
       ? `${u.nom} : ${u.role} · armée ${fr(owned)} sur ${fr(cap)} au plus (capacité) · ${fr(f.placed[k]!)} placées, ${fr(left)} à placer (touche ${k + 1})`
-      : `${u.nom} : ${u.role} · ${fr(owned)} en ${this.reserveName} · ${fr(f.placed[k]!)} placées, ${fr(left)} à placer (touche ${k + 1})`;
+      : owned === Infinity
+        ? `${u.nom} : ${u.role} · sans limite (${this.reserveName}) · ${fr(f.placed[k]!)} placées (touche ${k + 1})`
+        : `${u.nom} : ${u.role} · ${fr(owned)} en ${this.reserveName} · ${fr(f.placed[k]!)} placées, ${fr(left)} à placer (touche ${k + 1})`;
     t.root.classList.toggle('epuise', left <= 0);
     t.root.classList.toggle('verrouille', info !== null && !info.unlocked);
     t.choice.disabled = owned <= 0;

@@ -60,6 +60,22 @@ export const WALL_COLORS = {
   hauteurs: [1, 1, 1.9, 0.7, 0.03, 0.08],
 } as const;
 
+/** Calque de l'éditeur du Bac à sable : rectangle tracé, pinceau et gomme de l'armée magenta. [Choix] */
+export const EDITOR_COLORS = {
+  /** Rectangle de terrain : contour clair neutre, fond teinté de la couleur du terrain. */
+  terrain: 'rgba(230, 237, 245, 0.95)',
+  terrainFondAlpha: 0.55,
+  gomme: 'rgba(220, 226, 234, 0.95)',
+  gommeFond: 'rgba(220, 226, 234, 0.18)',
+  zoneJoueur: 'rgba(0, 229, 255, 0.95)',
+  zoneJoueurFond: 'rgba(0, 229, 255, 0.12)',
+  zoneEnnemie: 'rgba(255, 43, 214, 0.95)',
+  zoneEnnemieFond: 'rgba(255, 43, 214, 0.12)',
+  /** Aperçu du pinceau magenta : unités posées / refusées. */
+  pinceau: 'rgba(255, 43, 214, 0.55)',
+  refus: 'rgba(125, 138, 153, 0.6)',
+} as const;
+
 /** Calque de l'écran de préparation (pinceau, sélection, fantôme du collage). */
 export const PREP_COLORS = {
   /** Contour du pinceau et unités fantômes : cyan (couleur du joueur). */

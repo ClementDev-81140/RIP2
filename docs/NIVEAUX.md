@@ -129,3 +129,47 @@ code 1 si une unité est bloquée.
 
 `npm run progression` : équilibre (voir `docs/PROGRESSION.md`). `npm run parcours:etape5` : niveaux
 dans le navigateur (préparation, vagues, plus gros niveau, banc d'essai).
+
+## Fichiers du Bac à sable (`rip2-niveau`, version 1)
+
+Le Bac à sable exporte et importe des fichiers JSON (`src/sandbox/level.ts`, réglages dans
+`src/data/bacasable.ts`). Ils reprennent les champs des niveaux de campagne ci-dessus, avec ces
+différences :
+
+| Champ | Obligatoire | Description |
+|---|---|---|
+| `format` | oui | `"rip2-niveau"` (un fichier sans `format` mais avec `blocs` est lu comme un niveau de campagne) |
+| `version` | oui | `1` ; une version plus récente est refusée avec un message |
+| `nom` | non | 40 caractères au plus (défaut : « Niveau importé ») |
+| `numero`, `id`, `description`, `prime`, `partOr`, `plafondHeroique` | non | ignorés (sans objet hors campagne) |
+| `dureeMax` | non | 10 à 3 600 s (défaut : 180) |
+| `champ` | non | centré ou non, 40 × 30 à 280 × 240 |
+| `blocs` | non | armée magenta (peut être vide) |
+| `ameliorations` | non | atouts de l'armée magenta (mêmes règles que les niveaux de campagne) |
+| `joueur` | non | `{ "ordre": "marche", "blocs": [...], "roi": [x, y], "ameliorations": [...] }` : armée cyan (mêmes blocs que l'armée magenta), Cercle à la position `roi` couronné, atouts cyan (améliorations à effet de bataille ; le Roi cyan demande `c_general`) |
+
+Contrôles à l'import (tout est vérifié avant de remplacer le niveau en cours ; le message nomme
+l'armée, le bloc et le champ fautifs) : JSON valide, 2 Mo au plus, types de chaque champ, formes
+connues, zones dans le champ, sans chevauchement et d'au moins 4 de côté, terrain dans le champ
+(400 rectangles au plus), 30 000 unités au plus par armée et par vague, identifiants d'améliorations
+connus. Au chargement, les unités cyan sans place dans leur zone sont comptées dans le message, et les
+formes encore verrouillées sont gardées mais signalées (non peignables).
+
+Exemple minimal :
+
+```json
+{
+  "format": "rip2-niveau",
+  "version": 1,
+  "nom": "Gué",
+  "ordre": "marche",
+  "dureeMax": 180,
+  "champ": { "minX": -50, "minY": -38, "maxX": 50, "maxY": 38 },
+  "terrain": [
+    { "type": "eau", "x0": -2, "y0": -38, "x1": 2, "y1": 38 },
+    { "type": "pont", "x0": -2, "y0": -4, "x1": 2, "y1": 4 }
+  ],
+  "blocs": [{ "forme": "carre", "x": 26, "y": 0, "profondeur": 4, "largeur": 16 }],
+  "joueur": { "ordre": "tenir", "blocs": [{ "forme": "cercle", "x": -26, "y": 0, "profondeur": 6, "largeur": 20 }] }
+}
+```

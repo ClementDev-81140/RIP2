@@ -1,5 +1,69 @@
 # Journal de construction de RIP2
 
+## Étape 7 : Bac à sable et éditeur de niveaux (2026-12-05)
+
+Demande (PROMPTS_ARENA, étape 7) : mode Bac à sable avec éditeur de niveaux (peinture du terrain,
+bâtiments, rivières, zones de déploiement, les deux armées) et écran des atouts regroupant les
+améliorations ; enregistrer, charger, tester, exporter / importer en JSON avec validation du
+fichier ; unités débloquées dans le Bac à sable en les rencontrant dans les autres modes.
+
+### Fait
+- **Menu principal** : cinquième mode « Bac à sable » (niveaux enregistrés, formes débloquées) ;
+  `?mode=bacasable`. En-tête « Bac à sable » à la place de l'or ; ATOUTS et ÉDITEUR dans le bandeau,
+  ni AMÉLIORATIONS, ni SAUVEGARDE, ni TOUT PLACER.
+- **Éditeur** (`src/ui/sandbox.ts`, panneau latéral, le champ reste visible et se recadre à côté) :
+  mur, porte, bâtiment, roc, rivière, pont (glisser un rectangle, aperçu sous le pointeur), gomme
+  du terrain (découpe les rectangles), zones cyan et magenta (chevauchement refusé), pinceau et
+  gomme de l'armée magenta (forme, 1 à 1 000 unités par coup), ordre et Roi magenta, taille du
+  champ, chronomètre, objectif, Effacer, Annuler (Ctrl+Z), Échap. L'armée cyan se peint avec les
+  outils de la préparation, sans limite pour les formes débloquées.
+- **ATOUTS** : améliorations à effet de bataille par branche, une case par armée, Tout / Aucun ;
+  cases sans objet grisées côté magenta ; le Roi cyan demande « Général ».
+- **NIVEAUX** : enregistrer sous un nom (40 au plus), charger, supprimer, nouveau niveau, exporter
+  (`rip2-niveau-<nom>.json`), importer (fichier vérifié en entier : message clair, le niveau en
+  cours n'est pas touché si le fichier est refusé ; un niveau de campagne s'importe aussi). Le niveau
+  en cours est gardé au rechargement.
+- **Fichier** `rip2-niveau` version 1 (`src/sandbox/level.ts`, documenté dans `docs/NIVEAUX.md`) :
+  format des niveaux de campagne (validé par `parseLevel`) + `joueur` (armée cyan, Roi, atouts).
+- **Tester** : COMBATTRE joue le niveau (graine fixe) ; résultat « Bac à sable · nom », ni or, ni
+  étoiles, ni progression, « sauvegarde non modifiée ».
+- **Déblocage** (`src/sandbox/unlock.ts`) : chaque bataille lancée hors Bac à sable note ses formes
+  (armées, réserve, vagues ; message « Bac à sable : Triangle débloqué ») ; l'armée de campagne
+  possédée compte aussi ; Cercle d'emblée. Formes verrouillées grisées (palette cyan, pinceau
+  magenta), avec la raison.
+- Stockage propre : `rip2.bacasable.niveaux.v1`, `rip2.bacasable.brouillon.v1`,
+  `rip2.bacasable.rencontres.v1`, `rip2.preparation.bacasable.v1`. Réglages dans
+  `src/data/bacasable.ts`, couleurs de l'éditeur dans `src/data/colors.ts`.
+- Préparation : tuiles « Sans limite » (armée infinie), `resetPlayer`, panneau `atouts`.
+
+### Vérifications
+- `npm run typecheck` ; `npm test` : 345 tests (18 dans `tests/bacasable.test.ts` : aller-retour
+  du fichier, refus des fichiers incorrects, peinture et gomme du terrain, zones, taille du champ,
+  atouts, déblocage, bataille déterministe, stockage séparé, sources sans accès à la sauvegarde) ;
+  `npm run build`.
+- `npm run parcours:bacasable` : 52 contrôles dans le navigateur (menu, éditeur à la souris :
+  rivière, pont, bâtiment, gomme, zones, chevauchement refusé, forme verrouillée refusée, pinceau
+  magenta, taille du champ, Annuler ; armée cyan, atouts, Roi ; enregistrer, export téléchargé et
+  relu, deux imports refusés avec message, import accepté, charger ; bataille testée jusqu'au
+  résultat ; sauvegarde de campagne identique octet pour octet ; rechargement ; Triangle débloqué
+  par une bataille de Tactique ; éditeur sur 390 px ; console propre). Captures
+  `docs/captures/bacasable-*.png`.
+- Non-régression : parcours modes (48, menu à cinq modes), préparation (47), retours (58),
+  étape 4 (49), équilibrage (23), étape 5 (29) réussis. Parcours étape 3 non relancé (le navigateur
+  utilisé ici se ferme sur sa capture 4K, voir l'étape 6).
+
+### Choix
+- Déblocage par **forme** (pas par amélioration) ; les atouts sont tous disponibles : le cahier ne
+  lie que les unités aux rencontres.
+- Pas d'or dans le Bac à sable : armée cyan sans limite pour les formes débloquées, 30 000 unités
+  au plus par armée (limite du fichier).
+- Les vagues d'un fichier importé sont gardées et jouées, mais ne s'éditent pas (signalées dans le
+  résumé de l'éditeur).
+
+### Problèmes connus
+- Sur petit écran, l'éditeur occupe le haut (45 % de la hauteur) : le champ devient petit ;
+  fermer l'éditeur (×) pour peindre l'armée cyan à l'aise.
+
 ## Étape 6 : menu principal, Tactique, Commandement, Rassemblement (2026-12-05)
 
 Demande (PROMPTS_ARENA, étape 6) : menu principal ; Tactique (15 puzzles, chacun avec au moins une

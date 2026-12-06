@@ -135,3 +135,28 @@ Compare-les à RIP2 (lance-le et prends les mêmes vues). Liste les écarts de d
 d'échelle, de rythme et de lisibilité, classés par importance. Attends mon choix avant de coder.
 Garde l'habillage, les textes et les assets propres à RIP2, en cyan et magenta.
 ```
+
+---
+
+## Étape 9 : identité visuelle (logo et favicon repris du jeu RIP)
+Les fichiers sont déjà dans le dépôt : `public/favicon.svg`, `public/logo.svg`, `docs/branding/`.
+```
+Récupère les derniers commits. Lis AGENTS.md, docs/branding/README.md et docs/JOURNAL.md.
+Étape 9 uniquement : intégrer l'identité visuelle de RIP2, sans rien changer au gameplay.
+- Logo : version « RIP2 » du logo (dérivée de public/logo.svg, le texte en tracés pour ne dépendre
+  d'aucune police), affiché dans le menu principal, l'écran de chargement et un écran « À propos »
+  (version du jeu, crédits, mention que le logo vient du jeu RIP du même auteur). Version claire
+  et sombre si le thème l'exige ; il doit rester net de 390 px à la 4K.
+- Favicon : public/favicon.svg, plus des PNG 32, 180 (apple-touch-icon), 192 et 512 générés
+  depuis le SVG par un script du dépôt, un favicon.ico, <meta name="theme-color"> et
+  un manifeste web (nom RIP2, icônes, affichage « standalone »). Aucun service worker, aucune
+  ressource externe : le jeu est servi en HTTP simple sur le réseau local.
+- Image de partage (1200x630) créée à partir du logo, déclarée en balises Open Graph.
+- Le magenta du logo est un accent d'interface : vérifie qu'il ne se confond pas avec l'armée
+  ennemie à l'écran (le logo n'est jamais affiché sur le champ de bataille).
+- Mets à jour docs/branding/README.md (usages, couleurs #232120, #EEE9DC, #C8C4BA, #FF00FF).
+- Tests Playwright : le logo apparaît sans chevauchement aux 4 tailles du test des chevauchements,
+  le favicon et le manifeste répondent en 200 depuis dist/, aucune requête externe.
+- Reconstruis dist/ (qui doit contenir toutes les icônes), mets à jour le journal, montre des
+  captures, puis commite et envoie tout sur GitHub et confirme le numéro du dernier commit.
+```

@@ -50,3 +50,22 @@
   absente au moment de la révélation est jouée telle quelle (ou vide si rien n'était posé).
 - **Fin :** une équipe sans soldat perd ; limite de temps réglable ; match nul possible.
 - **Couleurs :** 8 emplacements. En jeu par équipes, une équipe = une famille de teintes.
+
+## Variantes retenues (6 décembre 2026)
+À conserver, à réaliser après les étapes 10 à 12 :
+- **Chasse au Roi :** perdre son Roi fait perdre la bataille, même avec une grande armée vivante.
+  Cela donne de la valeur aux flancs et à la cavalerie. Réglage du salon, utilisable en duel,
+  en 2 contre 2 (réfléchir : le Roi de chaque joueur ou d'un seul par équipe) et en solo.
+- **Siège :** l'un attaque avec de l'artillerie, l'autre défend une ville avec ses murs et ses
+  portes. Les deux camps sont asymétriques (budgets, formes permises et zones différents, mais
+  une règle d'équité à définir : par exemple deux manches en échangeant les rôles).
+- **Tournoi :** chacun dépose une armée à budget égal et la machine joue tous les matchs
+  (championnat ou élimination). Un écran de spectateur pour la télévision montre les matchs et le
+  classement.
+
+Idées à garder pour plus tard, sans priorité :
+- **Bannissement :** avant le duel, chaque joueur retire une forme à l'adversaire.
+- **Tactique à deux :** les puzzles existants se résolvent à deux, chacun peignant sa moitié.
+
+Autres pistes non retenues pour l'instant : coopération contre des hordes, draft, arène asynchrone
+avec classement, mêlée de 3 à 8 joueurs.

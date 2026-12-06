@@ -242,7 +242,6 @@ Récupère les derniers commits. Lis AGENTS.md, docs/MULTIJOUEUR.md et docs/JOUR
   numéro du dernier commit.
 ```
 
-## Plus tard (à valider avec le propriétaire avant de rédiger)
-Mêlée de 3 à 8 joueurs (la simulation doit gérer plus de 2 camps), arène asynchrone avec
-classement, coopération contre des hordes, draft, siège, tournoi avec écran de spectateur,
-chasse au Roi.
+## Plus tard (prompts à rédiger au moment voulu)
+Variantes retenues, voir `docs/MULTIJOUEUR.md` : chasse au Roi, siège, tournoi avec écran de
+spectateur. Idées gardées sans priorité : bannissement, tactique à deux.

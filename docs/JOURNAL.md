@@ -1,5 +1,72 @@
 # Journal de construction de RIP2
 
+## Inversion des couleurs (2026-12-06)
+
+Demande (`docs/RETOURS_COULEURS.md`, point a de PROMPTS_ARENA) : le joueur devient **magenta**
+`#FF2BD6`, l'ennemi **cyan** `#00E5FF`, l'interface reste cyan. Index d'équipe inchangés.
+
+### Fait
+- **Données** (`src/data/colors.ts`) : `TEAM_COLORS` = `['#FF2BD6', '#00E5FF']`, `TEAM_NAMES` =
+  `['Magenta', 'Cyan']`. Les calques ne recopient plus de valeur : pinceau, fantômes et flèches de
+  la préparation, zones et pinceau de l'éditeur, groupes et destination du Commandement dérivent de
+  la couleur de l'équipe par `tint(couleur, éclaircissement, opacité)`. Nouveaux : `UI_COLORS`
+  (accent cyan, accent éclairci, joueur, ennemi) et `COMMAND_COLORS` (le calque du Commandement
+  avait quatre rgba en dur dans `src/ui/command.ts`).
+- **CSS** : `--cyan` / `--magenta` remplacés par `--accent`, `--joueur`, `--ennemi` (et `-rgb`).
+  `src/ui/theme.ts` les recopie depuis `UI_COLORS` au démarrage ; les valeurs par défaut du CSS
+  servent au tout premier affichage et un test vérifie qu'elles sont identiques. Plus aucun rgba
+  d'équipe en dur (logo, tuiles, COMBATTRE, titres de résultat, arbre des améliorations).
+  - Couleur du **joueur** : icône, jauge et « reste à placer » des tuiles, jauge HÉROÏQUE,
+    « Roi couronné », ordre affiché en combat (MARCHE / TENIR), barre et titre du joueur.
+  - Couleur de l'**ennemi** : barre et titre de l'ennemi, formes du pinceau ennemi du Bac à sable.
+  - **Accent** (cyan) : boutons actifs, tuile sélectionnée, curseurs, COMBATTRE, Renforts, menu,
+    arbre des améliorations (nœuds acquis), succès, logo du coin.
+  - Messages d'alerte du Bac à sable (niveau abîmé, import refusé) : en **or** (`.alerte`) au lieu
+    du magenta, pour ne prendre la couleur d'aucune équipe.
+- **Rendu WebGL** : rien à changer, unités, projectiles, particules, liseré des murs et portes,
+  zones et salve de victoire lisaient déjà `TEAM_COLORS` ; aucune couleur dans les shaders.
+- **Noms internes neutres** : `Winner` = `'joueur' | 'ennemi' | 'egalite'`,
+  `PHASE_VICTOIRE_JOUEUR` / `_ENNEMI` (mêmes valeurs 1 / 2), classes `.joueur` / `.ennemi`,
+  `#cpt-barre-joueur`, `#hud-joueur`, `#atouts-joueur-tout`, `data-camp="joueur"`,
+  `atoutJoueur` / `ATOUTS_JOUEUR`. `npm run sim` prend `--joueur` / `--ennemi`.
+- **Textes** : partout où « cyan » désignait le joueur et « magenta » l'ennemi (interface,
+  infobulles, messages, erreurs de fichier du Bac à sable, commentaires, tests, parcours), les deux
+  mots sont échangés : « Armée magenta », « Zone cyan », « Pinceau cyan », « Victoire magenta »,
+  « 0 magenta · 104 cyan »…
+- **Docs** : AGENTS.md (règle des couleurs), CAHIER §2 et §8, README, ARCHITECTURE, NIVEAUX,
+  OBSERVATIONS, ECARTS.
+- **Captures** : les 93 de `docs/captures/` ont été refaites avec les nouvelles couleurs (parcours
+  existants ; `scripts/captures-etapes12.ts` pour les étapes 1 et 2, mêmes noms de fichiers) ;
+  avant/après dans `docs/captures/couleurs-{avant,apres}-*.png` (`scripts/captures-couleurs.ts`,
+  mêmes vues et mêmes graines).
+
+### Vérifié
+- `npm run typecheck`, `npm test` (372 tests, dont `tests/couleurs.test.ts`) et `npm run build`.
+- **Simulation identique** : `npm run sim:empreinte` donne les six mêmes empreintes qu'avant
+  (c9ea58b5, 21b26386, 1a07a896, f6a764b6, 3746b46c, 3842df03) ; sept batailles jouées jusqu'au
+  bout sur a514e08 puis sur le nouveau code (duels à 3 graines, démo 2 000, n03, n10, n25) donnent la
+  même issue, la même durée et le même état final ; cinq sont figées dans `tests/couleurs.test.ts`.
+- **Anciennes sauvegardes** : le stockage complet d'un navigateur sur le build a514e08 (sauvegarde,
+  succès, brouillons de préparation et du Bac à sable) est gardé dans
+  `tests/fixtures/stockage-a514e08.json`. Aucune couleur n'y figure ; il se relit (test) et se
+  charge dans le jeu sans perte (`npm run parcours:couleurs`, 21 contrôles : or, niveaux,
+  compétences, armée, couleurs calculées, textes, console sans erreur).
+- Parcours navigateur sans erreur console : couleurs 21, Bac à sable 52, finitions 51, modes 48,
+  préparation 47, retours 58, équilibrage 23, étape 4 49, étape 5 29, étape 3 41 (avec
+  `RIP2_ECHELLE_4K=0.5`), chevauchements 77.
+
+### À signaler (non décidé seul)
+- **Ennemi et interface ont la même couleur.** Sur le champ, rien d'interface n'est cyan (pinceau,
+  fantômes, flèches et groupes du joueur sont magenta ; zone d'un pouvoir en or). Mais autour :
+  boutons actifs, COMBATTRE et tuile choisie sont cyan, comme l'ennemi. Dans l'éditeur du Bac à
+  sable, la forme choisie du pinceau ennemi est cyan sur bordure cyan : l'état « choisi » ne se
+  distingue que par la bordure.
+- **Zone ennemie et aperçus** : la zone de déploiement ennemie est cyan clair, de la même famille
+  que l'accent. On peut la garder ainsi ou la rendre plus neutre.
+- **Logo** (`public/logo.svg`) : son losange est `#FF00FF`, pas exactement `#FF2BD6`. Désormais il
+  rappelle le joueur, ce qui va dans le bon sens. Seul souci possible : la petite différence de
+  teinte ; à aligner à l'étape 9 (logo) si souhaité. Non modifié.
+
 ## Étape 8 : finitions (2026-12-06)
 
 Demande (PROMPTS_ARENA, étape 8) : finitions sans nouvelle grosse fonctionnalité : sons WebAudio

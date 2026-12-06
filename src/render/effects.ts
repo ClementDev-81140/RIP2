@@ -151,7 +151,7 @@ export class Effects {
   private readonly size0 = new Float32Array(this.cap);
   private readonly size1 = new Float32Array(this.cap);
   private readonly alpha0 = new Float32Array(this.cap);
-  /** Couleur : 0 = cyan, 1 = magenta, 2 = neutre (explosion). Forme : 0 éclat, 1 anneau. */
+  /** Couleur : 0 = magenta, 1 = cyan, 2 = neutre (explosion). Forme : 0 éclat, 1 anneau. */
   private readonly color = new Uint8Array(this.cap);
   private readonly shape = new Uint8Array(this.cap);
   /** Données GPU : particules + 2 halos de Roi. */

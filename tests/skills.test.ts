@@ -39,7 +39,7 @@ function withWithout(id: string): [Perks, Perks] {
 const A = (units: Partial<Record<ShapeId, number>>, roi = false, ordre: 'marche' | 'tenir' = 'marche'): DuelArmy => ({ units, ordre, roi });
 
 interface Measure {
-  /** Part des PV de départ restants, joueur (cyan) puis ennemi. */
+  /** Part des PV de départ restants, joueur (magenta) puis ennemi. */
   own: number;
   enemy: number;
   /** Ticks × unités ennemies ralenties, en feu ; ticks × Losanges en frénésie ; unités nées (mitose). */
@@ -72,7 +72,7 @@ function run(setup: BattleSetup, seconds: number): Measure {
   return { own: hp[0]! / hp0[0]!, enemy: hp[1]! / hp0[1]!, ...m, engine: e };
 }
 
-/** Même duel, avec puis sans le nœud pour l'armée cyan. */
+/** Même duel, avec puis sans le nœud pour l'armée magenta. */
 function duel(id: string, a: DuelArmy, b: DuelArmy, seconds: number, seed = 7): [Measure, Measure] {
   const [on, off] = withWithout(id);
   const base = duelSetup(a, b, seed);
@@ -80,13 +80,13 @@ function duel(id: string, a: DuelArmy, b: DuelArmy, seconds: number, seed = 7): 
 }
 
 /** Bataille sur placements précis : triplets (forme, x, y) par armée. */
-function placed(id: string, cyan: number[], magenta: number[], orders: [number, number], seconds: number, cyanKing = -1): [Measure, Measure] {
+function placed(id: string, magenta: number[], cyan: number[], orders: [number, number], seconds: number, magentaKing = -1): [Measure, Measure] {
   const [on, off] = withWithout(id);
   const base: BattleSetup = {
     seed: 3,
     maxTime: 0,
     field: { minX: -70, minY: -40, maxX: 70, maxY: 40 },
-    armies: [armyFromPlacements(cyan, orders[0], cyanKing), armyFromPlacements(magenta, orders[1], -1)],
+    armies: [armyFromPlacements(magenta, orders[0], magentaKing), armyFromPlacements(cyan, orders[1], -1)],
   };
   return [run({ ...base, mods: [on.mods, null] }, seconds), run({ ...base, mods: [off.mods, null] }, seconds)];
 }
@@ -273,9 +273,9 @@ describe('Améliorations : Cercle et Roi', () => {
 
   it('c_voice (Voix de commandement) : l’aura du Roi porte deux fois plus loin', () => {
     const d = 1.5 * 8; // entre le rayon de base (8) et le rayon doublé
-    const cyan = [k('cercle'), -20, 0, k('cercle'), -20, d];
-    const magenta = [k('cercle'), -6, d]; // assez proche pour être ciblé : l'aura n'agit qu'au combat
-    const [on, off] = placed('c_voice', cyan, magenta, [ORDER_MARCHE, ORDER_TENIR], 1.5, 0);
+    const magenta = [k('cercle'), -20, 0, k('cercle'), -20, d];
+    const cyan = [k('cercle'), -6, d]; // assez proche pour être ciblé : l'aura n'agit qu'au combat
+    const [on, off] = placed('c_voice', magenta, cyan, [ORDER_MARCHE, ORDER_TENIR], 1.5, 0);
     expect(on.engine.world.auraMult[0]).toBe(2);
     // Le Cercle à 12 du Roi avance plus vite avec la voix (bonus de vitesse au combat).
     const xOn = on.engine.world.posX[1]!;
@@ -284,9 +284,9 @@ describe('Améliorations : Cercle et Roi', () => {
   });
 
   it('c_kingsarmor (Armure royale) : le Roi subit 90 % de dégâts en moins', () => {
-    const cyan = [k('cercle'), 0, 0];
-    const magenta = [k('cercle'), 1.2, 0, k('cercle'), 0, 1.2, k('cercle'), -1.2, 0];
-    const [on, off] = placed('c_kingsarmor', cyan, magenta, [ORDER_TENIR, ORDER_TENIR], 3, 0);
+    const magenta = [k('cercle'), 0, 0];
+    const cyan = [k('cercle'), 1.2, 0, k('cercle'), 0, 1.2, k('cercle'), -1.2, 0];
+    const [on, off] = placed('c_kingsarmor', magenta, cyan, [ORDER_TENIR, ORDER_TENIR], 3, 0);
     expect(on.engine.world.kingArmor[0]).toBeCloseTo(EFFETS.armureRoi, 6);
     expect(on.own).toBeGreaterThan(off.own);
     expect(1 - on.own).toBeLessThan((1 - off.own) * 0.2);

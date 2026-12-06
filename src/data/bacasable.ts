@@ -21,7 +21,7 @@ export const BACASABLE = {
   zoneMin: 4,
   /** Rectangles de terrain au plus. */
   terrainMax: 400,
-  /** Unités au plus par armée (armée ennemie de départ et chaque vague comprises pour le magenta). */
+  /** Unités au plus par armée (armée ennemie de départ et chaque vague comprises pour le cyan). */
   unitesMax: 30_000,
   /** Niveaux enregistrés au plus. */
   niveauxMax: 40,
@@ -33,7 +33,7 @@ export const BACASABLE = {
   dureeDefaut: 180,
   dureeMin: 10,
   dureeMax: 3600,
-  /** Pinceau de l'armée magenta : unités par coup (défaut, bornes). */
+  /** Pinceau de l'armée cyan : unités par coup (défaut, bornes). */
   pinceauDefaut: 40,
   pinceauMin: 1,
   pinceauMax: 1000,
@@ -48,11 +48,11 @@ export const BACASABLE_STOCKAGE = {
   cleBrouillon: 'rip2.bacasable.brouillon.v1',
   /** Formes rencontrées dans les autres modes (déblocage des unités). */
   cleRencontres: 'rip2.bacasable.rencontres.v1',
-  /** Brouillon de formation de la préparation (armée cyan). */
+  /** Brouillon de formation de la préparation (armée magenta). */
   cleBrouillonFormation: 'rip2.preparation.bacasable.v1',
 } as const;
 
-/** Outils de l'éditeur : peinture d'un type de terrain, gomme du terrain, zones, armée magenta, vue. */
+/** Outils de l'éditeur : peinture d'un type de terrain, gomme du terrain, zones, armée cyan, vue. */
 export type EditorTool = WallType | 'gommeTerrain' | 'zoneJoueur' | 'zoneEnnemie' | 'ennemi' | 'gommeEnnemi' | 'vue';
 
 export interface EditorToolDef {
@@ -61,20 +61,20 @@ export interface EditorToolDef {
   readonly aide: string;
 }
 
-/** Ordre et textes des outils de l'éditeur (le terrain d'abord, puis les zones et l'armée magenta). */
+/** Ordre et textes des outils de l'éditeur (le terrain d'abord, puis les zones et l'armée cyan). */
 export const EDITOR_TOOLS: readonly EditorToolDef[] = [
   { id: 'vue', nom: 'Vue', aide: 'Glisser pour déplacer la vue' },
-  { id: 'mur', nom: 'Mur', aide: 'Fortification destructible de l’armée magenta : glisser un rectangle' },
-  { id: 'porte', nom: 'Porte', aide: 'Porte de ville (s’ouvre pour l’armée magenta) : glisser un rectangle' },
+  { id: 'mur', nom: 'Mur', aide: 'Fortification destructible de l’armée cyan : glisser un rectangle' },
+  { id: 'porte', nom: 'Porte', aide: 'Porte de ville (s’ouvre pour l’armée cyan) : glisser un rectangle' },
   { id: 'batiment', nom: 'Bâtiment', aide: 'Obstacle indestructible qui arrête aussi les tirs : glisser un rectangle' },
   { id: 'roc', nom: 'Roc', aide: 'Rocher indestructible : glisser un rectangle' },
   { id: 'eau', nom: 'Rivière', aide: 'Eau infranchissable à pied (on tire par-dessus) : glisser un rectangle' },
   { id: 'pont', nom: 'Pont', aide: 'Passage praticable posé sur l’eau : glisser un rectangle' },
   { id: 'gommeTerrain', nom: 'Gomme terrain', aide: 'Glisser un rectangle : le terrain dessous est retiré' },
-  { id: 'zoneJoueur', nom: 'Zone cyan', aide: 'Glisser la zone de déploiement cyan' },
-  { id: 'zoneEnnemie', nom: 'Zone magenta', aide: 'Glisser la zone de déploiement magenta' },
-  { id: 'ennemi', nom: 'Pinceau magenta', aide: 'Peindre l’armée magenta dans sa zone' },
-  { id: 'gommeEnnemi', nom: 'Gomme magenta', aide: 'Retirer des unités magenta' },
+  { id: 'zoneJoueur', nom: 'Zone magenta', aide: 'Glisser la zone de déploiement magenta' },
+  { id: 'zoneEnnemie', nom: 'Zone cyan', aide: 'Glisser la zone de déploiement cyan' },
+  { id: 'ennemi', nom: 'Pinceau cyan', aide: 'Peindre l’armée cyan dans sa zone' },
+  { id: 'gommeEnnemi', nom: 'Gomme cyan', aide: 'Retirer des unités cyan' },
 ];
 
 /** Niveau de départ du Bac à sable (et « Nouveau niveau ») : champ par défaut, deux petites armées de Cercles. */

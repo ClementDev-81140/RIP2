@@ -18,7 +18,7 @@ quand RIP2 les applique tels quels.
 ### §2 Direction visuelle
 | Point | État | Détail |
 |---|---|---|
-| Joueur cyan `#00E5FF`, ennemi magenta `#FF2BD6` | conforme | `docs/RETOURS_COULEURS.md` demande l'inversion (joueur magenta). Ce n'est pas encore demandé dans une étape : **non fait**. |
+| Joueur magenta `#FF2BD6`, ennemi cyan `#00E5FF`, interface cyan | conforme | Inversion de `docs/RETOURS_COULEURS.md` faite (JOURNAL, « Inversion des couleurs ») ; simulation identique au bit près. |
 | Neutres gris et désaturés | conforme | Effets : éclats d'explosion gris neutre ; la salve de victoire, la chute d'un Roi et les pouvoirs sont de la couleur de l'armée. |
 | Pas de chiffres de dégâts ni de barres de vie par soldat | conforme | Mini-barres seulement pour les grosses unités blessées (choix de l'étape 2). |
 | Formes reconnaissables en dézoomant | conforme | Contour, taille minimale à l'écran. |

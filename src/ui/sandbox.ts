@@ -1,5 +1,5 @@
-// Écran du Bac à sable (cahier §8) : éditeur de niveaux (terrain, zones, champ, armée magenta),
-// armée cyan peinte avec les outils de la préparation, écran des atouts, niveaux enregistrés,
+// Écran du Bac à sable (cahier §8) : éditeur de niveaux (terrain, zones, champ, armée cyan),
+// armée magenta peinte avec les outils de la préparation, écran des atouts, niveaux enregistrés,
 // export / import JSON validé, déblocage des formes par rencontre.
 // Stockage : clés BACASABLE_STOCKAGE seulement (jamais la sauvegarde de campagne ni le progrès des
 // autres modes) ; l'armée de campagne possédée est reçue en paramètre (lecture seule).
@@ -14,9 +14,9 @@ import { WALL_TYPES, type WallType } from '../data/terrain.ts';
 import { KIND_COUNT, UNITS } from '../data/units.ts';
 import type { Camera } from '../render/camera.ts';
 import {
-  ATOUTS_CYAN,
-  atoutCyan,
-  atoutMagenta,
+  ATOUTS_JOUEUR,
+  atoutJoueur,
+  atoutEnnemi,
   blockCounts,
   eraseTerrain,
   fileName,
@@ -43,9 +43,9 @@ import { type PrepScreen, type ShopGauge, type ShopTile, type TileShop, shapeIco
 
 export interface SandboxCallbacks {
   message(text: string): void;
-  /** Champ, zones, terrain ou armée magenta changés : murs, zones, cadrage, affichage. */
+  /** Champ, zones, terrain ou armée cyan changés : murs, zones, cadrage, affichage. */
   battleChanged(): void;
-  /** Armée magenta peinte : réafficher les armées. */
+  /** Armée cyan peinte : réafficher les armées. */
   armiesChanged(): void;
   /** L'éditeur s'ouvre ou se ferme (l'outil du canevas change). */
   editing(on: boolean): void;
@@ -85,7 +85,7 @@ function safeStore(): SandboxStore | null {
 }
 
 const LOCKED = 'Verrouillée : rencontrez-la en Campagne, Tactique, Commandement ou Rassemblement pour l’utiliser ici';
-const KING_REFUSAL = 'Bac à sable : cochez l’atout « Général » (écran ATOUTS) pour couronner un Roi cyan';
+const KING_REFUSAL = 'Bac à sable : cochez l’atout « Général » (écran ATOUTS) pour couronner un Roi magenta';
 const BRANCH_ORDER: readonly SkillBranch[] = ['cercle', 'carre', 'triangle', 'losange', 'economie', 'racine'];
 const plural = (n: number, one: string, many: string): string => `${fr(n)} ${n > 1 ? many : one}`;
 
@@ -108,16 +108,16 @@ export class SandboxScreen implements TileShop, ToolHandler {
   readonly levels: SandboxLevels;
   /** Le Bac à sable a la main sur la préparation. */
   isActive = false;
-  /** Niveau édité (l'armée cyan et l'armée magenta peintes y sont recopiées par capture()). */
+  /** Niveau édité (l'armée magenta et l'armée cyan peintes y sont recopiées par capture()). */
   level: SandboxLevel;
   /** Formes débloquées (index = type). */
   unlocked: boolean[];
   editorOpen = false;
   tool: EditorTool = 'mur';
-  /** Forme du pinceau magenta. */
+  /** Forme du pinceau cyan. */
   shape = 0;
   brush: number = BACASABLE.pinceauDefaut;
-  /** L'armée magenta a été peinte depuis le dernier passage en blocs. */
+  /** L'armée cyan a été peinte depuis le dernier passage en blocs. */
   private enemyDirty = false;
   private readonly undoStack: string[] = [];
   private drag: EditorDrag | null = null;
@@ -149,10 +149,10 @@ export class SandboxScreen implements TileShop, ToolHandler {
       if (this.isActive) this.renderList();
     });
     $('bac-fichier').addEventListener('change', (e) => void this.importFile(e.target as HTMLInputElement));
-    $('atouts-cyan-tout').addEventListener('click', () => this.setAllAtouts('cyan', true));
-    $('atouts-cyan-rien').addEventListener('click', () => this.setAllAtouts('cyan', false));
-    $('atouts-magenta-tout').addEventListener('click', () => this.setAllAtouts('magenta', true));
-    $('atouts-magenta-rien').addEventListener('click', () => this.setAllAtouts('magenta', false));
+    $('atouts-joueur-tout').addEventListener('click', () => this.setAllAtouts('joueur', true));
+    $('atouts-joueur-rien').addEventListener('click', () => this.setAllAtouts('joueur', false));
+    $('atouts-ennemi-tout').addEventListener('click', () => this.setAllAtouts('ennemi', true));
+    $('atouts-ennemi-rien').addEventListener('click', () => this.setAllAtouts('ennemi', false));
   }
 
   // ---------------------------------------------------------------- entrée, sortie, niveau
@@ -180,7 +180,7 @@ export class SandboxScreen implements TileShop, ToolHandler {
     this.prep.draftPerZone = true;
   }
 
-  /** Unités possédées par l'armée cyan : sans limite si la forme est débloquée, sinon celles du niveau. */
+  /** Unités possédées par l'armée magenta : sans limite si la forme est débloquée, sinon celles du niveau. */
   private owned(l: SandboxLevel): number[] {
     const fromLevel = blockCounts(l.joueur.blocs);
     return Array.from({ length: KIND_COUNT }, (_, k) => (this.unlocked[k] ? Infinity : fromLevel[k]!));
@@ -207,10 +207,10 @@ export class SandboxScreen implements TileShop, ToolHandler {
   /** Niveau complet tel qu'il est à l'écran (armées peintes repassées en blocs). */
   capture(): SandboxLevel {
     const f = this.prep.player;
-    const cyan = formationBlocks(f).blocs;
+    const magenta = formationBlocks(f).blocs;
     const roi: [number, number] | null = f.king >= 0 ? [f.centerX(f.king), f.centerY(f.king)] : null;
     const blocs = this.enemyDirty ? formationBlocks(this.prep.enemy).blocs : this.level.blocs;
-    return { ...this.level, blocs, joueur: { ...this.level.joueur, ordre: this.prep.order, blocs: cyan, roi } };
+    return { ...this.level, blocs, joueur: { ...this.level.joueur, ordre: this.prep.order, blocs: magenta, roi } };
   }
 
   /** Recopie les armées peintes dans le niveau (avant d'enregistrer, d'exporter ou de changer le champ). */
@@ -220,7 +220,7 @@ export class SandboxScreen implements TileShop, ToolHandler {
     return this.level;
   }
 
-  /** La formation cyan ou magenta a changé : brouillon enregistré un peu plus tard (regroupe les coups). */
+  /** La formation magenta ou cyan a changé : brouillon enregistré un peu plus tard (regroupe les coups). */
   changed(): void {
     if (!this.isActive) return;
     window.clearTimeout(this.draftTimer);
@@ -252,9 +252,9 @@ export class SandboxScreen implements TileShop, ToolHandler {
     return fresh.map((id) => UNITS.find((u) => u.id === id)!.nom);
   }
 
-  /** Raison d'empêcher la bataille (armée magenta vide), ou ''. */
+  /** Raison d'empêcher la bataille (armée cyan vide), ou ''. */
   blocker(): string {
-    return this.prep.enemy.count === 0 && this.level.vagues.length === 0 ? 'Peignez d’abord l’armée magenta (ÉDITEUR, Pinceau magenta)' : '';
+    return this.prep.enemy.count === 0 && this.level.vagues.length === 0 ? 'Peignez d’abord l’armée cyan (ÉDITEUR, Pinceau cyan)' : '';
   }
 
   // ---------------------------------------------------------------- annulation de l'éditeur
@@ -379,7 +379,7 @@ export class SandboxScreen implements TileShop, ToolHandler {
       if (this.prep.enemy.count === 0) return;
       this.pushUndo();
       this.commit({ ...this.sync(), blocs: [] }, true);
-      this.cb.message('Armée magenta effacée (Annuler pour revenir)');
+      this.cb.message('Armée cyan effacée (Annuler pour revenir)');
     });
     ($('ed-annuler') as HTMLButtonElement).disabled = true;
   }
@@ -463,8 +463,8 @@ export class SandboxScreen implements TileShop, ToolHandler {
     const e = this.prep.enemy;
     const waves = l.vagues.length > 0 ? ` · ${plural(l.vagues.length, 'vague', 'vagues')} (fichier)` : '';
     $('ed-resume').textContent =
-      `Terrain : ${plural(l.terrain.length, 'rectangle', 'rectangles')} · magenta : ${plural(e.count, 'unité', 'unités')} (${fr(e.value())} or)${waves} · ` +
-      `cyan : ${plural(this.prep.player.count, 'unité', 'unités')} (${fr(this.prep.player.value())} or)`;
+      `Terrain : ${plural(l.terrain.length, 'rectangle', 'rectangles')} · cyan : ${plural(e.count, 'unité', 'unités')} (${fr(e.value())} or)${waves} · ` +
+      `magenta : ${plural(this.prep.player.count, 'unité', 'unités')} (${fr(this.prep.player.value())} or)`;
   }
 
   // ---------------------------------------------------------------- éditeur : outil du canevas
@@ -656,7 +656,7 @@ export class SandboxScreen implements TileShop, ToolHandler {
       }
       return;
     }
-    // Aperçu du pinceau / de la gomme magenta sous le pointeur.
+    // Aperçu du pinceau / de la gomme cyan sous le pointeur.
     if ((this.tool === 'ennemi' || this.tool === 'gommeEnnemi') && Number.isFinite(this.hoverX) && this.toGround(this.hoverX, this.hoverY)) {
       const e = this.prep.enemy;
       const wx = this.ground[0]!;
@@ -679,7 +679,7 @@ export class SandboxScreen implements TileShop, ToolHandler {
     }
   }
 
-  // ---------------------------------------------------------------- boutique (cases de forme de l'armée cyan)
+  // ---------------------------------------------------------------- boutique (cases de forme de l'armée magenta)
 
   shopTile(k: number): ShopTile | null {
     if (this.unlocked[k]) return null;
@@ -705,8 +705,8 @@ export class SandboxScreen implements TileShop, ToolHandler {
     const v0 = this.prep.player.value();
     const v1 = this.prep.enemy.value();
     return {
-      text: `Cyan ${fr(v0)} or · Magenta ${fr(v1)} or`,
-      title: `Valeur des armées placées : cyan ${fr(v0)} or, magenta ${fr(v1)} or (vagues non comprises). Le Bac à sable ne compte ni or ni étoiles.`,
+      text: `Magenta ${fr(v0)} or · Cyan ${fr(v1)} or`,
+      title: `Valeur des armées placées : magenta ${fr(v0)} or, cyan ${fr(v1)} or (vagues non comprises). Le Bac à sable ne compte ni or ni étoiles.`,
       fill: v0 + v1 > 0 ? v0 / (v0 + v1) : 0.5,
       full: false,
     };
@@ -729,11 +729,11 @@ export class SandboxScreen implements TileShop, ToolHandler {
     const list = $('atouts-liste');
     list.replaceChildren();
     const l = this.level;
-    const cyan = new Set(l.joueur.ameliorations);
-    const magenta = new Set(l.ameliorations);
-    $('atouts-compte').textContent = `Cyan : ${cyan.size} · Magenta : ${magenta.size}`;
+    const magenta = new Set(l.joueur.ameliorations);
+    const cyan = new Set(l.ameliorations);
+    $('atouts-compte').textContent = `Magenta : ${magenta.size} · Cyan : ${cyan.size}`;
     for (const br of BRANCH_ORDER) {
-      const skills = SKILLS.filter((s) => s.branche === br && atoutCyan(s));
+      const skills = SKILLS.filter((s) => s.branche === br && atoutJoueur(s));
       if (skills.length === 0) continue;
       list.append(make('div', 'liste-titre', BRANCH_NAMES[br]));
       for (const s of skills) {
@@ -741,46 +741,46 @@ export class SandboxScreen implements TileShop, ToolHandler {
         row.dataset.atout = s.id;
         const txt = make('div', 'atout-texte');
         txt.append(make('span', 'atout-nom', s.nom), make('span', 'atout-effet', s.effet));
-        const box = (side: 'cyan' | 'magenta'): HTMLLabelElement => {
+        const box = (side: 'joueur' | 'ennemi'): HTMLLabelElement => {
           const lab = make('label', `atout-case ${side}`);
           const i = make('input');
           i.type = 'checkbox';
           i.dataset.camp = side;
-          const ok = side === 'cyan' || atoutMagenta(s);
-          i.checked = side === 'cyan' ? cyan.has(s.id) : magenta.has(s.id);
+          const ok = side === 'joueur' || atoutEnnemi(s);
+          i.checked = side === 'joueur' ? magenta.has(s.id) : cyan.has(s.id);
           i.disabled = !ok;
           i.addEventListener('change', () => this.toggleAtout(s.id, side, i.checked));
-          lab.title = ok ? `${s.nom} pour l’armée ${side}` : `${s.nom} : sans objet pour l’armée magenta (comme dans les niveaux de campagne)`;
-          lab.append(i, document.createTextNode(side === 'cyan' ? 'Cyan' : 'Magenta'));
+          lab.title = ok ? `${s.nom} pour l’armée ${side === 'joueur' ? 'magenta' : 'cyan'}` : `${s.nom} : sans objet pour l’armée cyan (comme dans les niveaux de campagne)`;
+          lab.append(i, document.createTextNode(side === 'joueur' ? 'Magenta' : 'Cyan'));
           return lab;
         };
-        row.append(txt, box('cyan'), box('magenta'));
+        row.append(txt, box('joueur'), box('ennemi'));
         list.append(row);
       }
     }
   }
 
-  private toggleAtout(id: string, side: 'cyan' | 'magenta', on: boolean): void {
+  private toggleAtout(id: string, side: 'joueur' | 'ennemi', on: boolean): void {
     const l = this.sync();
-    const cur = new Set(side === 'cyan' ? l.joueur.ameliorations : l.ameliorations);
+    const cur = new Set(side === 'joueur' ? l.joueur.ameliorations : l.ameliorations);
     if (on) cur.add(id);
     else cur.delete(id);
     const ids = SKILLS.filter((s) => cur.has(s.id)).map((s) => s.id);
     this.pushUndo();
-    const next = side === 'cyan' ? { ...l, joueur: { ...l.joueur, ameliorations: ids } } : { ...l, ameliorations: ids };
+    const next = side === 'joueur' ? { ...l, joueur: { ...l.joueur, ameliorations: ids } } : { ...l, ameliorations: ids };
     this.level = next;
-    // Le Roi cyan dépend des atouts : contexte de la préparation mis à jour.
+    // Le Roi magenta dépend des atouts : contexte de la préparation mis à jour.
     this.prep.setContext(this.owned(next), BACASABLE_STOCKAGE.cleBrouillonFormation, kingAllowed(next), KING_REFUSAL);
     this.renderAtouts();
     this.changed();
   }
 
   /** Coche ou décoche tous les atouts d'un camp. */
-  setAllAtouts(side: 'cyan' | 'magenta', on: boolean): void {
+  setAllAtouts(side: 'joueur' | 'ennemi', on: boolean): void {
     const l = this.sync();
-    const ids = on ? (side === 'cyan' ? ATOUTS_CYAN : SKILLS.filter(atoutMagenta)).map((s) => s.id) : [];
+    const ids = on ? (side === 'joueur' ? ATOUTS_JOUEUR : SKILLS.filter(atoutEnnemi)).map((s) => s.id) : [];
     this.pushUndo();
-    const next = side === 'cyan' ? { ...l, joueur: { ...l.joueur, ameliorations: ids } } : { ...l, ameliorations: ids };
+    const next = side === 'joueur' ? { ...l, joueur: { ...l.joueur, ameliorations: ids } } : { ...l, ameliorations: ids };
     this.level = next;
     this.prep.setContext(this.owned(next), BACASABLE_STOCKAGE.cleBrouillonFormation, kingAllowed(next), KING_REFUSAL);
     this.renderAtouts();
@@ -843,11 +843,11 @@ export class SandboxScreen implements TileShop, ToolHandler {
             'span',
             'petit',
             `${date} · champ ${fr(n.champ.maxX - n.champ.minX)} × ${fr(n.champ.maxY - n.champ.minY)} · ${plural(n.terrain.length, 'terrain', 'terrains')} · ` +
-              `cyan ${fr(units(n.joueur.blocs))} · magenta ${fr(units(n.blocs))}`,
+              `magenta ${fr(units(n.joueur.blocs))} · cyan ${fr(units(n.blocs))}`,
           ),
         );
       } else {
-        txt.append(make('span', 'petit magenta', `${date} · niveau abîmé : ${s.erreur}`));
+        txt.append(make('span', 'petit alerte', `${date} · niveau abîmé : ${s.erreur}`));
       }
       const load = button('Charger', `Charger « ${s.nom} » (le niveau en cours est remplacé)`, () => {
         if (s.niveau) this.load(s.niveau, `Niveau chargé : ${s.nom}`);
@@ -891,7 +891,7 @@ export class SandboxScreen implements TileShop, ToolHandler {
     this.prep.showPanel('niveaux', false);
     const locked = UNITS.filter((_, k) => !this.unlocked[k] && (blockCounts(l.joueur.blocs)[k]! > 0 || blockCounts(l.blocs)[k]! > 0)).map((u) => u.nom);
     const notes = [msg];
-    if (lost > 0) notes.push(`${plural(lost, 'unité cyan sans place', 'unités cyan sans place')}`);
+    if (lost > 0) notes.push(`${plural(lost, 'unité magenta sans place', 'unités magenta sans place')}`);
     if (locked.length > 0) notes.push(`formes verrouillées gardées, mais non peignables : ${locked.join(', ')}`);
     this.cb.message(notes.join(' · '));
   }
@@ -928,7 +928,7 @@ export class SandboxScreen implements TileShop, ToolHandler {
       this.cb.message(`Import refusé : ${err instanceof Error ? err.message : String(err)}`);
       document.getElementById('bac-erreur')?.remove();
       if (!$('niveaux').hidden) {
-        const p = make('p', 'petit magenta', `Import refusé : ${err instanceof Error ? err.message : String(err)}`);
+        const p = make('p', 'petit alerte', `Import refusé : ${err instanceof Error ? err.message : String(err)}`);
         p.id = 'bac-erreur';
         p.setAttribute('role', 'alert');
         $('niveaux-liste').prepend(p);

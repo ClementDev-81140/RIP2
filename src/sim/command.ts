@@ -1,4 +1,4 @@
-// Mode Commandement : ordres en temps réel et pouvoirs de l'armée cyan.
+// Mode Commandement : ordres en temps réel et pouvoirs de l'armée magenta.
 // Les commandes arrivent du thread principal à n'importe quel moment ; le moteur les applique au début
 // du tick suivant (SimEngine.step), toujours dans l'ordre d'arrivée, et les note avec leur tick :
 // rejouer le même journal sur la même bataille redonne exactement le même résultat.
@@ -37,13 +37,13 @@ export interface CommandContext {
   readonly rng: Rng;
   /** Trajet réservé pour chaque cible (cibleSlot), NO_PATH si absent. */
   readonly commandPaths: Uint8Array;
-  /** Points de Bataille de l'armée cyan. */
+  /** Points de Bataille de l'armée magenta. */
   bataille: number;
 }
 
 const TRIANGLE = kindIndex('triangle');
 
-/** L'unité i (cyan) fait-elle partie de la cible ? */
+/** L'unité i (magenta) fait-elle partie de la cible ? */
 function inTarget(w: World, i: number, cible: number): boolean {
   if (w.team[i] !== TEAM_PLAYER) return false;
   if (cible === CIBLE_ARMEE) return true;
@@ -150,7 +150,7 @@ function power(ctx: CommandContext, id: PouvoirId, x: number, y: number): boolea
       const rad = p.rayon * Math.sqrt(rng.next());
       const ex = x + Math.cos(ang) * rad;
       const ey = y + Math.sin(ang) * rad;
-      // Lancée depuis l'arrière (côté cyan), à des distances variées : la pluie tombe en un peu plus d'une seconde.
+      // Lancée depuis l'arrière (côté magenta), à des distances variées : la pluie tombe en un peu plus d'une seconde.
       const sx = ex - p.recul - rng.next() * p.recul * 0.5;
       const sy = ey + (rng.next() - 0.5) * p.rayon;
       ctx.projectiles.spawnArc(PROJ_FLECHE, TEAM_PLAYER, TRIANGLE, p.degats, sx, sy, ex, ey, PROJECTILES.fleche.vitesse);

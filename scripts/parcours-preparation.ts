@@ -194,7 +194,7 @@ try {
   await page.mouse.move(ex, ey);
   await page.waitForTimeout(120);
   const edge = await preview(page);
-  ok(edge.bad.length > 0 && edge.ok.length > 0, 'au bord de la zone : unités acceptées (cyan) et refusées (gris)', `${edge.ok.length / 3} / ${edge.bad.length / 3}`);
+  ok(edge.bad.length > 0 && edge.ok.length > 0, 'au bord de la zone : unités acceptées (magenta) et refusées (gris)', `${edge.ok.length / 3} / ${edge.bad.length / 3}`);
   await shot(page, 'apercu-bord');
 
   // ------------------------------------------------------------ 2. gomme

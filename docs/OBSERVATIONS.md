@@ -96,10 +96,10 @@ décrivent la disposition, les proportions et la lisibilité, avec nos mots.
 ## Ce que RIP2 en a tiré (étapes 3 et 4, 2026-12-05)
 Tout ce qui suit est fait et vérifié par `npm run parcours` (41 contrôles) et
 `npm run parcours:etape4` (49 contrôles, dont la disposition ci-dessous).
-- Vue tournée : cyan en bas, magenta en haut, fronts étalés en largeur, en 2D comme en 3D
+- Vue tournée : magenta en bas, cyan en haut, fronts étalés en largeur, en 2D comme en 3D
   (`CAMERA.capVue` dans `src/data/settings.ts`). La simulation n'a pas changé : seule la caméra tourne.
   Contrepartie : le champ (100 × 76) devient plus haut que large à l'écran, donc plus petit sur un
-  écran 16:9 au cadrage (molette pour zoomer). `capVue: 0` rend l'ancienne vue (cyan à gauche).
+  écran 16:9 au cadrage (molette pour zoomer). `capVue: 0` rend l'ancienne vue (magenta à gauche).
 - Préparation :
   - un seul bandeau centré en bas, environ 78 % de la largeur : outils | formes | actions
     (Annuler, Effacer, Améliorations, Niveaux, Formations) | MARCHE/TENIR et un COMBATTRE haut ;

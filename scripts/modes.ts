@@ -16,9 +16,9 @@ function report(sc: Scenario, sol: ScenarioSolution, seed: number, extra: string
   const t0 = performance.now();
   const r = playSolution(sc, sol, seed);
   const ms = performance.now() - t0;
-  const ok = r.winner === 'cyan';
+  const ok = r.winner === 'joueur';
   console.log(
-    `${ok ? 'OK ' : 'NON'} ${sc.id} « ${sc.nom} » solution : ${r.winner} en ${fmt(r.time)} s · cyan ${r.alive[0]} / magenta ${r.alive[1]} · ${extra} · ${ms.toFixed(0)} ms`,
+    `${ok ? 'OK ' : 'NON'} ${sc.id} « ${sc.nom} » solution : ${r.winner} en ${fmt(r.time)} s · magenta ${r.alive[0]} / cyan ${r.alive[1]} · ${extra} · ${ms.toFixed(0)} ms`,
   );
   return ok;
 }
@@ -33,9 +33,9 @@ if (which === 'tous' || which === 'tactique') {
       console.log(`    PLACEMENT ${i}`);
     }
     for (const n of naiveResults(p)) {
-      const win = n.result.winner === 'cyan';
+      const win = n.result.winner === 'joueur';
       if (win) bad++;
-      console.log(`    ${win ? 'TROP FACILE' : 'ok'} ${n.label.padEnd(16)} ${n.result.winner} ${fmt(n.result.time)} s · cyan ${n.result.alive[0]} / magenta ${n.result.alive[1]}`);
+      console.log(`    ${win ? 'TROP FACILE' : 'ok'} ${n.label.padEnd(16)} ${n.result.winner} ${fmt(n.result.time)} s · magenta ${n.result.alive[0]} / cyan ${n.result.alive[1]}`);
     }
   }
 }

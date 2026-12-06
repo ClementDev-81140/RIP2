@@ -47,7 +47,7 @@ interface State {
   walls: number;
   wallIntegrity: number;
   reserveLeft: number;
-  cyan: number;
+  magenta: number;
   lastGold: number | null;
   lastNotes: string;
 }
@@ -163,11 +163,11 @@ try {
   const menu = await box('#btn-duel');
   const etiquette = await box('#etiquette');
   const tuile = await box('#palette .tuile >> nth=0');
-  const [, yCyan] = await css(page, -28, 0);
-  const [, yMagenta] = await css(page, 28, 0);
+  const [, yMagenta] = await css(page, -28, 0);
+  const [, yCyan] = await css(page, 28, 0);
   const [xA] = await css(page, 0, -30);
   const [xB] = await css(page, 0, 30);
-  ok(yCyan > yMagenta + 100 && Math.abs(xA - xB) > 200, 'vue tournée : cyan en bas, magenta en haut, fronts en largeur', `y cyan ${yCyan.toFixed(0)} / magenta ${yMagenta.toFixed(0)}`);
+  ok(yMagenta > yCyan + 100 && Math.abs(xA - xB) > 200, 'vue tournée : magenta en bas, cyan en haut, fronts en largeur', `y magenta ${yMagenta.toFixed(0)} / cyan ${yCyan.toFixed(0)}`);
   ok(
     Math.abs(dock.x + dock.width / 2 - 640) < 4 && dock.y + dock.height > 700 && dock.width > 0.6 * 1280 && dock.width <= 0.9 * 1280,
     'un seul bandeau centré en bas (outils | formes | actions)',
@@ -308,7 +308,7 @@ try {
   await page.waitForFunction(() => (globalThis as unknown as W).__RIP2__!.reserveLeft === 0, null, { timeout: 5_000 });
   await page.waitForTimeout(300);
   s = await st(page);
-  ok(s.cyan >= before.cyan + before.reserveLeft * 0.9, 'renforts déployés sur le champ', `${before.cyan} -> ${s.cyan} unités cyan`);
+  ok(s.magenta >= before.magenta + before.reserveLeft * 0.9, 'renforts déployés sur le champ', `${before.magenta} -> ${s.magenta} unités magenta`);
   await page.locator('[data-vitesse="4"]').click();
   await page.waitForFunction(() => (globalThis as unknown as W).__RIP2__!.battleTime > 40, null, { timeout: 90_000 });
   s = await st(page);

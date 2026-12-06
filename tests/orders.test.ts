@@ -10,12 +10,12 @@ import { NO_PATH } from '../src/sim/world.ts';
 const k = kindIndex;
 const FIELD = { minX: -50, minY: -38, maxX: 50, maxY: 38 };
 
-/** Bataille : unités cyan (triplets) avec leurs groupes, unités magenta en TENIR. */
+/** Bataille : unités magenta (triplets) avec leurs groupes, unités cyan en TENIR. */
 function setup(
-  cyan: number[],
+  magenta: number[],
   groups: GroupOrder[],
   unitGroups: number[],
-  magenta: number[],
+  cyan: number[],
   rects?: readonly WallRect[],
   seed = 7,
 ): BattleSetup {
@@ -24,24 +24,24 @@ function setup(
     maxTime: 0,
     field: FIELD,
     ...(rects ? { walls: { rects, owner: 1 } } : {}),
-    armies: [{ ...armyFromPlacements(cyan, ORDER_MARCHE, -1), groups, unitGroups }, armyFromPlacements(magenta, ORDER_TENIR, -1)],
+    armies: [{ ...armyFromPlacements(magenta, ORDER_MARCHE, -1), groups, unitGroups }, armyFromPlacements(cyan, ORDER_TENIR, -1)],
   };
 }
 
-/** Index de la première unité cyan (ordre stable : les cyan sont placées d'abord). */
-const CYAN = 0;
+/** Index de la première unité magenta (ordre stable : les magenta sont placées d'abord). */
+const MAGENTA = 0;
 
 describe('Ordres par groupe : attente', () => {
   it('ATTENDRE 2 s puis MARCHER : immobile jusqu’au tick 60, en marche au tick suivant (à un tick près)', () => {
     const e = SimEngine.fromSetup(setup([k('cercle'), -20, 0], [{ order: ORDER_MARCHE, wait: 2, path: [] }], [0], [k('cercle'), 40, 30]));
     const w = e.world;
-    expect(w.waitUntil[CYAN]).toBe(60);
-    const x0 = w.posX[CYAN]!;
+    expect(w.waitUntil[MAGENTA]).toBe(60);
+    const x0 = w.posX[MAGENTA]!;
     let firstMove = -1;
     for (let t = 0; t < 120; t++) {
       const tick = w.tick;
       e.step();
-      if (firstMove < 0 && Math.abs(w.posX[CYAN]! - x0) > 1e-4) firstMove = tick;
+      if (firstMove < 0 && Math.abs(w.posX[MAGENTA]! - x0) > 1e-4) firstMove = tick;
     }
     expect(Math.abs(firstMove - 60)).toBeLessThanOrEqual(1);
   });
@@ -54,7 +54,7 @@ describe('Ordres par groupe : attente', () => {
     let maxDrift = 0;
     for (let t = 0; t < 90 && w.count === 2; t++) {
       e.step();
-      maxDrift = Math.max(maxDrift, Math.abs(w.posX[CYAN]! + 10), Math.abs(w.posY[CYAN]!));
+      maxDrift = Math.max(maxDrift, Math.abs(w.posX[MAGENTA]! + 10), Math.abs(w.posY[MAGENTA]!));
     }
     expect(w.count < 2 || w.hp[1]! < enemyHp0).toBe(true);
     expect(maxDrift).toBeLessThan(0.5);
@@ -132,11 +132,11 @@ describe('Ordres par groupe : trajet', () => {
     const e = SimEngine.fromSetup(setup([k('cercle'), -20, 0], [{ order: ORDER_MARCHE, wait: 1, path: [-20, 20] }], [0], [k('cercle'), 40, -30]));
     const w = e.world;
     for (let t = 0; t < 29; t++) e.step();
-    expect(Math.abs(w.posY[CYAN]!)).toBeLessThan(1e-4);
+    expect(Math.abs(w.posY[MAGENTA]!)).toBeLessThan(1e-4);
     let near = Infinity;
     for (let t = 0; t < 30 * 15; t++) {
       e.step();
-      near = Math.min(near, Math.hypot(w.posX[CYAN]! + 20, w.posY[CYAN]! - 20));
+      near = Math.min(near, Math.hypot(w.posX[MAGENTA]! + 20, w.posY[MAGENTA]! - 20));
     }
     expect(near).toBeLessThan(2.5);
   });
@@ -151,8 +151,8 @@ describe('Ordres par groupe : trajet', () => {
     let inside = 0;
     for (let t = 0; t < 30 * 30 && w.phase === 0; t++) {
       e.step();
-      const x = w.posX[CYAN]!;
-      const y = w.posY[CYAN]!;
+      const x = w.posX[MAGENTA]!;
+      const y = w.posY[MAGENTA]!;
       if (e.walls.solidFor(0, e.walls.cellAt(x, y))) inside++;
       maxY = Math.max(maxY, y);
       near = Math.min(near, Math.hypot(x - 12, y + 20));
@@ -165,20 +165,20 @@ describe('Ordres par groupe : trajet', () => {
 
 describe('Ordres par groupe : déterminisme', () => {
   it('même armée, mêmes ordres, même graine = même résultat', () => {
-    const cyan: number[] = [];
+    const magenta: number[] = [];
     const ug: number[] = [];
     for (let i = 0; i < 60; i++) {
-      cyan.push(k(i % 3 === 0 ? 'triangle' : 'cercle'), -30 + (i % 10) * 1.2, -15 + Math.floor(i / 10) * 1.2);
+      magenta.push(k(i % 3 === 0 ? 'triangle' : 'cercle'), -30 + (i % 10) * 1.2, -15 + Math.floor(i / 10) * 1.2);
       ug.push(i < 20 ? 0 : i < 40 ? 1 : -1);
     }
-    const magenta: number[] = [];
-    for (let i = 0; i < 50; i++) magenta.push(k('cercle'), 25 + (i % 10) * 1.2, -5 + Math.floor(i / 10) * 1.2);
+    const cyan: number[] = [];
+    for (let i = 0; i < 50; i++) cyan.push(k('cercle'), 25 + (i % 10) * 1.2, -5 + Math.floor(i / 10) * 1.2);
     const groups: GroupOrder[] = [
       { order: ORDER_MARCHE, wait: 3, path: [-10, 25, 20, 20] },
       { order: ORDER_MARCHE, wait: 0, path: [0, -30] },
     ];
     const run = (): number[] => {
-      const e = SimEngine.fromSetup(setup(cyan, groups, ug, magenta));
+      const e = SimEngine.fromSetup(setup(magenta, groups, ug, cyan));
       for (let t = 0; t < 30 * 40 && e.world.phase === 0; t++) e.step();
       const w = e.world;
       return [w.tick, w.count, w.phase, ...Array.from(w.posX.subarray(0, w.count)), ...Array.from(w.posY.subarray(0, w.count))];

@@ -11,8 +11,8 @@ import { enemyFormation } from '../src/prep/battle.ts';
 import { Formation } from '../src/prep/formation.ts';
 import { SAVE_KEY } from '../src/progress/save.ts';
 import {
-  ATOUTS_CYAN,
-  ATOUTS_MAGENTA,
+  ATOUTS_JOUEUR,
+  ATOUTS_ENNEMI,
   SandboxFileError,
   blockCounts,
   eraseTerrain,
@@ -84,7 +84,7 @@ describe('Bac à sable : format de fichier', () => {
     expect(toFileObject(l).version).toBe(1);
   });
 
-  it('un niveau de campagne (docs/NIVEAUX.md) s’importe tel quel, sans armée cyan', () => {
+  it('un niveau de campagne (docs/NIVEAUX.md) s’importe tel quel, sans armée magenta', () => {
     for (const id of ['n01', 'n12', 'n20', 'n30']) {
       const src = CAMPAIGN.find((c) => c.id === id)!;
       const l = parseSandbox(JSON.parse(JSON.stringify(src)));
@@ -105,24 +105,24 @@ describe('Bac à sable : format de fichier', () => {
     fails({ bonjour: 1 }, 'ni « format », ni « blocs »');
     fails({ ...ok, version: 7 }, 'version plus récente (7)');
     fails({ ...ok, ordre: 'courir' }, 'ordre inconnu : courir');
-    fails({ ...ok, blocs: [{ forme: 'octogone', x: 0, y: 0, profondeur: 1, largeur: 1 }] }, 'armée magenta, bloc 1 : forme inconnue : octogone');
-    fails({ ...ok, joueur: { blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1.5, largeur: 1 }] } }, 'armée cyan, bloc 1 : profondeur et largeur entières');
+    fails({ ...ok, blocs: [{ forme: 'octogone', x: 0, y: 0, profondeur: 1, largeur: 1 }] }, 'armée cyan, bloc 1 : forme inconnue : octogone');
+    fails({ ...ok, joueur: { blocs: [{ forme: 'cercle', x: 0, y: 0, profondeur: 1.5, largeur: 1 }] } }, 'armée magenta, bloc 1 : profondeur et largeur entières');
     fails({ ...ok, terrain: [{ type: 'lave', x0: 0, y0: 0, x1: 2, y1: 2 }] }, 'terrain inconnu : lave');
     fails({ ...ok, terrain: [{ type: 'mur', x0: 0, y0: 0, x1: 200, y1: 2 }] }, 'terrain 1 : hors du champ');
     fails({ ...ok, terrain: [{ type: 'mur', x0: 4, y0: 0, x1: 2, y1: 2 }] }, 'terrain 1 : rectangle vide');
     fails({ ...ok, champ: { minX: -500, minY: -38, maxX: 500, maxY: 38 } }, 'champ : largeur 1');
     fails({ ...ok, zoneEnnemie: { minX: -20, minY: -32, maxX: 44, maxY: 32 } }, 'se chevauchent');
-    fails({ ...ok, zoneJoueur: { minX: -80, minY: -32, maxX: -12, maxY: 32 } }, 'zone cyan : elle doit tenir dans le champ');
+    fails({ ...ok, zoneJoueur: { minX: -80, minY: -32, maxX: -12, maxY: 32 } }, 'zone magenta : elle doit tenir dans le champ');
     fails({ ...ok, dureeMax: 5 }, '« dureeMax » doit être entre 10 et 3600');
     fails({ ...ok, ameliorations: ['e_chest'] }, 'amélioration sans objet pour l’ennemi : e_chest');
     fails({ ...ok, ameliorations: ['inconnue'] }, 'amélioration inconnue : inconnue');
     fails({ ...ok, joueur: { ameliorations: ['e_chest'] } }, 'ne change rien en bataille');
     fails({ ...ok, joueur: { roi: 'au centre' } }, '« roi » doit être une position [x, y]');
-    fails({ ...ok, blocs: [{ forme: 'cercle', x: 26, y: 0, profondeur: 400, largeur: 400 }] }, 'armée magenta : 160');
+    fails({ ...ok, blocs: [{ forme: 'cercle', x: 26, y: 0, profondeur: 400, largeur: 400 }] }, 'armée cyan : 160');
     fails({ ...ok, vagues: [{ temps: 30, blocs: [] }] }, 'une vague a au moins un bloc');
   });
 
-  it('un niveau sans armée magenta reste lisible (brouillon), mais reste vide', () => {
+  it('un niveau sans armée cyan reste lisible (brouillon), mais reste vide', () => {
     const l = parseSandbox({ ...toFileObject(newLevel()), blocs: [] });
     expect(l.blocs).toEqual([]);
     expect(enemyFormation(l).count).toBe(0);
@@ -200,7 +200,7 @@ describe('Bac à sable : armée peinte -> blocs', () => {
     expect(formationBlocks(f).blocs[0]!.ordre).toBe('tenir');
   });
 
-  it('l’armée cyan se pose avec son Roi ; le Roi n’est permis qu’avec l’atout qui le donne', () => {
+  it('l’armée magenta se pose avec son Roi ; le Roi n’est permis qu’avec l’atout qui le donne', () => {
     const l = newLevel();
     const f = new Formation(l.zoneJoueur, all());
     const lost = placePlayer(f, { ...l.joueur, roi: [-26.5, 0.5] });
@@ -215,29 +215,29 @@ describe('Bac à sable : armée peinte -> blocs', () => {
 });
 
 describe('Bac à sable : écran des atouts et bataille', () => {
-  it('atouts : seules les améliorations qui changent une bataille ; magenta = règles des niveaux', () => {
-    expect(ATOUTS_CYAN.length).toBeGreaterThan(10);
-    expect(ATOUTS_CYAN.some((s) => s.id === 'e_chest')).toBe(false);
-    expect(ATOUTS_CYAN.some((s) => s.effets.some((e) => e.type === 'roi'))).toBe(true);
-    for (const s of ATOUTS_MAGENTA) expect(() => parseSandbox({ ...toFileObject(newLevel()), ameliorations: [s.id] })).not.toThrow();
-    expect(ATOUTS_MAGENTA.length).toBeLessThanOrEqual(ATOUTS_CYAN.length);
+  it('atouts : seules les améliorations qui changent une bataille ; cyan = règles des niveaux', () => {
+    expect(ATOUTS_JOUEUR.length).toBeGreaterThan(10);
+    expect(ATOUTS_JOUEUR.some((s) => s.id === 'e_chest')).toBe(false);
+    expect(ATOUTS_JOUEUR.some((s) => s.effets.some((e) => e.type === 'roi'))).toBe(true);
+    for (const s of ATOUTS_ENNEMI) expect(() => parseSandbox({ ...toFileObject(newLevel()), ameliorations: [s.id] })).not.toThrow();
+    expect(ATOUTS_ENNEMI.length).toBeLessThanOrEqual(ATOUTS_JOUEUR.length);
   });
 
   it('la bataille d’essai est déterministe et suit les atouts, le terrain et l’objectif', () => {
     const l: SandboxLevel = { ...newLevel(), terrain: [{ type: 'roc', x0: -2, y0: -10, x1: 2, y1: 10 }], objectif: 'aneantir' };
-    const cyan = new Formation(l.zoneJoueur, all());
-    placePlayer(cyan, l.joueur);
-    const run = (lv: SandboxLevel): ReturnType<typeof runBattle> => runBattle(sandboxSetup(cyan, enemyFormation(lv), lv, 'marche'));
+    const magenta = new Formation(l.zoneJoueur, all());
+    placePlayer(magenta, l.joueur);
+    const run = (lv: SandboxLevel): ReturnType<typeof runBattle> => runBattle(sandboxSetup(magenta, enemyFormation(lv), lv, 'marche'));
     const a = run(l);
     const b = run(l);
     expect(a.time).toBe(b.time);
     expect(a.winner).toBe(b.winner);
-    expect(sandboxSetup(cyan, enemyFormation(l), l, 'marche').walls?.rects).toHaveLength(1);
-    // Des atouts magenta (armure, cadence…) font pencher une bataille égale.
-    const strong = { ...l, ameliorations: ATOUTS_MAGENTA.filter((s) => s.branche === 'cercle').map((s) => s.id) };
+    expect(sandboxSetup(magenta, enemyFormation(l), l, 'marche').walls?.rects).toHaveLength(1);
+    // Des atouts cyan (armure, cadence…) font pencher une bataille égale.
+    const strong = { ...l, ameliorations: ATOUTS_ENNEMI.filter((s) => s.branche === 'cercle').map((s) => s.id) };
     const c = run(strong);
-    expect(c.winner).toBe('magenta');
-    const survive = runBattle(sandboxSetup(cyan, enemyFormation(l), { ...l, objectif: 'survivre', dureeMax: 10 }, 'tenir'));
+    expect(c.winner).toBe('ennemi');
+    const survive = runBattle(sandboxSetup(magenta, enemyFormation(l), { ...l, objectif: 'survivre', dureeMax: 10 }, 'tenir'));
     expect(survive.time).toBeLessThanOrEqual(10.1);
   });
 });

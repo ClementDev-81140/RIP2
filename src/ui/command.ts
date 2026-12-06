@@ -2,6 +2,7 @@
 // (CHARGER, TENIR, ALLER ICI) et pouvoirs payés en points de Bataille, visés sur le champ.
 // Les commandes partent au worker ({ type: 'commande' }) et s'appliquent au tick suivant.
 import { pixelScale } from '../render/scale.ts';
+import { COMMAND_COLORS } from '../data/colors.ts';
 import { ORDRES_GROUPE } from '../data/combat.ts';
 import { CIBLE_ARMEE, CIBLE_FORME, COMMANDEMENT, POUVOIRS_IDS, type PouvoirId } from '../data/commandement.ts';
 import { KIND_COUNT, UNITS } from '../data/units.ts';
@@ -44,9 +45,9 @@ export class CommandPanel {
   target = CIBLE_ARMEE;
   armed: Armed = null;
   bataille = 0;
-  /** Groupes cyan vivants : (x, y, nombre) par groupe (dernier instantané). */
+  /** Groupes magenta vivants : (x, y, nombre) par groupe (dernier instantané). */
   private readonly groups = new Float32Array(3 * ORDRES_GROUPE.groupesMax);
-  /** Formes présentes dans l'armée cyan. */
+  /** Formes présentes dans l'armée magenta. */
   private kinds: number[] = [];
   /** Nombre de commandes envoyées (vérifications automatisées). */
   sent = 0;
@@ -305,19 +306,19 @@ export class CommandPanel {
     // Groupe choisi : anneau autour de son centre.
     const t = this.target;
     if (t >= 0 && t < CIBLE_FORME && this.groups[3 * t + 2]! > 0) {
-      this.circle(ctx, this.groups[3 * t]!, this.groups[3 * t + 1]!, 4, 'rgba(120, 240, 255, 0.95)', null);
+      this.circle(ctx, this.groups[3 * t]!, this.groups[3 * t + 1]!, 4, COMMAND_COLORS.groupe, null);
     }
     // Pouvoir armé : zone sous le pointeur.
     if (this.armed && this.armed !== 'aller' && this.hover) {
       const p = COMMANDEMENT.pouvoirs[this.armed];
-      this.circle(ctx, this.hover[0], this.hover[1], p.rayon, 'rgba(255, 220, 120, 0.95)', 'rgba(255, 220, 120, 0.14)');
+      this.circle(ctx, this.hover[0], this.hover[1], p.rayon, COMMAND_COLORS.pouvoir, COMMAND_COLORS.pouvoirFond);
     } else if (this.armed === 'aller' && this.hover) {
-      this.circle(ctx, this.hover[0], this.hover[1], 1.5, 'rgba(120, 240, 255, 0.95)', 'rgba(120, 240, 255, 0.2)');
+      this.circle(ctx, this.hover[0], this.hover[1], 1.5, COMMAND_COLORS.destination, COMMAND_COLORS.destinationFond);
     }
     this.marks = this.marks.filter((m) => m.until > time);
     for (const m of this.marks) {
       const a = Math.max(0, Math.min(1, (m.until - time) / MARK_S));
-      const col = m.kind === 'aller' ? `rgba(120, 240, 255, ${a})` : `rgba(255, 220, 120, ${a})`;
+      const col = m.kind === 'aller' ? `rgba(${COMMAND_COLORS.allerRgb}, ${a})` : `rgba(${COMMAND_COLORS.pouvoirRgb}, ${a})`;
       this.circle(ctx, m.x, m.y, m.r, col, null);
     }
     ctx.restore();

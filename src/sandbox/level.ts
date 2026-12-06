@@ -1,6 +1,6 @@
 // Bac à sable (cahier §8) : niveau édité, format de fichier, validation des fichiers importés, outils
 // du terrain et des zones, armée peinte -> blocs, bataille d'essai du niveau.
-// Le format reprend celui des niveaux de campagne (docs/NIVEAUX.md) et y ajoute l'armée cyan.
+// Le format reprend celui des niveaux de campagne (docs/NIVEAUX.md) et y ajoute l'armée magenta.
 import { BACASABLE, NIVEAU_DEPART } from '../data/bacasable.ts';
 import type { EnemyWave, LevelObjective } from '../data/campaign.ts';
 import { TEAM_ENEMY } from '../data/colors.ts';
@@ -16,24 +16,24 @@ import { Formation } from '../prep/formation.ts';
 import { perksOf } from '../progress/perks.ts';
 import { type BattleSetup, armyFromPlacements } from '../sim/setup.ts';
 
-/** Armée cyan d'un niveau du Bac à sable. */
+/** Armée magenta d'un niveau du Bac à sable. */
 export interface SandboxPlayer {
   readonly ordre: OrderId;
   readonly blocs: readonly EnemyBlock[];
-  /** Position (monde) du Roi cyan, s'il est couronné. */
+  /** Position (monde) du Roi magenta, s'il est couronné. */
   readonly roi: readonly [number, number] | null;
-  /** Atouts (améliorations) de l'armée cyan. */
+  /** Atouts (améliorations) de l'armée magenta. */
   readonly ameliorations: readonly string[];
 }
 
-/** Niveau du Bac à sable : un scénario (armée magenta, champ, zones, terrain, vagues) + l'armée cyan. */
+/** Niveau du Bac à sable : un scénario (armée cyan, champ, zones, terrain, vagues) + l'armée magenta. */
 export interface SandboxLevel extends Scenario {
   readonly champ: Zone;
   readonly zoneJoueur: Zone;
   readonly zoneEnnemie: Zone;
   readonly terrain: readonly WallRect[];
   readonly vagues: readonly EnemyWave[];
-  /** Atouts (améliorations) de l'armée magenta. */
+  /** Atouts (améliorations) de l'armée cyan. */
   readonly ameliorations: readonly string[];
   readonly joueur: SandboxPlayer;
 }
@@ -69,18 +69,18 @@ export function newLevel(nom: string = NIVEAU_DEPART.nom): SandboxLevel {
 
 const HORS_COMBAT = ['aucun', 'or', 'orMaitrise', 'primes', 'reserves', 'capacite', 'debloque'];
 
-/** L'amélioration change-t-elle une bataille du Bac à sable pour l'armée cyan ? (ni or, ni effectifs) */
-export function atoutCyan(s: SkillDef): boolean {
+/** L'amélioration change-t-elle une bataille du Bac à sable pour l'armée magenta ? (ni or, ni effectifs) */
+export function atoutJoueur(s: SkillDef): boolean {
   return s.effets.some((e) => !HORS_COMBAT.includes(e.type));
 }
 
-/** … et pour l'armée magenta ? (mêmes règles que les niveaux de campagne) */
-export function atoutMagenta(s: SkillDef): boolean {
+/** … et pour l'armée cyan ? (mêmes règles que les niveaux de campagne) */
+export function atoutEnnemi(s: SkillDef): boolean {
   return s.effets.length > 0 && !s.effets.some((e) => EFFETS_HORS_ENNEMI.includes(e.type));
 }
 
-export const ATOUTS_CYAN: readonly SkillDef[] = SKILLS.filter(atoutCyan);
-export const ATOUTS_MAGENTA: readonly SkillDef[] = SKILLS.filter(atoutMagenta);
+export const ATOUTS_JOUEUR: readonly SkillDef[] = SKILLS.filter(atoutJoueur);
+export const ATOUTS_ENNEMI: readonly SkillDef[] = SKILLS.filter(atoutEnnemi);
 
 // ---------------------------------------------------------------- fichier : écriture
 
@@ -168,24 +168,24 @@ export function levelProblems(l: Pick<SandboxLevel, 'champ' | 'zoneJoueur' | 'zo
   if (w < mn.largeur || w > mx.largeur) out.push(`champ : largeur ${fr(w)}, attendue entre ${mn.largeur} et ${mx.largeur}`);
   if (h < mn.hauteur || h > mx.hauteur) out.push(`champ : hauteur ${fr(h)}, attendue entre ${mn.hauteur} et ${mx.hauteur}`);
   for (const [z, nom] of [
-    [l.zoneJoueur, 'zone cyan'],
-    [l.zoneEnnemie, 'zone magenta'],
+    [l.zoneJoueur, 'zone magenta'],
+    [l.zoneEnnemie, 'zone cyan'],
   ] as const) {
     if (!inside(z, c)) out.push(`${nom} : elle doit tenir dans le champ`);
     if (z.maxX - z.minX < BACASABLE.zoneMin || z.maxY - z.minY < BACASABLE.zoneMin) out.push(`${nom} : au moins ${BACASABLE.zoneMin} de côté`);
   }
-  if (overlap(l.zoneJoueur, l.zoneEnnemie)) out.push('les zones cyan et magenta se chevauchent');
+  if (overlap(l.zoneJoueur, l.zoneEnnemie)) out.push('les zones magenta et cyan se chevauchent');
   if (l.terrain.length > BACASABLE.terrainMax) out.push(`terrain : ${fr(l.terrain.length)} rectangles, ${BACASABLE.terrainMax} au plus`);
   l.terrain.forEach((r, i) => {
     if (!(r.x1 > r.x0 && r.y1 > r.y0)) out.push(`terrain ${i + 1} : rectangle vide (x1 > x0 et y1 > y0 attendus)`);
     else if (!inside({ minX: r.x0, minY: r.y0, maxX: r.x1, maxY: r.y1 }, c)) out.push(`terrain ${i + 1} : hors du champ`);
   });
   const max = BACASABLE.unitesMax;
-  if (units(l.blocs) > max) out.push(`armée magenta : ${fr(units(l.blocs))} unités, ${fr(max)} au plus`);
+  if (units(l.blocs) > max) out.push(`armée cyan : ${fr(units(l.blocs))} unités, ${fr(max)} au plus`);
   l.vagues.forEach((v, i) => {
     if (units(v.blocs) > max) out.push(`vague ${i + 1} : ${fr(units(v.blocs))} unités, ${fr(max)} au plus`);
   });
-  if (units(l.joueur.blocs) > max) out.push(`armée cyan : ${fr(units(l.joueur.blocs))} unités, ${fr(max)} au plus`);
+  if (units(l.joueur.blocs) > max) out.push(`armée magenta : ${fr(units(l.joueur.blocs))} unités, ${fr(max)} au plus`);
   return out;
 }
 
@@ -205,7 +205,7 @@ function skillList(v: unknown, where: string, ok: (s: SkillDef) => boolean, why:
 
 /**
  * Lit un niveau (objet JSON déjà décodé) : fichier exporté par le Bac à sable (`format`
- * « rip2-niveau ») ou niveau de campagne (docs/NIVEAUX.md, sans armée cyan). Lève une
+ * « rip2-niveau ») ou niveau de campagne (docs/NIVEAUX.md, sans armée magenta). Lève une
  * SandboxFileError au message clair si le fichier est incorrect.
  */
 export function parseSandbox(raw: unknown): SandboxLevel {
@@ -245,19 +245,19 @@ export function parseSandbox(raw: unknown): SandboxLevel {
   if (typeof o.dureeMax === 'number' && (o.dureeMax < BACASABLE.dureeMin || o.dureeMax > BACASABLE.dureeMax)) {
     throw new SandboxFileError(`Fichier invalide : « dureeMax » doit être entre ${BACASABLE.dureeMin} et ${BACASABLE.dureeMax} s`);
   }
-  const main = viaParseLevel({ ...base, blocs: blocs.length > 0 ? blocs : [dummy] }, 'Fichier invalide', 'armée magenta, ');
-  // Armée cyan : mêmes blocs que l'armée magenta.
+  const main = viaParseLevel({ ...base, blocs: blocs.length > 0 ? blocs : [dummy] }, 'Fichier invalide', 'armée cyan, ');
+  // Armée magenta : mêmes blocs que l'armée cyan.
   const jr = o.joueur;
   if (jr !== undefined && (typeof jr !== 'object' || jr === null || Array.isArray(jr))) throw new SandboxFileError('Fichier invalide : « joueur » doit être un objet');
   const j = (jr ?? {}) as Record<string, unknown>;
-  if (j.blocs !== undefined && !Array.isArray(j.blocs)) throw new SandboxFileError('Fichier invalide, armée cyan : « blocs » doit être une liste');
+  if (j.blocs !== undefined && !Array.isArray(j.blocs)) throw new SandboxFileError('Fichier invalide, armée magenta : « blocs » doit être une liste');
   const jb = (j.blocs as unknown[] | undefined) ?? [];
-  const cyan = viaParseLevel({ ...base, vagues: undefined, ameliorations: undefined, ordre: j.ordre ?? 'marche', blocs: jb.length > 0 ? jb : [dummy] }, 'Fichier invalide, armée cyan', '');
+  const magenta = viaParseLevel({ ...base, vagues: undefined, ameliorations: undefined, ordre: j.ordre ?? 'marche', blocs: jb.length > 0 ? jb : [dummy] }, 'Fichier invalide, armée magenta', '');
   let roi: [number, number] | null = null;
   if (j.roi !== undefined && j.roi !== null) {
     const r = j.roi;
     if (!Array.isArray(r) || r.length !== 2 || !r.every((v) => typeof v === 'number' && Number.isFinite(v))) {
-      throw new SandboxFileError('Fichier invalide, armée cyan : « roi » doit être une position [x, y]');
+      throw new SandboxFileError('Fichier invalide, armée magenta : « roi » doit être une position [x, y]');
     }
     roi = [r[0] as number, r[1] as number];
   }
@@ -278,10 +278,10 @@ export function parseSandbox(raw: unknown): SandboxLevel {
     vagues: main.vagues ?? [],
     ameliorations: main.ameliorations ? [...main.ameliorations] : [],
     joueur: {
-      ordre: cyan.ordre,
-      blocs: jb.length > 0 ? cyan.blocs : [],
+      ordre: magenta.ordre,
+      blocs: jb.length > 0 ? magenta.blocs : [],
       roi,
-      ameliorations: skillList(j.ameliorations, 'armée cyan, ameliorations', atoutCyan, 'ne change rien en bataille (or ou effectifs)'),
+      ameliorations: skillList(j.ameliorations, 'armée magenta, ameliorations', atoutJoueur, 'ne change rien en bataille (or ou effectifs)'),
     },
   };
   const problems = levelProblems(level);
@@ -377,7 +377,7 @@ export function blockCounts(blocs: readonly EnemyBlock[]): number[] {
   return out;
 }
 
-/** Pose l'armée cyan d'un niveau dans une formation (vidée) ; renvoie les unités qui n'ont pas trouvé place. */
+/** Pose l'armée magenta d'un niveau dans une formation (vidée) ; renvoie les unités qui n'ont pas trouvé place. */
 export function placePlayer(f: Formation, p: SandboxPlayer): number {
   f.clear();
   const wanted = placeBlocks(f, p.blocs);
@@ -443,7 +443,7 @@ export function snapZone(champ: Zone, other: Zone, ax: number, ay: number, bx: n
     maxY: Math.min(champ.maxY, Math.ceil(Math.max(ay, by))),
   };
   if (z.maxX - z.minX < BACASABLE.zoneMin || z.maxY - z.minY < BACASABLE.zoneMin) return `Zone trop petite : au moins ${BACASABLE.zoneMin} × ${BACASABLE.zoneMin}`;
-  if (overlap(z, other)) return 'Les zones cyan et magenta ne peuvent pas se chevaucher';
+  if (overlap(z, other)) return 'Les zones magenta et cyan ne peuvent pas se chevaucher';
   return z;
 }
 
@@ -476,28 +476,28 @@ export function resizeField(l: SandboxLevel, largeur: number, hauteur: number): 
 
 // ---------------------------------------------------------------- bataille
 
-/** Bataille d'essai du niveau : armée cyan peinte (atouts cyan) contre l'armée, le terrain et les vagues du niveau. */
+/** Bataille d'essai du niveau : armée magenta peinte (atouts magenta) contre l'armée, le terrain et les vagues du niveau. */
 export function sandboxSetup(player: Formation, enemy: Formation, l: SandboxLevel, playerOrder: OrderId): BattleSetup {
-  const cyan = perksOf(l.joueur.ameliorations);
-  const magenta = l.ameliorations.length > 0 ? perksOf(l.ameliorations).mods : null;
+  const magenta = perksOf(l.joueur.ameliorations);
+  const cyan = l.ameliorations.length > 0 ? perksOf(l.ameliorations).mods : null;
   const a = player.toPlacements();
   const waves = placedWaves(l);
   return {
     seed: BACASABLE.graine,
     maxTime: l.dureeMax,
     field: l.champ,
-    mods: [cyan.mods, magenta],
+    mods: [magenta.mods, cyan],
     ...(l.terrain.length > 0 ? { walls: { rects: l.terrain, owner: TEAM_ENEMY } } : {}),
     ...(waves.length > 0 ? { waves: waveSetups(waves) } : {}),
     ...(l.objectif === 'survivre' ? { survive: true } : {}),
     armies: [
-      { ...armyFromPlacements(a.placements, orderCode(playerOrder), cyan.roi ? a.king : -1), groups: a.groups, unitGroups: a.unitGroups },
+      { ...armyFromPlacements(a.placements, orderCode(playerOrder), magenta.roi ? a.king : -1), groups: a.groups, unitGroups: a.unitGroups },
       enemyArmy(enemy, l.ordre),
     ],
   };
 }
 
-/** Le Roi cyan est-il permis ? (atout « Général » ou tout atout qui donne le Roi) */
+/** Le Roi magenta est-il permis ? (atout « Général » ou tout atout qui donne le Roi) */
 export function kingAllowed(l: SandboxLevel): boolean {
   return perksOf(l.joueur.ameliorations).roi;
 }

@@ -201,11 +201,11 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
   groupe au toucher et le calque (groupe choisi, zone du pouvoir visé).
 
 ## Bac à sable (étape 7)
-- `src/sandbox/level.ts` : `SandboxLevel` (un `Scenario` + armée cyan `joueur`, atouts des deux
+- `src/sandbox/level.ts` : `SandboxLevel` (un `Scenario` + armée magenta `joueur`, atouts des deux
   armées), fichier `rip2-niveau` (`toFileText`, `parseSandboxText` qui passe par `parseLevel` pour
   les champs communs, `levelProblems`), édition pure (`paintTerrain` / `eraseTerrain` découpent les
   rectangles, `snapZone`, `resizeField`, `placePlayer`) et `sandboxSetup` (graine
-  `BACASABLE.graine`, atouts cyan et magenta). Testé dans `tests/bacasable.test.ts`.
+  `BACASABLE.graine`, atouts magenta et cyan). Testé dans `tests/bacasable.test.ts`.
 - `src/sandbox/unlock.ts` : formes rencontrées (`setupShapes` sur le `BattleSetup` de chaque bataille
   hors Bac à sable, au lancement), `src/sandbox/storage.ts` : niveaux enregistrés. Seules les clés
   `BACASABLE_STOCKAGE` sont lues ou écrites ; un test vérifie que les sources du Bac à sable
@@ -237,6 +237,9 @@ dist/       Version construite, commitée : servie telle quelle par le Raspberry
 
 ## Règles à garder
 - Toute valeur d'équilibrage ou de couleur va dans `src/data/`.
-- Cyan `#00E5FF` = joueur, magenta `#FF2BD6` = ennemi.
+- Magenta `#FF2BD6` = joueur, cyan `#00E5FF` = ennemi, cyan = interface. Valeurs dans
+  `src/data/colors.ts` (`TEAM_COLORS`, `UI_COLORS`, calques dérivés par `tint`) ; `src/ui/theme.ts`
+  les recopie dans les variables CSS `--joueur`, `--ennemi`, `--accent` au démarrage. Dans le code :
+  `joueur` / `ennemi` (`Winner`, `PHASE_VICTOIRE_JOUEUR`, classes `.joueur`), jamais une couleur.
 - Pas de CDN, de police distante, de service worker ni d'API réservée au HTTPS. `base: './'`.
 - Après toute modification : `npm run typecheck && npm test && npm run build`, puis commiter `dist/`.

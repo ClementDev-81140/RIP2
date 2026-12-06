@@ -25,8 +25,8 @@ export const NO_GROUP = 255;
 
 /** État de la bataille (en-tête des instantanés). */
 export const PHASE_EN_COURS = 0;
-export const PHASE_VICTOIRE_CYAN = 1;
-export const PHASE_VICTOIRE_MAGENTA = 2;
+export const PHASE_VICTOIRE_JOUEUR = 1;
+export const PHASE_VICTOIRE_ENNEMI = 2;
 export const PHASE_EGALITE = 3;
 
 /**

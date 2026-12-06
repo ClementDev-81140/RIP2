@@ -51,7 +51,7 @@ import {
 import { formatDuelQuery, parseDuelQuery } from './sim/duelspec.ts';
 import { type BattleSetup, demoSetup, duelSetup, setupUnitCount } from './sim/setup.ts';
 import { wallCells } from './sim/walls.ts';
-import { PHASE_EGALITE, PHASE_EN_COURS, PHASE_VICTOIRE_CYAN, PHASE_VICTOIRE_MAGENTA } from './sim/world.ts';
+import { PHASE_EGALITE, PHASE_EN_COURS, PHASE_VICTOIRE_JOUEUR, PHASE_VICTOIRE_ENNEMI } from './sim/world.ts';
 import { CampaignScreen, starIcons } from './ui/campaign.ts';
 import { CommandPanel } from './ui/command.ts';
 import { ModesScreen } from './ui/modes.ts';
@@ -68,6 +68,10 @@ import { Achievements, type BattleFacts, type ProgressFacts } from './progress/s
 import { pixelScale, setRenderQuality } from './render/scale.ts';
 import { SoundEngine } from './ui/audio.ts';
 import { OptionsScreen } from './ui/options.ts';
+import { applyUiColors } from './ui/theme.ts';
+
+// Couleurs d'équipe et d'interface du CSS tirées de src/data/colors.ts, avant tout affichage.
+applyUiColors();
 
 /** Écran courant : préparation, combat issu de la préparation, duel de test, banc d'essai. */
 export type AppMode = 'preparation' | 'combat' | 'duel' | 'banc';
@@ -96,7 +100,7 @@ declare global {
       /** Préparation : unités placées par forme, Roi, effectif ennemi, outil, bataille d'essai. */
       placed: number[];
       king: boolean;
-      /** Position (monde) du Roi cyan en préparation. */
+      /** Position (monde) du Roi magenta en préparation. */
       kingAt: [number, number] | null;
       enemy: number;
       tool: string;
@@ -116,8 +120,8 @@ declare global {
       reserveLeft: number;
       /** Vagues ennemies encore à venir. */
       wavesLeft: number;
-      /** Unités cyan vivantes sur le champ (dernier instantané). */
-      cyan: number;
+      /** Unités magenta vivantes sur le champ (dernier instantané). */
+      magenta: number;
       /** Or gagné par la dernière bataille de campagne (null si aucune). */
       lastGold: number | null;
       lastNotes: string;
@@ -131,7 +135,7 @@ declare global {
       target: number;
       /** Puzzles et défis réussis (progrès des modes, clé à part). */
       solved: { tactique: number; rassemblement: number };
-      /** Bac à sable : éditeur ouvert, outil, terrain, unités magenta, niveaux enregistrés, formes débloquées, nom. */
+      /** Bac à sable : éditeur ouvert, outil, terrain, unités cyan, niveaux enregistrés, formes débloquées, nom. */
       bacasable: { editor: boolean; tool: string; terrain: number; enemy: number; levels: number; unlocked: string[]; name: string };
       /** Étape 8 : options en vigueur, son (état du contexte, sons joués), succès obtenus, secousse, chutes de Roi. */
       options: Options;
@@ -318,7 +322,7 @@ function start(): void {
     wallIntegrity: 1,
     reserveLeft: 0,
     wavesLeft: 0,
-    cyan: 0,
+    magenta: 0,
     lastGold: null,
     lastNotes: '',
     jeu: 'campagne',
@@ -356,7 +360,7 @@ function start(): void {
     state.walls = cells.length;
     state.wallIntegrity = 1;
   };
-  /** Unités de la réserve cyan déjà déployées (comptées dans l'effectif de départ). */
+  /** Unités de la réserve magenta déjà déployées (comptées dans l'effectif de départ). */
   const syncSandboxState = (): void => {
     if (!sandbox) return;
     state.bacasable = {
@@ -486,8 +490,8 @@ function start(): void {
   const bannerDetail = $('bandeau-detail');
   const PHASE_TEXT: Record<number, string> = {
     [PHASE_EN_COURS]: 'en cours',
-    [PHASE_VICTOIRE_CYAN]: 'victoire cyan',
-    [PHASE_VICTOIRE_MAGENTA]: 'victoire magenta',
+    [PHASE_VICTOIRE_JOUEUR]: 'victoire magenta',
+    [PHASE_VICTOIRE_ENNEMI]: 'victoire cyan',
     [PHASE_EGALITE]: 'égalité',
   };
   let endShown = false;
@@ -498,8 +502,8 @@ function start(): void {
     const s0 = snap[H_START_VALUE0]!;
     const s1 = snap[H_START_VALUE1]!;
     bannerTitle.textContent =
-      phase === PHASE_VICTOIRE_CYAN ? 'Victoire cyan' : phase === PHASE_VICTOIRE_MAGENTA ? 'Victoire magenta' : 'Égalité';
-    bannerTitle.className = `bandeau-titre ${phase === PHASE_VICTOIRE_CYAN ? 'cyan' : phase === PHASE_VICTOIRE_MAGENTA ? 'magenta' : ''}`;
+      phase === PHASE_VICTOIRE_JOUEUR ? 'Victoire magenta' : phase === PHASE_VICTOIRE_ENNEMI ? 'Victoire cyan' : 'Égalité';
+    bannerTitle.className = `bandeau-titre ${phase === PHASE_VICTOIRE_JOUEUR ? 'joueur' : phase === PHASE_VICTOIRE_ENNEMI ? 'ennemi' : ''}`;
     const pct = (v: number, s: number): string => (s > 0 ? `${fr((100 * v) / s)} %` : '–');
     bannerDetail.replaceChildren();
     const line = (cls: string, text: string): void => {
@@ -509,8 +513,8 @@ function start(): void {
       bannerDetail.append(d);
     };
     line('', `Durée : ${fr(snap[H_BATTLE_TIME]!, 1)} s`);
-    line('cyan', `Cyan : ${fr(snap[H_TEAM0]!)} survivants · valeur restante ${fr(v0)} / ${fr(s0)} or (${pct(v0, s0)})`);
-    line('magenta', `Magenta : ${fr(snap[H_TEAM1]!)} survivants · valeur restante ${fr(v1)} / ${fr(s1)} or (${pct(v1, s1)})`);
+    line('joueur', `Magenta : ${fr(snap[H_TEAM0]!)} survivants · valeur restante ${fr(v0)} / ${fr(s0)} or (${pct(v0, s0)})`);
+    line('ennemi', `Cyan : ${fr(snap[H_TEAM1]!)} survivants · valeur restante ${fr(v1)} / ${fr(s1)} or (${pct(v1, s1)})`);
     banner.hidden = false;
   };
 
@@ -529,10 +533,10 @@ function start(): void {
     kingAlive: boolean | null;
   }, reward: Reward | null = null, modeRecord: { first: boolean; best: number | null } | null = null): void => {
     const title = $('resultat-titre');
-    const won = r.phase === PHASE_VICTOIRE_CYAN;
-    const lost = r.phase === PHASE_VICTOIRE_MAGENTA;
+    const won = r.phase === PHASE_VICTOIRE_JOUEUR;
+    const lost = r.phase === PHASE_VICTOIRE_ENNEMI;
     title.textContent = won ? 'VICTOIRE' : lost ? 'DÉFAITE' : 'ÉGALITÉ';
-    title.className = `resultat-titre ${won ? 'cyan' : lost ? 'magenta' : ''}`;
+    title.className = `resultat-titre ${won ? 'joueur' : lost ? 'ennemi' : ''}`;
     const sc = modes?.scenario ?? null;
     const sbx = sandbox?.isActive ? sandbox.level : null;
     const lvl = sc || sbx ? null : (campaign?.level ?? null);
@@ -554,15 +558,15 @@ function start(): void {
       if (cls) dd.className = cls;
       stats.append(dt, dd);
     };
-    row('Ennemis vaincus', `${fr(r.start1 - r.alive1)} / ${fr(r.start1)} · ${fr(r.s1 - r.v1)} / ${fr(r.s1)} or`, 'magenta');
-    row('Pertes', `${fr(r.start0 - r.alive0)} / ${fr(r.start0)} · ${fr(r.s0 - r.v0)} / ${fr(r.s0)} or`, 'cyan');
-    row('Survivants', `${fr(r.alive0)} cyan · ${fr(r.alive1)} magenta`);
+    row('Ennemis vaincus', `${fr(r.start1 - r.alive1)} / ${fr(r.start1)} · ${fr(r.s1 - r.v1)} / ${fr(r.s1)} or`, 'ennemi');
+    row('Pertes', `${fr(r.start0 - r.alive0)} / ${fr(r.start0)} · ${fr(r.s0 - r.v0)} / ${fr(r.s0)} or`, 'joueur');
+    row('Survivants', `${fr(r.alive0)} magenta · ${fr(r.alive1)} cyan`);
     if (r.kingAlive !== null) row('Roi', r.kingAlive ? 'en vie' : 'tombé');
     if (reward && campaign) {
       const notes = [reward.notes.decisive ? 'DÉCISIVE' : '', reward.notes.heroique ? 'HÉROÏQUE' : '', reward.notes.maitrise ? 'MAÎTRISÉ' : '']
         .filter(Boolean)
         .join(' · ');
-      row('Notes', notes || (won ? 'aucune' : '–'), notes ? 'cyan' : '');
+      row('Notes', notes || (won ? 'aucune' : '–'), notes ? 'joueur' : '');
       const parts = [`${fr(reward.part * 100, reward.part < 0.1 ? 1 : 0)} % de ${fr(reward.valeurTuee)} or tués`];
       if (reward.prime > 0) parts.push(`prime ${fr(reward.prime)} or`);
       let detail = parts.join(' + ');
@@ -579,7 +583,7 @@ function start(): void {
       state.lastGold = reward.total;
       state.lastNotes = notes;
     } else if (sc && modeRecord) {
-      row(jeu === 'tactique' ? 'Puzzle' : 'Défi', won ? (modeRecord.first ? 'réussi pour la première fois ✓' : 'réussi ✓') : 'à retenter', won ? 'cyan' : '');
+      row(jeu === 'tactique' ? 'Puzzle' : 'Défi', won ? (modeRecord.first ? 'réussi pour la première fois ✓' : 'réussi ✓') : 'à retenter', won ? 'joueur' : '');
       if (modeRecord.best !== null) row('Record', `${fr(modeRecord.best, 1)} s`);
       row('Campagne', 'sauvegarde non modifiée');
     } else if (sbx) {
@@ -651,12 +655,12 @@ function start(): void {
         if (a0 !== prevTeam0 || a1 !== prevTeam1 || phase !== PHASE_EN_COURS) {
           prevTeam0 = a0;
           prevTeam1 = a1;
-          $('cpt-joueur').textContent = `Cyan : ${fr(a0)} / ${fr(start0)}`;
-          $('cpt-ennemi').textContent = `Magenta : ${fr(a1)} / ${fr(start1)}`;
+          $('cpt-joueur').textContent = `Magenta : ${fr(a0)} / ${fr(start0)}`;
+          $('cpt-ennemi').textContent = `Cyan : ${fr(a1)} / ${fr(start1)}`;
           $('cpt-valeur-joueur').textContent = `${fr(snap[H_VALUE0]!)} or`;
           const tot = a0 + a1;
-          $('cpt-barre-cyan').style.width = `${tot > 0 ? (100 * a0) / tot : 50}%`;
-          $('cpt-barre-magenta').style.width = `${tot > 0 ? (100 * a1) / tot : 50}%`;
+          $('cpt-barre-joueur').style.width = `${tot > 0 ? (100 * a0) / tot : 50}%`;
+          $('cpt-barre-ennemi').style.width = `${tot > 0 ? (100 * a1) / tot : 50}%`;
         }
         const title = mode === 'combat' ? prep.battle.nom : 'Duel de test';
         // Vagues à venir et objectif « tenir » : le chronomètre utile est affiché.
@@ -679,12 +683,12 @@ function start(): void {
       state.wallIntegrity = renderer.walls.integrity;
       if (phase !== PHASE_EN_COURS && !endShown && !bench) {
         endShown = true;
-        // Fin de bataille (étape 8) : salve de l'armée gagnante, son du résultat (du point de vue cyan).
-        if (phase === PHASE_VICTOIRE_CYAN || phase === PHASE_VICTOIRE_MAGENTA) renderer.effects.victory(snap, phase === PHASE_VICTOIRE_CYAN ? 0 : 1);
-        sound.play(phase === PHASE_VICTOIRE_CYAN ? 'victoire' : phase === PHASE_VICTOIRE_MAGENTA ? 'defaite' : 'egalite');
+        // Fin de bataille (étape 8) : salve de l'armée gagnante, son du résultat (du point de vue magenta).
+        if (phase === PHASE_VICTOIRE_JOUEUR || phase === PHASE_VICTOIRE_ENNEMI) renderer.effects.victory(snap, phase === PHASE_VICTOIRE_JOUEUR ? 0 : 1);
+        sound.play(phase === PHASE_VICTOIRE_JOUEUR ? 'victoire' : phase === PHASE_VICTOIRE_ENNEMI ? 'defaite' : 'egalite');
         if (mode === 'duel') showBanner(snap);
         else if (mode === 'combat') {
-          // Roi du joueur encore en vie ? (drapeau Roi sur un Cercle cyan, en tête des instances)
+          // Roi du joueur encore en vie ? (drapeau Roi sur un Cercle magenta, en tête des instances)
           let kingAlive: boolean | null = null;
           if (setup?.armies[0].king) {
             kingAlive = false;
@@ -713,14 +717,14 @@ function start(): void {
           // Campagne : or, notes et fiche du niveau, enregistrés tout de suite (même si l'on quitte avant le résultat).
           let reward: Reward | null = null;
           // Tactique, Rassemblement : seul le progrès des modes est noté (jamais la sauvegarde de campagne).
-          const modeRecord = modes?.scenario ? modes.recordResult(phase === PHASE_VICTOIRE_CYAN, r.time) : null;
+          const modeRecord = modes?.scenario ? modes.recordResult(phase === PHASE_VICTOIRE_JOUEUR, r.time) : null;
           if (modeRecord) syncCampaignState();
           if (campaign?.level && !modes?.scenario && jeu === 'campagne') {
             const pertes: number[] = [];
             for (let k = 0; k < KIND_COUNT; k++) pertes.push(snap[H_LOSSES + TEAM_ENEMY * KIND_COUNT + k]!);
             const reserveUsed = reserveAtStart.some((n) => n > 0) && snap[H_RESERVE_LEFT]! === 0;
             const o: BattleOutcome = {
-              victoire: phase === PHASE_VICTOIRE_CYAN,
+              victoire: phase === PHASE_VICTOIRE_JOUEUR,
               temps: r.time,
               valeurDepart: r.s0 + (reserveUsed ? armyGold(reserveAtStart) : 0),
               valeurFin: r.v0,
@@ -734,7 +738,7 @@ function start(): void {
           const lvlNow = sandbox?.isActive || modes?.scenario ? null : (campaign?.level ?? null);
           const facts: BattleFacts = {
             jeu,
-            victoire: phase === PHASE_VICTOIRE_CYAN,
+            victoire: phase === PHASE_VICTOIRE_JOUEUR,
             ennemisVaincus: Math.max(0, r.start1 - r.alive1),
             departJoueur: r.start0,
             pertes: Math.max(0, r.start0 - r.alive0),
@@ -755,7 +759,7 @@ function start(): void {
       lastSnapshotAt = performance.now();
       state.snapshots++;
       hud.setCounts(snap[H_COUNT]!, snap[H_TEAM0]!, snap[H_TEAM1]!);
-      state.cyan = snap[H_TEAM0]!;
+      state.magenta = snap[H_TEAM0]!;
       const steps = snap[H_STEPS]!;
       hud.onSnapshot(snap[H_SIM_MS]!, steps, snap[H_TICK]!, snap[H_SIM_TIME]!);
       bench?.onSnapshot(snap[H_SIM_MS]!, steps, snap[H_DROPPED]!, snap[H_TICK]!, snap[H_SIM_TIME]!);

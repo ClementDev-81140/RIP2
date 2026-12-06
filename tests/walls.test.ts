@@ -13,13 +13,13 @@ import { WALL_MUR, WALL_PORTE, wallCells } from '../src/sim/walls.ts';
 const k = kindIndex;
 const FIELD = { minX: -40, minY: -30, maxX: 40, maxY: 30 };
 
-function setup(cyan: number[], magenta: number[], orders: [number, number], rects: readonly WallRect[], owner = 1): BattleSetup {
+function setup(magenta: number[], cyan: number[], orders: [number, number], rects: readonly WallRect[], owner = 1): BattleSetup {
   return {
     seed: 11,
     maxTime: 0,
     field: FIELD,
     walls: { rects, owner },
-    armies: [armyFromPlacements(cyan, orders[0], -1), armyFromPlacements(magenta, orders[1], -1)],
+    armies: [armyFromPlacements(magenta, orders[0], -1), armyFromPlacements(cyan, orders[1], -1)],
   };
 }
 
@@ -132,9 +132,9 @@ describe('Murs : navigation et collisions', () => {
       { type: 'mur', x0: 0, y0: -30, x1: 2, y1: 30 },
       { type: 'porte', x0: 0, y0: -4, x1: 2, y1: 4 },
     ];
-    const cyan: number[] = [];
-    for (let i = 0; i < 30; i++) cyan.push(k('cercle'), -10 - (i % 5), -6 + Math.floor(i / 5) * 2);
-    const e = SimEngine.fromSetup(setup(cyan, [k('cercle'), 20, 0], [ORDER_MARCHE, ORDER_TENIR], rects));
+    const magenta: number[] = [];
+    for (let i = 0; i < 30; i++) magenta.push(k('cercle'), -10 - (i % 5), -6 + Math.floor(i / 5) * 2);
+    const e = SimEngine.fromSetup(setup(magenta, [k('cercle'), 20, 0], [ORDER_MARCHE, ORDER_TENIR], rects));
     const { insideSolid } = play(e, 30);
     const g = hpOf(e, WALL_PORTE);
     const m = hpOf(e, WALL_MUR);

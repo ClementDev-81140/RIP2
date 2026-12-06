@@ -20,13 +20,13 @@
       <div id="compteur" class="panel">
         <div id="cpt-titre" class="cpt-titre"></div>
         <div class="cpt-ligne">
-          <span id="cpt-joueur" class="cyan"></span>
+          <span id="cpt-joueur" class="joueur"></span>
           <span id="cpt-valeur-joueur" class="cpt-valeur"></span>
           <span class="cpt-contre">contre</span>
-          <span id="cpt-ennemi" class="magenta"></span>
+          <span id="cpt-ennemi" class="ennemi"></span>
         </div>
         <div id="cpt-barre" class="cpt-barre seul-combat" aria-hidden="true">
-          <span id="cpt-barre-cyan"></span><span id="cpt-barre-magenta"></span>
+          <span id="cpt-barre-joueur"></span><span id="cpt-barre-ennemi"></span>
         </div>
       </div>
 
@@ -52,7 +52,7 @@
       <div class="ligne"><span class="cle">Images/s</span><span id="hud-fps" class="val">–</span></div>
       <div class="ligne"><span class="cle">Unités</span><span id="hud-unites" class="val">–</span></div>
       <div class="ligne equipes">
-        <span class="cyan" id="hud-cyan">–</span><span class="sep">·</span><span class="magenta" id="hud-magenta">–</span>
+        <span class="joueur" id="hud-joueur">–</span><span class="sep">·</span><span class="ennemi" id="hud-ennemi">–</span>
       </div>
       <div class="ligne"><span class="cle">Bataille</span><span id="hud-bataille" class="val">–</span></div>
       <div class="ligne"><span class="cle">Ordres</span><span id="hud-ordres" class="val">–</span></div>
@@ -144,7 +144,7 @@
           <div class="dock-rang">
             <button id="btn-formations" type="button" title="Enregistrer ou charger une formation">FORMATIONS</button>
             <button id="btn-sauvegarde" type="button" class="seul-campagne" title="Sauvegarde de la campagne : exporter, importer, nouvelle campagne">SAUVEGARDE</button>
-            <button id="btn-editeur" type="button" class="seul-bacasable" aria-pressed="false" title="Bac à sable : éditeur du terrain, des zones, du champ et de l'armée magenta">ÉDITEUR</button>
+            <button id="btn-editeur" type="button" class="seul-bacasable" aria-pressed="false" title="Bac à sable : éditeur du terrain, des zones, du champ et de l'armée cyan">ÉDITEUR</button>
           </div>
         </div>
         </div>
@@ -189,7 +189,7 @@
         <button type="button" data-vitesse="2" title="Vitesse double (2)">x2</button>
         <button type="button" data-vitesse="4" title="Vitesse quadruple (3)">x4</button>
       </div>
-      <button id="btn-renforts" type="button" class="renforts" hidden title="Déployer la réserve : cliquer ensuite sur le champ, dans la zone cyan">Renforts</button>
+      <button id="btn-renforts" type="button" class="renforts" hidden title="Déployer la réserve : cliquer ensuite sur le champ, dans la zone magenta">Renforts</button>
       <button id="btn-recommencer" type="button" title="Retour à la préparation, formation conservée (R)">Recommencer</button>
       <button id="btn-preparation" type="button" class="seul-duel" title="Revenir à l'écran de préparation">Préparation</button>
     </div>
@@ -309,21 +309,21 @@
     <div id="editeur" class="panel editeur seul-prep seul-bacasable" role="region" aria-label="Éditeur de niveaux" hidden>
       <div class="titre-ligne">
         <div class="titre">Éditeur</div>
-        <button id="ed-fermer" type="button" class="fermer" aria-label="Fermer l'éditeur" title="Fermer l'éditeur : retour à l'armée cyan (Échap)">×</button>
+        <button id="ed-fermer" type="button" class="fermer" aria-label="Fermer l'éditeur" title="Fermer l'éditeur : retour à l'armée magenta (Échap)">×</button>
       </div>
       <div id="ed-outils" class="ed-outils" role="radiogroup" aria-label="Outil de l'éditeur"></div>
       <p id="ed-aide" class="ordres-aide ed-aide" aria-live="polite"></p>
       <div id="ed-pinceau" class="ed-bloc" hidden>
-        <div id="ed-formes" class="ed-formes" role="radiogroup" aria-label="Forme du pinceau magenta"></div>
+        <div id="ed-formes" class="ed-formes" role="radiogroup" aria-label="Forme du pinceau cyan"></div>
         <label class="ed-ligne">Unités par coup <input id="ed-taille" type="number" step="1" inputmode="numeric" /></label>
       </div>
       <div class="ed-bloc">
-        <div class="ed-ligne"><span class="magenta">Armée magenta</span>
-          <span class="groupe" role="group" aria-label="Ordre de l'armée magenta">
-            <button id="ed-marche" type="button" title="L'armée magenta avance">MARCHE</button>
-            <button id="ed-tenir" type="button" title="L'armée magenta garde sa place">TENIR</button>
+        <div class="ed-ligne"><span class="ennemi">Armée cyan</span>
+          <span class="groupe" role="group" aria-label="Ordre de l'armée cyan">
+            <button id="ed-marche" type="button" title="L'armée cyan avance">MARCHE</button>
+            <button id="ed-tenir" type="button" title="L'armée cyan garde sa place">TENIR</button>
           </span>
-          <label title="Couronne le Cercle magenta le plus central"><input id="ed-roi" type="checkbox" /> Roi</label>
+          <label title="Couronne le Cercle cyan le plus central"><input id="ed-roi" type="checkbox" /> Roi</label>
         </div>
         <div class="ed-ligne">Champ
           <input id="ed-largeur" type="number" inputmode="numeric" aria-label="Largeur du champ" /> ×
@@ -340,7 +340,7 @@
       <div class="actions gauche">
         <button id="ed-annuler" type="button" title="Annuler la dernière modification de l'éditeur (Ctrl+Z)">Annuler</button>
         <button id="ed-vider-terrain" type="button" title="Retirer tout le terrain">Effacer le terrain</button>
-        <button id="ed-vider-ennemi" type="button" title="Retirer toute l'armée magenta">Effacer le magenta</button>
+        <button id="ed-vider-ennemi" type="button" title="Retirer toute l'armée cyan">Effacer le cyan</button>
       </div>
       <p id="ed-resume" class="petit"></p>
     </div>
@@ -351,12 +351,12 @@
         <span id="atouts-compte" class="arbre-infos"></span>
         <button type="button" class="fermer" data-fermer="atouts" aria-label="Fermer">×</button>
       </div>
-      <p class="petit">Les améliorations qui changent une bataille, pour chaque armée de ce niveau. Ici, ni or ni prérequis : cochez librement. Le Roi cyan demande « Général ».</p>
+      <p class="petit">Les améliorations qui changent une bataille, pour chaque armée de ce niveau. Ici, ni or ni prérequis : cochez librement. Le Roi magenta demande « Général ».</p>
       <div class="actions gauche">
-        <button id="atouts-cyan-tout" type="button" class="cyan">Tout cyan</button>
-        <button id="atouts-cyan-rien" type="button">Aucun cyan</button>
-        <button id="atouts-magenta-tout" type="button" class="magenta">Tout magenta</button>
-        <button id="atouts-magenta-rien" type="button">Aucun magenta</button>
+        <button id="atouts-joueur-tout" type="button" class="joueur">Tout magenta</button>
+        <button id="atouts-joueur-rien" type="button">Aucun magenta</button>
+        <button id="atouts-ennemi-tout" type="button" class="ennemi">Tout cyan</button>
+        <button id="atouts-ennemi-rien" type="button">Aucun cyan</button>
       </div>
       <div id="atouts-liste" class="liste"></div>
     </div>

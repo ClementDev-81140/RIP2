@@ -1,6 +1,6 @@
 // Simulateur sans affichage.
 //
-//   npm run sim -- --cyan triangle:100 --magenta carre:100 [--ordres marche,tenir] [--roi 1,0]
+//   npm run sim -- --magenta triangle:100 --cyan carre:100 [--ordres marche,tenir] [--roi 1,0]
 //                  [--graine 1] [--repetitions 5]
 //   npm run sim -- --rapport [--budget 3000] [--graines 2] [--sortie fichier.md]
 //
@@ -21,24 +21,24 @@ function arg(name: string): string | undefined {
 }
 const has = (name: string): boolean => process.argv.includes(`--${name}`);
 const fr = (v: number, d = 0): string => v.toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: d });
-const WINNER = { cyan: 'victoire cyan', magenta: 'victoire magenta', egalite: 'égalité' } as const;
+const WINNER = { joueur: 'victoire magenta (joueur)', ennemi: 'victoire cyan (ennemi)', egalite: 'égalité' } as const;
 
 function describe(r: BattleResult): string {
   return (
     `${WINNER[r.winner]} en ${fr(r.time, 1)} s · ` +
-    `cyan ${r.alive[0]} survivants (${fr(r.value[0])}/${fr(r.startValue[0])} or) · ` +
-    `magenta ${r.alive[1]} survivants (${fr(r.value[1])}/${fr(r.startValue[1])} or)`
+    `magenta ${r.alive[0]} survivants (${fr(r.value[0])}/${fr(r.startValue[0])} or) · ` +
+    `cyan ${r.alive[1]} survivants (${fr(r.value[1])}/${fr(r.startValue[1])} or)`
   );
 }
 
 function duel(): void {
-  const cyan = arg('cyan');
-  const magenta = arg('magenta');
-  if (!cyan || !magenta) {
+  const magenta = arg('joueur');
+  const cyan = arg('ennemi');
+  if (!magenta || !cyan) {
     console.log(
       [
         'Simulateur RIP2 sans affichage',
-        '  npm run sim -- --cyan triangle:100 --magenta carre:100 [--ordres marche,tenir] [--roi 1,0] [--graine 1] [--repetitions 5]',
+        '  npm run sim -- --joueur triangle:100 --ennemi carre:100 [--ordres marche,tenir] [--roi 1,0] [--graine 1] [--repetitions 5]',
         '  npm run sim -- --rapport [--budget 3000] [--graines 2] [--sortie docs/EQUILIBRE.md]',
         `Formes : ${UNITS.map((u) => u.id).join(', ')}`,
       ].join('\n'),
@@ -47,13 +47,13 @@ function duel(): void {
   }
   const orders = (arg('ordres') ?? 'marche,marche').split(',');
   const kings = (arg('roi') ?? '0,0').split(',');
-  const a: DuelArmy = { units: parseArmySpec(cyan), ordre: parseOrder(orders[0]), roi: kings[0] === '1' };
-  const b: DuelArmy = { units: parseArmySpec(magenta), ordre: parseOrder(orders[1]), roi: kings[1] === '1' };
+  const a: DuelArmy = { units: parseArmySpec(magenta), ordre: parseOrder(orders[0]), roi: kings[0] === '1' };
+  const b: DuelArmy = { units: parseArmySpec(cyan), ordre: parseOrder(orders[1]), roi: kings[1] === '1' };
   const seed0 = Number(arg('graine') ?? 1);
   const reps = Math.max(1, Number(arg('repetitions') ?? 1));
   console.log(
-    `Cyan (${ORDER_NAMES[a.ordre]}${a.roi ? ', Roi' : ''}) : ${formatArmySpec(a.units)}\n` +
-      `Magenta (${ORDER_NAMES[b.ordre]}${b.roi ? ', Roi' : ''}) : ${formatArmySpec(b.units)}`,
+    `Magenta (${ORDER_NAMES[a.ordre]}${a.roi ? ', Roi' : ''}) : ${formatArmySpec(a.units)}\n` +
+      `Cyan (${ORDER_NAMES[b.ordre]}${b.roi ? ', Roi' : ''}) : ${formatArmySpec(b.units)}`,
   );
   for (let s = 0; s < reps; s++) {
     const t0 = performance.now();
@@ -96,7 +96,7 @@ function report(): void {
           const r = swap ? runBattle(duelSetup(army(B), army(A), s)) : runBattle(duelSetup(army(A), army(B), s));
           const ia = swap ? 1 : 0;
           const ib = 1 - ia;
-          const aWins = r.winner === (ia === 0 ? 'cyan' : 'magenta');
+          const aWins = r.winner === (ia === 0 ? 'joueur' : 'ennemi');
           const draw = r.winner === 'egalite';
           winA += aWins ? 1 : draw ? 0.5 : 0;
           keptA += r.value[ia]! / r.startValue[ia]!;

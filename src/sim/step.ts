@@ -27,8 +27,8 @@ import {
   PATH_POINTS,
   PHASE_EGALITE,
   PHASE_EN_COURS,
-  PHASE_VICTOIRE_CYAN,
-  PHASE_VICTOIRE_MAGENTA,
+  PHASE_VICTOIRE_JOUEUR,
+  PHASE_VICTOIRE_ENNEMI,
   type World,
 } from './world.ts';
 
@@ -578,10 +578,10 @@ export function stepWorld(ctx: StepContext, dt: number): void {
     // Des vagues restent à venir : l'armée ennemie n'est pas encore détruite.
     const pending = w.wavesPending > 0;
     if (a === 0 && b === 0 && !pending) w.phase = PHASE_EGALITE;
-    else if (a === 0) w.phase = PHASE_VICTOIRE_MAGENTA;
-    else if (b === 0 && !pending) w.phase = PHASE_VICTOIRE_CYAN;
+    else if (a === 0) w.phase = PHASE_VICTOIRE_ENNEMI;
+    else if (b === 0 && !pending) w.phase = PHASE_VICTOIRE_JOUEUR;
     // Chronomètre écoulé : victoire si l'objectif est de tenir, sinon égalité.
-    else if (w.maxTime > 0 && w.time >= w.maxTime) w.phase = w.survive ? PHASE_VICTOIRE_CYAN : PHASE_EGALITE;
+    else if (w.maxTime > 0 && w.time >= w.maxTime) w.phase = w.survive ? PHASE_VICTOIRE_JOUEUR : PHASE_EGALITE;
   }
 }
 

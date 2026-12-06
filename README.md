@@ -1,7 +1,7 @@
 # RIP2
 
-Jeu de bataille automatique dans le navigateur : on peint son armée de formes **cyan**,
-on donne un ordre, et on regarde des milliers de soldats affronter l'armée **magenta**.
+Jeu de bataille automatique dans le navigateur : on peint son armée de formes **magenta**,
+on donne un ordre, et on regarde des milliers de soldats affronter l'armée **cyan**.
 Projet personnel, inspiré du genre de *We March as One* (dux), avec code, visuels,
 sons, textes et niveaux originaux.
 
@@ -25,7 +25,7 @@ npm test           # tests Vitest
 npm run build      # reconstruit dist/ (à commiter)
 npm run preview    # sert dist/ comme le Raspberry Pi
 npm run bench:sim  # coût de la simulation seule (combat compris), sans affichage
-npm run sim -- --cyan triangle:100 --magenta carre:100 --repetitions 3   # un duel sans affichage
+npm run sim -- --joueur triangle:100 --ennemi carre:100 --repetitions 3   # un duel sans affichage
 npm run sim -- --rapport --sortie docs/EQUILIBRE.md                     # équilibre à coût égal
 npm run progression                           # joueur simulé sur les niveaux 1 à 10 (erreur si un niveau est impossible ou gratuit)
 npm run adroit -- journal.log                 # or du joueur adroit recalculé depuis un journal de npm run progression
@@ -35,6 +35,7 @@ npm run parcours:modes -- http://localhost:4173/    # parcours Playwright du men
 npm run modes                                  # rejoue les solutions des puzzles Tactique et des défis Rassemblement
 npm run parcours:bacasable -- http://localhost:4173/  # parcours Playwright du Bac à sable et de l'éditeur (étape 7)
 npm run parcours:finitions -- http://localhost:4173/  # chaque mode de bout en bout, sons, options, succès (étape 8)
+npm run parcours:couleurs -- http://localhost:4173/ tests/fixtures/stockage-a514e08.json  # couleurs inversées, anciennes sauvegardes
 npm run sim:empreinte          # empreinte de 6 batailles : doit rester identique après une optimisation
 npm run bench:navigateur -- http://localhost:4173/ 5000 30000   # ?bench= dans un vrai navigateur (Playwright)
 ```
@@ -54,8 +55,8 @@ La page s'ouvre sur le **menu principal** (bouton « Modes » en haut à droite 
   cases de forme (formes interdites grisées), « Rendre l'armée » rembourse ; rien n'est conservé ;
 - **Bac à sable** : vos propres batailles. ÉDITEUR ouvre un panneau à gauche : peindre le terrain
   (mur, porte, bâtiment, roc, rivière, pont : glisser un rectangle ; gomme), tracer les zones de
-  déploiement, peindre l'armée magenta (forme, unités par coup), son ordre et son Roi, la taille du
-  champ, le chronomètre ; Annuler (Ctrl+Z), Échap ferme. L'armée cyan se peint comme d'habitude,
+  déploiement, peindre l'armée cyan (forme, unités par coup), son ordre et son Roi, la taille du
+  champ, le chronomètre ; Annuler (Ctrl+Z), Échap ferme. L'armée magenta se peint comme d'habitude,
   sans limite. ATOUTS : les améliorations de chaque armée, à cocher. NIVEAUX : enregistrer sous un
   nom, charger, exporter / importer un fichier JSON (vérifié, message clair sinon ; format dans
   `docs/NIVEAUX.md`). COMBATTRE teste le niveau. Une forme se débloque quand on l'a rencontrée dans
@@ -90,7 +91,7 @@ La **campagne** commence au niveau 1, avec 0 or et 5 Cercles, à l'écran de pr�
 Préparer l'armée :
 - choisir une forme dans la palette du bas (touches 1 à 8 ; chaque tuile montre « Armée
   possédés / capacité » avec une jauge, « À placer : N » et le prix), puis **glisser** dans la zone
-  cyan avec le **Pinceau** (P) ; la **Gomme** (X) retire des unités. Chacun a sa taille, en unités
+  magenta avec le **Pinceau** (P) ; la **Gomme** (X) retire des unités. Chacun a sa taille, en unités
   par coup, de 1 à 1 000 (curseur, saisie, boutons 1 / 10 / 50 / 100 / 500 / 1 000, touches [ et ]
   ou Ctrl+molette), gardée d'une visite à l'autre ; un coup pose exactement ce nombre (en bloc à peu
   près carré) si la place et la réserve le permettent ;

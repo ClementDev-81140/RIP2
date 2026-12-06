@@ -9,7 +9,7 @@ import { formatArmySpec, formatDuelQuery, parseArmySpec, parseDuelQuery } from '
 import { SimEngine } from '../src/sim/engine.ts';
 import { EVENT_FLOATS, EV_EXPLOSION, EV_MORT } from '../src/sim/events.ts';
 import { demoSetup, duelSetup } from '../src/sim/setup.ts';
-import { PHASE_EN_COURS, PHASE_VICTOIRE_CYAN, PHASE_VICTOIRE_MAGENTA, type World } from '../src/sim/world.ts';
+import { PHASE_EN_COURS, PHASE_VICTOIRE_JOUEUR, PHASE_VICTOIRE_ENNEMI, type World } from '../src/sim/world.ts';
 import { customEngine, stateHash } from './helpers.ts';
 
 const k = (id: ShapeId): number => kindIndex(id);
@@ -26,8 +26,8 @@ function wins(a: DuelArmy, b: DuelArmy, seeds: readonly number[]): { won: number
   let won = 0;
   let games = 0;
   for (const s of seeds) {
-    if (runBattle(duelSetup(a, b, s)).winner === 'cyan') won++;
-    if (runBattle(duelSetup(b, a, s)).winner === 'magenta') won++;
+    if (runBattle(duelSetup(a, b, s)).winner === 'joueur') won++;
+    if (runBattle(duelSetup(b, a, s)).winner === 'ennemi') won++;
     games += 2;
   }
   return { won, games };
@@ -145,7 +145,7 @@ describe('Ordres MARCHE et TENIR (cahier §4)', () => {
   });
 
   it('MARCHE continue d’avancer après le contact', () => {
-    // Cercles en MARCHE contre Carrés en TENIR : le front cyan gagne du terrain dans la mêlée.
+    // Cercles en MARCHE contre Carrés en TENIR : le front magenta gagne du terrain dans la mêlée.
     const e = SimEngine.fromSetup(
       duelSetup(
         { units: { cercle: 300 }, ordre: 'marche', roi: false },
@@ -231,7 +231,7 @@ describe('Roi', () => {
 
   it('une armée de Cercles avec Roi bat la même armée sans Roi', () => {
     const p = DUEL_PRESETS.find((d) => d.id === 'roi')!;
-    for (const s of [1, 2, 3]) expect(runBattle(duelSetup(p.armees[0], p.armees[1], s)).winner).toBe('cyan');
+    for (const s of [1, 2, 3]) expect(runBattle(duelSetup(p.armees[0], p.armees[1], s)).winner).toBe('joueur');
   });
 });
 
@@ -399,13 +399,13 @@ describe('Fin de bataille', () => {
       for (let v = 0; v < e.events.count; v++) if (e.events.data[v * EVENT_FLOATS] === EV_MORT) deathsEv++;
       e.events.clear();
     }
-    expect([PHASE_VICTOIRE_CYAN, PHASE_VICTOIRE_MAGENTA]).toContain(w.phase);
+    expect([PHASE_VICTOIRE_JOUEUR, PHASE_VICTOIRE_ENNEMI]).toContain(w.phase);
     let v0 = 0;
     for (let i = 0; i < w.count; i++) if (w.team[i] === TEAM_PLAYER) v0 += UNITS[w.kind[i]!]!.or;
     expect(w.value[TEAM_PLAYER]).toBe(v0);
     expect(w.startValue[TEAM_PLAYER]).toBe(300);
     expect(deathsEv).toBe(w.deaths);
-    expect(w.alive[w.phase === PHASE_VICTOIRE_CYAN ? TEAM_ENEMY : TEAM_PLAYER]).toBe(0);
+    expect(w.alive[w.phase === PHASE_VICTOIRE_JOUEUR ? TEAM_ENEMY : TEAM_PLAYER]).toBe(0);
   });
 
   it('égalité à la limite de temps', () => {

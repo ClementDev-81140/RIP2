@@ -1,5 +1,5 @@
 // Formations automatiques (joueur simulé du script de progression, tests) : rangs simples
-// peints dans la zone cyan, du front (x = -12) vers l'arrière.
+// peints dans la zone magenta, du front (x = -12) vers l'arrière.
 import { PREP, type Zone } from '../data/prep.ts';
 import { KIND_COUNT, type ShapeId, kindIndex } from '../data/units.ts';
 import { Formation } from '../prep/formation.ts';

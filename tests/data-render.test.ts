@@ -6,9 +6,9 @@ import { Camera } from '../src/render/camera.ts';
 import { VERTEX_FLOATS, buildShapeMesh } from '../src/render/shapes.ts';
 
 describe('Données', () => {
-  it('impose cyan pour le joueur et magenta pour l’ennemi', () => {
-    expect(TEAM_COLORS[0]).toBe('#00E5FF');
-    expect(TEAM_COLORS[1]).toBe('#FF2BD6');
+  it('impose magenta pour le joueur et cyan pour l’ennemi', () => {
+    expect(TEAM_COLORS[0]).toBe('#FF2BD6');
+    expect(TEAM_COLORS[1]).toBe('#00E5FF');
     expect(hexToRgb01('#00E5FF')).toEqual([0, 229 / 255, 1]);
   });
 
@@ -98,7 +98,7 @@ describe('Caméra', () => {
     });
   }
 
-  it('2D et 3D : cyan (x < 0) en bas de l’écran, magenta (x > 0) en haut, fronts en largeur', () => {
+  it('2D et 3D : magenta (x < 0) en bas de l’écran, cyan (x > 0) en haut, fronts en largeur', () => {
     for (const mode of ['2d', '3d'] as const) {
       const c = new Camera();
       c.setViewport(800, 600);

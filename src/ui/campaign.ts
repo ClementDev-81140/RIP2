@@ -340,10 +340,10 @@ export class CampaignScreen implements TileShop {
       const pct = (v: number): string => fr(v * 100, v < 0.1 ? 1 : 0);
       const gold = r.victoires > 0 ? `rejouer : ${pct(parts.rejoue)} % des ennemis tués` : `prime ${fr(l.prime)} or + ${pct(parts.premiere)} % des ennemis tués`;
       const best = r.meilleurTemps !== null ? ` · record ${fr(r.meilleurTemps, 1)} s` : '';
-      info.append(make('span', 'magenta', `${fr(f.count)} ennemis${f.waveCount > 0 ? ` (dont ${fr(f.waveCount)} en vagues)` : ''} · ${fr(f.value)} or`), document.createTextNode(` · ${gold}${best}`));
+      info.append(make('span', 'ennemi', `${fr(f.count)} ennemis${f.waveCount > 0 ? ` (dont ${fr(f.waveCount)} en vagues)` : ''} · ${fr(f.value)} or`), document.createTextNode(` · ${gold}${best}`));
       const hero = make('span', `niveau-heroique${r.heroique ? ' obtenu' : ''}`, `HÉROÏQUE : gagner avec une armée de ${fr(l.plafondHeroique)} or au maximum${r.heroique ? ' ✓' : ''}`);
       hero.title = 'Seules les unités placées comptent : laissez des unités en réserve.';
-      if (this.commandMode) item.append(head, make('span', 'niveau-valeur magenta', `${fr(f.count)} ennemis · ${fr(f.value)} or`));
+      if (this.commandMode) item.append(head, make('span', 'niveau-valeur ennemi', `${fr(f.count)} ennemis · ${fr(f.value)} or`));
       else item.append(head, info, hero);
       if (open) {
         item.append(make('span', 'niveau-desc', `${l.description} Ordre ennemi : ${ORDER_NAMES[l.ordre]}${l.roi ? ', avec Roi' : ''}${l.ameliorations?.length ? `, aguerri (${l.ameliorations.length} améliorations)` : ''}.${l.objectif === 'survivre' ? ` Objectif : tenir ${fr(l.dureeMax)} s.` : ''}`));
@@ -368,7 +368,7 @@ export class CampaignScreen implements TileShop {
     item.dataset.niveau = b.id;
     item.classList.toggle('actif', this.level === null && this.prep.battle.id === b.id);
     const head = make('span', 'niveau-tete');
-    head.append(make('span', 'niveau-nom', b.nom), make('span', 'niveau-valeur magenta', `${fr(f.count)} unités · ${fr(f.value())} or`));
+    head.append(make('span', 'niveau-nom', b.nom), make('span', 'niveau-valeur ennemi', `${fr(f.count)} unités · ${fr(f.value())} or`));
     item.append(head, make('span', 'niveau-desc', `${b.description} Ordre ennemi : ${ORDER_NAMES[b.ordre]}${b.roi ? ', avec Roi' : ''}.`));
     item.addEventListener('click', () => {
       this.selectPractice(b.id);
@@ -517,7 +517,7 @@ export class CampaignScreen implements TileShop {
 
   private subtree(s: SkillDef): HTMLLIElement {
     const li = make('li');
-    // Lien vers le parent en cyan quand l'amélioration est acquise (chemin parcouru).
+    // Lien vers le parent en couleur d’accent quand l'amélioration est acquise (chemin parcouru).
     if (this.save.competences.includes(s.id)) li.classList.add('acquis');
     li.append(this.node(s));
     const kids = skillChildren(s.id);

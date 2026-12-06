@@ -5,8 +5,8 @@ export type CameraMode = '2d' | '3d' | 'survol';
 export const CAMERA_MODES: readonly CameraMode[] = ['2d', '3d', 'survol'];
 
 /**
- * Caméras du champ de bataille (repère monde : x de cyan vers magenta, y latéral, z vertical).
- * L'écran est tourné de CAMERA.capVue : par défaut, cyan en bas et magenta en haut.
+ * Caméras du champ de bataille (repère monde : x de magenta vers cyan, y latéral, z vertical).
+ * L'écran est tourné de CAMERA.capVue : par défaut, magenta en bas et cyan en haut.
  * - 2D : vue de dessus orthographique (orientation fixe, CAMERA.capVue).
  * - 3D : perspective en orbite autour d'un point du sol.
  * - SURVOL : la même perspective, en orbite lente et automatique qui suit l'action ; toute action

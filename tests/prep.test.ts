@@ -346,7 +346,7 @@ describe('Préparation -> simulation', () => {
     for (let i = 0; i < w.count; i++) {
       expect(want.has(`${w.kind[i]}:${w.posX[i]!.toFixed(3)}:${w.posY[i]!.toFixed(3)}:${w.team[i]}`)).toBe(true);
     }
-    // Un seul Roi, cyan, sur un Cercle.
+    // Un seul Roi, magenta, sur un Cercle.
     let kings = 0;
     for (let i = 0; i < w.count; i++) {
       if (w.king[i]) {
@@ -388,7 +388,7 @@ describe('Préparation -> simulation', () => {
     expect(hashGrouped(4)).toBe(h1);
   });
 
-  it('toutes les batailles d’essai tiennent dans la zone magenta', () => {
+  it('toutes les batailles d’essai tiennent dans la zone cyan', () => {
     for (const b of PRACTICE_BATTLES) {
       const e = enemyFormation(b);
       const want = b.blocs.reduce((s, x) => s + x.profondeur * x.largeur, 0);

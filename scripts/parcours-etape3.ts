@@ -148,7 +148,7 @@ try {
   const page = await open(ctx, '720p', '?essai');
   let s = await st(page);
   ok(s.mode === 'preparation', "l'écran de préparation s'ouvre par défaut", s.battle);
-  ok(sum(s.placed) === 0 && s.enemy > 0, 'champ vide côté cyan, armée ennemie en place', `${s.enemy} ennemis`);
+  ok(sum(s.placed) === 0 && s.enemy > 0, 'champ vide côté magenta, armée ennemie en place', `${s.enemy} ennemis`);
   ok(await page.locator('#palette .tuile').count() === 8, 'la palette montre les 8 formes');
   ok(!(await page.locator('#btn-ameliorations').isDisabled()), 'AMÉLIORATIONS disponible (étape 4)');
   ok(await page.locator('#btn-combattre').isDisabled(), 'COMBATTRE désactivé tant que rien n’est peint');
@@ -209,7 +209,7 @@ try {
   await page.keyboard.press('4');
   await click(page, 0, 0);
   s = await st(page);
-  ok(s.placed[3] === 0, 'peindre hors de la zone cyan ne pose rien');
+  ok(s.placed[3] === 0, 'peindre hors de la zone magenta ne pose rien');
   await click(page, -24, -24);
   s = await st(page);
   ok(s.placed[3]! > 0, 'Losanges posés dans la zone', `${s.placed[3]}`);

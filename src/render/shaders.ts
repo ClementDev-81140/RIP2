@@ -79,8 +79,8 @@ uniform vec3 u_border;
 uniform vec3 u_team0;
 uniform vec3 u_team1;
 uniform float u_zoneTint;
-uniform vec4 u_zone0;      // zone de déploiement cyan (minX, minY, maxX, maxY)
-uniform vec4 u_zone1;      // zone magenta
+uniform vec4 u_zone0;      // zone de déploiement magenta (minX, minY, maxX, maxY)
+uniform vec4 u_zone1;      // zone cyan
 uniform float u_zoneMode;  // 0 = dégradé gauche/droite, 1 = rectangles
 uniform float u_zoneStrength;
 uniform float u_zoneFill;
@@ -111,7 +111,7 @@ void main() {
   vec3 col = inside ? u_ground : u_bg;
   if (inside) {
     if (u_zoneMode < 0.5) {
-      // Zones de déploiement à peine teintées : cyan à gauche, magenta à droite.
+      // Zones de déploiement à peine teintées : magenta à gauche, cyan à droite.
       float halfW = (u_bounds.z - u_bounds.x) * 0.5;
       float cx = (u_bounds.x + u_bounds.z) * 0.5;
       float t = clamp((p.x - cx) / halfW, -1.0, 1.0);

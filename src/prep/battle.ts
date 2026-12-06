@@ -18,7 +18,7 @@ export function ownedArray(r: Readonly<Partial<Record<ShapeId, number>>>): numbe
   return out;
 }
 
-/** Formation vide du joueur (zone cyan du champ donné, réserve d'essai par défaut). */
+/** Formation vide du joueur (zone magenta du champ donné, réserve d'essai par défaut). */
 export function playerFormation(owned: readonly number[] = ownedArray(RESERVE_ESSAI), zone: Zone = PREP.zoneJoueur): Formation {
   return new Formation(zone, owned);
 }
@@ -44,7 +44,7 @@ export function placeBlocks(f: Formation, blocs: readonly EnemyBlock[]): number 
   return wanted;
 }
 
-/** Armée ennemie (bataille d'essai ou niveau de campagne), placée dans sa zone magenta. */
+/** Armée ennemie (bataille d'essai ou niveau de campagne), placée dans sa zone cyan. */
 export function enemyFormation(battle: EnemyArmyDef): Formation {
   const f = new Formation(battle.zoneEnnemie ?? PREP.zoneEnnemie, new Array<number>(KIND_COUNT).fill(Infinity));
   placeBlocks(f, battle.blocs);

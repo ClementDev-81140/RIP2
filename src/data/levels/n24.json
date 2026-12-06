@@ -2,7 +2,7 @@
   "numero": 24,
   "id": "n24",
   "nom": "Tenir la colline",
-  "description": "Objectif : tenir 2 minutes 30. Les vagues se succèdent sans répit ; il suffit qu’un soldat cyan soit encore debout au bout du compte.",
+  "description": "Objectif : tenir 2 minutes 30. Les vagues se succèdent sans répit ; il suffit qu’un soldat magenta soit encore debout au bout du compte.",
   "ordre": "marche",
   "roi": false,
   "prime": 310,

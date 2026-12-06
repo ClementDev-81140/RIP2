@@ -350,7 +350,7 @@ try {
   watch(p2);
   await p2.goto(`${base}?essai`);
   await ready(p2);
-  // Armée d'essai peinte au pinceau dans la zone cyan.
+  // Armée d'essai peinte au pinceau dans la zone magenta.
   const [ax, ay] = await css(p2, -32, -12);
   const [bx, by] = await css(p2, -22, 12);
   await p2.mouse.move(ax, ay);

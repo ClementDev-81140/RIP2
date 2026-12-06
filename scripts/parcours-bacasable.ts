@@ -2,10 +2,10 @@
  * Parcours de l'étape 7 dans un vrai navigateur (Playwright) : Bac à sable et éditeur de niveaux.
  * 1. Menu : cinq modes ; Bac à sable : ni or ni étoiles, ATOUTS et ÉDITEUR dans le bandeau ; formes
  *    débloquées = formes de l'armée de campagne (rencontrées), les autres verrouillées.
- * 2. Éditeur : rivière, pont, bâtiment peints à la souris, gomme du terrain, zone magenta tracée,
- *    chevauchement refusé, armée magenta au pinceau (forme verrouillée refusée), taille du champ,
+ * 2. Éditeur : rivière, pont, bâtiment peints à la souris, gomme du terrain, zone cyan tracée,
+ *    chevauchement refusé, armée cyan au pinceau (forme verrouillée refusée), taille du champ,
  *    annulation.
- * 3. Armée cyan peinte avec les outils de la préparation ; atouts des deux armées (Roi cyan permis
+ * 3. Armée magenta peinte avec les outils de la préparation ; atouts des deux armées (Roi magenta permis
  *    par « Général »).
  * 4. Enregistrer, exporter (fichier téléchargé et relu), import refusé (message clair), import
  *    accepté, charger un niveau enregistré, brouillon gardé au rechargement.
@@ -167,15 +167,15 @@ try {
   ok((await page.locator('#btn-atouts').isVisible()) && (await page.locator('#btn-editeur').isVisible()), 'ATOUTS et ÉDITEUR dans le bandeau');
   ok(!(await page.locator('#btn-ameliorations').isVisible()) && !(await page.locator('#btn-sauvegarde').isVisible()) && !(await page.locator('#btn-tout-placer').isVisible()), 'ni AMÉLIORATIONS, ni SAUVEGARDE, ni TOUT PLACER');
   ok(s.bacasable.unlocked.join(',') === 'cercle,carre', 'formes débloquées : celles de l’armée de campagne (rencontrées)', s.bacasable.unlocked.join(', '));
-  ok(await page.locator('#palette .tuile[data-forme="losange"]').evaluate((e) => e.classList.contains('interdite')), 'forme jamais rencontrée verrouillée dans la palette cyan');
-  ok(norm(await page.locator('#palette .tuile[data-forme="cercle"]').textContent()).includes('Sans limite'), 'armée cyan sans limite pour les formes débloquées');
-  ok(s.enemy > 0 && sum(s.placed) > 0, 'niveau de départ : deux petites armées', `${sum(s.placed)} cyan, ${s.enemy} magenta`);
+  ok(await page.locator('#palette .tuile[data-forme="losange"]').evaluate((e) => e.classList.contains('interdite')), 'forme jamais rencontrée verrouillée dans la palette magenta');
+  ok(norm(await page.locator('#palette .tuile[data-forme="cercle"]').textContent()).includes('Sans limite'), 'armée magenta sans limite pour les formes débloquées');
+  ok(s.enemy > 0 && sum(s.placed) > 0, 'niveau de départ : deux petites armées', `${sum(s.placed)} magenta, ${s.enemy} cyan`);
 
   // ---------------------------------------------------------------- 2. éditeur
   await page.locator('#btn-editeur').click();
   await page.waitForTimeout(400);
   ok(await page.locator('#editeur').isVisible(), 'éditeur ouvert (panneau latéral)');
-  ok((await page.locator('#ed-outils button').count()) === 12, 'douze outils : vue, six terrains, gomme, deux zones, pinceau et gomme magenta');
+  ok((await page.locator('#ed-outils button').count()) === 12, 'douze outils : vue, six terrains, gomme, deux zones, pinceau et gomme cyan');
   await tool(page, 'eau');
   await drag(page, -3, -37, 3, 37);
   s = await st(page);
@@ -197,13 +197,13 @@ try {
   await drag(page, 16, -20, 44, 20);
   L = await lvl(page);
   const near = (a: number, b: number): boolean => Math.abs(a - b) <= 2;
-  ok(near(L.zoneEnnemie.minX, 16) && near(L.zoneEnnemie.minY, -20) && near(L.zoneEnnemie.maxX, 44) && near(L.zoneEnnemie.maxY, 20), 'zone magenta tracée', JSON.stringify(L.zoneEnnemie));
+  ok(near(L.zoneEnnemie.minX, 16) && near(L.zoneEnnemie.minY, -20) && near(L.zoneEnnemie.maxX, 44) && near(L.zoneEnnemie.maxY, 20), 'zone cyan tracée', JSON.stringify(L.zoneEnnemie));
   await tool(page, 'zoneJoueur');
   await drag(page, -20, -10, 30, 10);
-  ok((await lastMessage(page)).includes('chevaucher'), 'zone cyan sur la zone magenta : refusée avec un message', await lastMessage(page));
+  ok((await lastMessage(page)).includes('chevaucher'), 'zone magenta sur la zone cyan : refusée avec un message', await lastMessage(page));
   await tool(page, 'ennemi');
   await page.locator('#ed-formes [data-ed-forme="losange"]').click({ force: true });
-  ok((await lastMessage(page)).includes('Verrouillée'), 'forme verrouillée refusée au pinceau magenta', await lastMessage(page));
+  ok((await lastMessage(page)).includes('Verrouillée'), 'forme verrouillée refusée au pinceau cyan', await lastMessage(page));
   await page.locator('#ed-formes [data-ed-forme="carre"]').click();
   await page.locator('#ed-taille').fill('12');
   await page.locator('#ed-taille').dispatchEvent('change');
@@ -215,7 +215,7 @@ try {
   await page.mouse.click(cx, cy);
   await page.waitForTimeout(200);
   s = await st(page);
-  ok(s.enemy === e0 + 12, 'pinceau magenta : 12 Carrés posés d’un coup', `${e0} → ${s.enemy}`);
+  ok(s.enemy === e0 + 12, 'pinceau cyan : 12 Carrés posés d’un coup', `${e0} → ${s.enemy}`);
   await page.locator('#ed-largeur').fill('120');
   await page.locator('#ed-hauteur').fill('84');
   await page.locator('#ed-champ').click();
@@ -226,34 +226,34 @@ try {
   await page.waitForTimeout(300);
   L = await lvl(page);
   ok(L.champ.maxX - L.champ.minX === 100, 'Annuler : champ de 100 de large de retour');
-  ok(L.blocs.some((b) => b.forme === 'carre') && units(L.blocs) === (await st(page)).enemy, 'armée magenta du niveau = armée peinte (blocs)', `${L.blocs.length} blocs, ${units(L.blocs)} unités`);
+  ok(L.blocs.some((b) => b.forme === 'carre') && units(L.blocs) === (await st(page)).enemy, 'armée cyan du niveau = armée peinte (blocs)', `${L.blocs.length} blocs, ${units(L.blocs)} unités`);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   ok(!(await page.locator('#editeur').isVisible()) && !(await st(page)).bacasable.editor, 'Échap ferme l’éditeur');
 
-  // ---------------------------------------------------------------- 3. armée cyan et atouts
+  // ---------------------------------------------------------------- 3. armée magenta et atouts
   const c0 = sum((await st(page)).placed);
   const [px, py] = await css(page, -30, -14);
   await page.mouse.click(px, py);
   await page.waitForTimeout(200);
   s = await st(page);
-  ok(sum(s.placed) > c0, 'armée cyan peinte avec le pinceau de la préparation', `${c0} → ${sum(s.placed)}`);
+  ok(sum(s.placed) > c0, 'armée magenta peinte avec le pinceau de la préparation', `${c0} → ${sum(s.placed)}`);
   await page.locator('#btn-atouts').click();
   await page.waitForTimeout(200);
   ok(await page.locator('#atouts').isVisible(), 'écran des atouts ouvert');
   const rows = await page.locator('#atouts-liste .atout').count();
   ok(rows > 20, 'atouts regroupés par branche', `${rows} améliorations`);
   ok(await page.locator('#atouts-liste .atout[data-atout="e_chest"]').count() === 0, 'pas d’atout d’or (sans objet en bataille)');
-  await page.locator('#atouts-liste .atout[data-atout="c_general"] input[data-camp="cyan"]').check();
-  await page.locator('#atouts-liste .atout[data-atout="c_blades"] input[data-camp="magenta"]').check();
-  ok(await page.locator('#atouts-liste .atout[data-atout="c_general"] input[data-camp="magenta"]').isDisabled(), 'Général : sans objet pour l’armée magenta (case grisée)');
+  await page.locator('#atouts-liste .atout[data-atout="c_general"] input[data-camp="joueur"]').check();
+  await page.locator('#atouts-liste .atout[data-atout="c_blades"] input[data-camp="ennemi"]').check();
+  ok(await page.locator('#atouts-liste .atout[data-atout="c_general"] input[data-camp="ennemi"]').isDisabled(), 'Général : sans objet pour l’armée cyan (case grisée)');
   await shot(page, 'atouts');
   await page.locator('#atouts [data-fermer="atouts"]').click();
-  // Roi cyan : double-clic sur un Cercle peint (permis par « Général »).
+  // Roi magenta : double-clic sur un Cercle peint (permis par « Général »).
   const [kx, ky] = await css(page, -30, -14);
   await page.mouse.dblclick(kx, ky);
   await page.waitForTimeout(200);
-  ok((await st(page)).king, 'Roi cyan couronné (atout « Général »)');
+  ok((await st(page)).king, 'Roi magenta couronné (atout « Général »)');
   L = await lvl(page);
   ok(L.joueur.ameliorations?.includes('c_general') === true && L.ameliorations?.includes('c_blades') === true && Array.isArray(L.joueur.roi), 'atouts et Roi dans le niveau');
 
@@ -272,7 +272,7 @@ try {
   const text = await readFile(path!, 'utf8');
   const exported = JSON.parse(text) as Lvl;
   ok(download.suggestedFilename() === 'rip2-niveau-pont-du-parcours.json', 'export : fichier téléchargé', download.suggestedFilename());
-  ok(exported.format === 'rip2-niveau' && exported.version === 1 && exported.terrain.length === L.terrain.length && units(exported.blocs) === units(L.blocs), 'fichier exporté relu : format, terrain, armées', `${exported.terrain.length} terrains, ${units(exported.blocs)} magenta, ${units(exported.joueur.blocs)} cyan`);
+  ok(exported.format === 'rip2-niveau' && exported.version === 1 && exported.terrain.length === L.terrain.length && units(exported.blocs) === units(L.blocs), 'fichier exporté relu : format, terrain, armées', `${exported.terrain.length} terrains, ${units(exported.blocs)} cyan, ${units(exported.joueur.blocs)} magenta`);
   const fichier = page.locator('#bac-fichier');
   await fichier.setInputFiles({ name: 'casse.json', mimeType: 'application/json', buffer: Buffer.from('{ "format": "rip2-niveau", "version": 1, "blocs": [{ "forme": "octogone" }] }') });
   await page.waitForTimeout(300);

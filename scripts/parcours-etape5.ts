@@ -39,7 +39,7 @@ interface State {
   level: string | null;
   walls: number;
   wavesLeft: number;
-  cyan: number;
+  magenta: number;
 }
 
 interface W {

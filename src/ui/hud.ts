@@ -16,8 +16,8 @@ const fr = (v: number, digits = 0): string =>
 export class Hud {
   private readonly fps = el('hud-fps');
   private readonly units = el('hud-unites');
-  private readonly cyan = el('hud-cyan');
-  private readonly magenta = el('hud-magenta');
+  private readonly joueur = el('hud-joueur');
+  private readonly ennemi = el('hud-ennemi');
   private readonly sim = el('hud-sim');
   private readonly gpu = el('hud-gpu');
   private readonly battle = el('hud-bataille');
@@ -43,8 +43,8 @@ export class Hud {
 
   setCounts(total: number, team0: number, team1: number): void {
     this.units.textContent = fr(total);
-    this.cyan.textContent = `${fr(team0)} cyan`;
-    this.magenta.textContent = `${fr(team1)} magenta`;
+    this.joueur.textContent = `${fr(team0)} magenta`;
+    this.ennemi.textContent = `${fr(team1)} cyan`;
   }
 
   setOrders(text: string): void {

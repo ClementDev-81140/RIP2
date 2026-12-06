@@ -79,7 +79,7 @@ export interface DuelPreset {
   readonly armees: readonly [DuelArmy, DuelArmy];
 }
 
-/** Préréglages du duel de test (cyan à gauche, magenta à droite). */
+/** Préréglages du duel de test (magenta à gauche, cyan à droite). */
 export const DUEL_PRESETS: readonly DuelPreset[] = [
   {
     id: 'triangles-carres',

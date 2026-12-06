@@ -95,7 +95,7 @@ describe('Campagne : niveaux 1 à 10 (cahier §9)', () => {
     const player = autoFormation(s.armee, 'rangs', false);
     expect(player.count).toBe(5);
     const r = runBattle(campaignSetup(player, enemyFormation(lvl), lvl, 'marche', perksOfSave(s)));
-    expect(r.winner).toBe('cyan');
+    expect(r.winner).toBe('joueur');
     const o = outcomeFromResult(r);
     const { save, reward } = applyBattle(s, lvl, o);
     expect(reward.premiereVictoire).toBe(true);

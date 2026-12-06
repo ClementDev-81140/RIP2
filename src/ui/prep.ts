@@ -945,7 +945,7 @@ export class PrepScreen implements ToolHandler {
 
   fight(): void {
     if (this.player.count === 0) {
-      this.cb.message('Peignez au moins une unité dans la zone cyan');
+      this.cb.message('Peignez au moins une unité dans la zone magenta');
       return;
     }
     this.cb.fight();
@@ -1718,7 +1718,7 @@ export class PrepScreen implements ToolHandler {
   }
 
   /**
-   * Aperçu d'un plan : chaque unité à sa place exacte, en surbrillance cyan si elle sera posée, en gris
+   * Aperçu d'un plan : chaque unité à sa place exacte, en surbrillance magenta si elle sera posée, en gris
    * si elle ne peut pas l'être (hors zone, case prise, plus de réserve). Au plus 6 000 de chaque.
    */
   private drawPlan(ctx: CanvasRenderingContext2D, plan: PlacePlan): void {
@@ -2003,7 +2003,7 @@ export class PrepScreen implements ToolHandler {
       return;
     }
     if (this.tool === 'pinceau' && d?.kind !== 'vue') {
-      // Aperçu exact du coup : unités posées (cyan) et refusées (gris), et le contour du bloc.
+      // Aperçu exact du coup : unités posées (magenta) et refusées (gris), et le contour du bloc.
       const plan = this.previewPlan();
       if (!plan) return;
       this.drawPlan(ctx, plan);

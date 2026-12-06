@@ -194,7 +194,7 @@ export class ModesScreen implements TileShop {
       const f = enemyFormation(sc);
       const best = rec?.meilleurTemps != null ? ` · record ${fr(rec.meilleurTemps, 1)} s` : '';
       const info = make('span', 'niveau-valeur');
-      info.append(make('span', 'magenta', `${fr(f.count)} ennemis · ${fr(f.value())} or`), document.createTextNode(best));
+      info.append(make('span', 'ennemi', `${fr(f.count)} ennemis · ${fr(f.value())} or`), document.createTextNode(best));
       item.append(head, info);
       if ('armee' in sc) {
         const army = Object.entries(sc.armee)

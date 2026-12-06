@@ -61,9 +61,9 @@ export const H_RESERVE_TIME = 51;
 export const H_WAVES_LEFT = 52;
 export const H_NEXT_WAVE = 53;
 export const H_WAVE_UNITS = 54;
-/** Mode Commandement : points de Bataille de l'armée cyan (-1 hors de ce mode). */
+/** Mode Commandement : points de Bataille de l'armée magenta (-1 hors de ce mode). */
 export const H_BATAILLE = 55;
-/** Groupes cyan : (x, y, nombre) par groupe, H_GROUPS + 3 × groupe (ORDRES_GROUPE.groupesMax groupes). */
+/** Groupes magenta : (x, y, nombre) par groupe, H_GROUPS + 3 × groupe (ORDRES_GROUPE.groupesMax groupes). */
 export const H_GROUPS = 56;
 
 /** Unités : prevX, prevY, x, y, orientation (rad), drapeaux (équipe + 2 × Roi). */

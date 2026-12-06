@@ -158,14 +158,14 @@ for (const level of CAMPAIGN) {
         continue;
       }
       const why = long ? `bouchon de ${fr(idle, 0)} s` : 'seule';
-      if (!stuck.has(id) && examples.length < 4) examples.push(`${w.team[i] === 0 ? 'cyan' : 'magenta'} ${UNITS[w.kind[i]!]!.id} (${fr(x, 1)}, ${fr(y, 1)}) à ${fr(w.time, 0)} s, ${why}`);
+      if (!stuck.has(id) && examples.length < 4) examples.push(`${w.team[i] === 0 ? 'joueur' : 'ennemi'} ${UNITS[w.kind[i]!]!.id} (${fr(x, 1)}, ${fr(y, 1)}) à ${fr(w.time, 0)} s, ${why}`);
       stuck.add(id);
     }
     queueMax = Math.max(queueMax, queue);
     sample++;
   }
   const phase = w.phase === PHASE_EN_COURS ? 3 : w.phase;
-  const issue = ['en cours', 'victoire cyan', 'victoire magenta', 'égalité'][phase]!;
+  const issue = ['en cours', 'victoire magenta', 'victoire cyan', 'égalité'][phase]!;
   const totalUnits = setup.armies.reduce((a, b) => a + b.counts.reduce((x, y) => x + y, 0), 0);
   const waves = e.waveUnits;
   stuckTotal += stuck.size;

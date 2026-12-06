@@ -1,4 +1,4 @@
-// Batailles des modes Tactique et Rassemblement : description pour la simulation, formation cyan
+// Batailles des modes Tactique et Rassemblement : description pour la simulation, formation magenta
 // d'une solution (tests, scripts). Aucun accès à la sauvegarde de campagne.
 import { levelLayout } from '../data/campaign.ts';
 import { TEAM_ENEMY } from '../data/colors.ts';
@@ -43,7 +43,7 @@ export function scenarioSetup(player: Formation, enemy: Formation, sc: Scenario,
   };
 }
 
-/** Formation cyan décrite par des blocs (solution d'un puzzle ou d'un défi), dans la zone du scénario. */
+/** Formation magenta décrite par des blocs (solution d'un puzzle ou d'un défi), dans la zone du scénario. */
 export function solutionFormation(sc: Scenario, sol: ScenarioSolution): Formation {
   const zone = levelLayout(sc).zoneJoueur;
   if ('blocs' in sol) {

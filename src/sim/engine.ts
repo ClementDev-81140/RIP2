@@ -84,14 +84,14 @@ export class SimEngine implements StepContext, CommandContext {
   // Mode Commandement : ressource, trajets réservés par cible, commandes en attente et journal.
   /** Vrai si la bataille accepte les commandes (BattleSetup.commandement). */
   commandMode = false;
-  /** Points de Bataille de l'armée cyan. */
+  /** Points de Bataille de l'armée magenta. */
   bataille = 0;
   readonly commandPaths = new Uint8Array(CIBLES_COMMANDEMENT).fill(NO_PATH);
   /** Commandes à appliquer : chacune au début du tick indiqué (ou du suivant s'il est passé). */
   private readonly pending: CommandRecord[] = [];
   /** Commandes appliquées, avec leur tick. */
   readonly commandLog: CommandRecord[] = [];
-  /** Centres des groupes cyan (x, y, nombre) pour l'instantané. */
+  /** Centres des groupes magenta (x, y, nombre) pour l'instantané. */
   private readonly groupSums = new Float64Array(3 * ORDRES_GROUPE.groupesMax);
 
   /** `extraProjectiles` : place en plus pour les projectiles (pluie de flèches du mode Commandement). */
@@ -286,7 +286,7 @@ export class SimEngine implements StepContext, CommandContext {
     out[H_NEXT_WAVE] = this.nextWaveIn();
     out[H_WAVE_UNITS] = this.waveUnits;
     out[H_BATAILLE] = this.commandMode ? this.bataille : -1;
-    // Centres des groupes cyan (sélection des groupes en Commandement).
+    // Centres des groupes magenta (sélection des groupes en Commandement).
     const gs = this.groupSums;
     gs.fill(0);
     const gMax = ORDRES_GROUPE.groupesMax;

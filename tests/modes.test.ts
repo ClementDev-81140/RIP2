@@ -39,13 +39,13 @@ describe('Tactique : 15 puzzles', () => {
     it(`${p.id} « ${p.nom} » : la solution gagne avec l’armée imposée (rien de plus)`, () => {
       expect(solutionIssues(p, p.solution, p.armee)).toEqual([]);
       const r = playSolution(p, p.solution, GRAINE_TACTIQUE + p.numero);
-      expect(r.winner).toBe('cyan');
+      expect(r.winner).toBe('joueur');
     });
   }
 
   for (const p of TACTIQUE) {
     it(`${p.id} : aucune disposition automatique ne gagne (MARCHE ni TENIR)`, { timeout: 60_000 }, () => {
-      const wins = naiveResults(p).filter((n) => n.result.winner === 'cyan').map((n) => n.label);
+      const wins = naiveResults(p).filter((n) => n.result.winner === 'joueur').map((n) => n.label);
       expect(wins).toEqual([]);
     });
   }
@@ -65,7 +65,7 @@ describe('Rassemblement : 15 défis à budget fixe', () => {
       if (d.formes) for (const s of solutionShapes(d.solution)) expect(d.formes).toContain(s);
       expect(solutionIssues(d, d.solution)).toEqual([]);
       const r = playSolution(d, d.solution, GRAINE_RASSEMBLEMENT + d.numero);
-      expect(r.winner).toBe('cyan');
+      expect(r.winner).toBe('joueur');
     });
   }
 });
@@ -147,13 +147,13 @@ function line(kind: string, n: number, x: number, y: number, gap = 1.6): number[
   return out;
 }
 
-function battle(cyan: number[], magenta: number[], opts: { commandement?: boolean; cyanOrder?: number; magentaOrder?: number; seed?: number } = {}): BattleSetup {
+function battle(magenta: number[], cyan: number[], opts: { commandement?: boolean; magentaOrder?: number; cyanOrder?: number; seed?: number } = {}): BattleSetup {
   return {
     seed: opts.seed ?? 11,
     maxTime: 0,
     field: FIELD,
     ...(opts.commandement === false ? {} : { commandement: true }),
-    armies: [armyFromPlacements(cyan, opts.cyanOrder ?? ORDER_MARCHE, -1), armyFromPlacements(magenta, opts.magentaOrder ?? ORDER_TENIR, -1)],
+    armies: [armyFromPlacements(magenta, opts.magentaOrder ?? ORDER_MARCHE, -1), armyFromPlacements(cyan, opts.cyanOrder ?? ORDER_TENIR, -1)],
   };
 }
 
@@ -270,7 +270,7 @@ describe('Commandement : pouvoirs', () => {
 
   it('Rempart : les unités de la zone perdent environ moitié moins de PV', () => {
     const lost = (shield: boolean): number => {
-      const e = SimEngine.fromSetup(battle(line('carre', 4, -2, 0), line('cercle', 8, 2, 0, 0.9), { cyanOrder: ORDER_TENIR, magentaOrder: ORDER_MARCHE }));
+      const e = SimEngine.fromSetup(battle(line('carre', 4, -2, 0), line('cercle', 8, 2, 0, 0.9), { magentaOrder: ORDER_TENIR, cyanOrder: ORDER_MARCHE }));
       if (shield) e.command({ type: 'pouvoir', pouvoir: 'rempart', x: -2, y: 0 });
       const cy = teamUnits(e, 0);
       const hp0 = cy.reduce((s, i) => s + e.world.hp[i]!, 0);

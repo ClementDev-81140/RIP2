@@ -1,11 +1,19 @@
 /*
  * Interface de RIP2. Toutes les tailles sont en rem : la taille de base suit celle de l'écran,
  * de 1280x720 (~13 px) à la 4K (32 px au plus), pour garder les mêmes proportions partout.
- * Couleurs d'équipe : cyan (joueur) et magenta (ennemi) uniquement ; le reste est neutre.
+ * Couleurs d'équipe : --joueur (magenta) et --ennemi (cyan) ; --accent (cyan) pour l'interface
+ * (boutons actifs, sélection, curseurs). Le reste est neutre. Ces valeurs par défaut sont
+ * remplacées au démarrage par celles de src/data/colors.ts (UI_COLORS) : n'en changer qu'ici ne
+ * suffit pas, et un test vérifie qu'elles restent identiques.
  */
 :root {
-  --cyan: #00e5ff;
-  --magenta: #ff2bd6;
+  --accent: #00e5ff;
+  --accent-rgb: 0, 229, 255;
+  --accent-clair: #5ff0ff;
+  --joueur: #ff2bd6;
+  --joueur-rgb: 255, 43, 214;
+  --ennemi: #00e5ff;
+  --ennemi-rgb: 0, 229, 255;
   --fond: #05070a;
   --panneau: rgba(9, 13, 19, 0.86);
   --panneau-fort: rgba(12, 17, 24, 0.96);
@@ -86,12 +94,17 @@ body[data-mode='preparation'] #scene {
   color: var(--texte-faible);
 }
 
-.cyan {
-  color: var(--cyan);
+.joueur {
+  color: var(--joueur);
 }
 
-.magenta {
-  color: var(--magenta);
+.ennemi {
+  color: var(--ennemi);
+}
+
+/* Texte d'alerte (niveau abîmé, import refusé) : or, ni l'une ni l'autre équipe. */
+.alerte {
+  color: var(--or);
 }
 
 .sep {
@@ -128,7 +141,7 @@ button.actif {
   color: var(--texte-fort);
   border-color: var(--bord-fort);
   background: var(--actif);
-  box-shadow: inset 0 -2px 0 var(--cyan);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 button:disabled {
@@ -221,7 +234,7 @@ button.principal {
   letter-spacing: 0.22em;
   color: var(--texte-fort);
   padding: 0 0.5rem 0 0.2rem;
-  text-shadow: 0 0 0.6rem rgba(0, 229, 255, 0.35);
+  text-shadow: 0 0 0.6rem rgba(var(--accent-rgb), 0.35);
 }
 
 #compteur {
@@ -271,7 +284,7 @@ button.principal {
 
 .cpt-roi.actif {
   color: var(--texte-fort);
-  border-color: var(--cyan);
+  border-color: var(--joueur);
 }
 
 .cpt-barre {
@@ -283,13 +296,13 @@ button.principal {
   background: #1a222c;
 }
 
-#cpt-barre-cyan {
-  background: var(--cyan);
+#cpt-barre-joueur {
+  background: var(--joueur);
   width: 50%;
 }
 
-#cpt-barre-magenta {
-  background: var(--magenta);
+#cpt-barre-ennemi {
+  background: var(--ennemi);
   width: 50%;
   margin-left: auto;
 }
@@ -393,7 +406,7 @@ body:not([data-mode='preparation']) #bas {
 }
 
 .jauge.heroique .jauge-remplie {
-  background: var(--cyan);
+  background: var(--joueur);
 }
 
 .jauge-seuil {
@@ -494,7 +507,7 @@ body:not([data-mode='preparation']) #bas {
 
 .ordres-attente input {
   width: 8rem;
-  accent-color: var(--cyan);
+  accent-color: var(--accent);
 }
 
 .ordres-val {
@@ -510,9 +523,9 @@ body:not([data-mode='preparation']) #bas {
 #ordres-marche.actif,
 #ordres-tenir.actif,
 #ordres-fleche.actif {
-  border-color: var(--cyan);
+  border-color: var(--accent);
   color: var(--texte-fort);
-  box-shadow: inset 0 0 0 1px var(--cyan);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 /* Taille du pinceau / de la gomme : curseur logarithmique, saisie directe, tailles rapides. */
@@ -533,7 +546,7 @@ body:not([data-mode='preparation']) #bas {
   flex: 1 1 8rem;
   min-width: 6rem;
   max-width: 16rem;
-  accent-color: var(--cyan);
+  accent-color: var(--accent);
 }
 
 .taille-saisie {
@@ -570,9 +583,9 @@ body:not([data-mode='preparation']) #bas {
 }
 
 .taille-rapides button.actif {
-  border-color: var(--cyan);
+  border-color: var(--accent);
   color: var(--texte-fort);
-  box-shadow: inset 0 0 0 1px var(--cyan);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .dock-groupe {
@@ -697,8 +710,8 @@ button.carre {
   flex: none;
   width: 1.45rem;
   height: 1.45rem;
-  fill: rgba(0, 229, 255, 0.22);
-  stroke: var(--cyan);
+  fill: rgba(var(--joueur-rgb), 0.22);
+  stroke: var(--joueur);
   stroke-width: 0.13;
   stroke-linejoin: round;
 }
@@ -743,7 +756,7 @@ button.carre {
   inset: 0 auto 0 0;
   width: 0;
   border-radius: 0.15rem;
-  background: var(--cyan);
+  background: var(--joueur);
 }
 
 .tuile-placer {
@@ -752,7 +765,7 @@ button.carre {
 }
 
 .tuile-placer.reste {
-  color: var(--cyan);
+  color: var(--joueur);
 }
 
 .tuile-infos {
@@ -805,10 +818,10 @@ button.tuile-debloquer {
 }
 
 .tuile.actif {
-  border-color: var(--cyan);
+  border-color: var(--accent);
   box-shadow:
-    inset 0 0 0 1px var(--cyan),
-    0 0 0.8rem rgba(0, 229, 255, 0.25);
+    inset 0 0 0 1px var(--accent),
+    0 0 0.8rem rgba(var(--accent-rgb), 0.25);
 }
 
 .tuile.epuise .tuile-compte {
@@ -874,13 +887,13 @@ button.combattre {
   font-weight: 900;
   letter-spacing: 0.14em;
   color: #031418;
-  background: var(--cyan);
-  border-color: var(--cyan);
-  box-shadow: 0 0 1.2rem rgba(0, 229, 255, 0.35);
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 1.2rem rgba(var(--accent-rgb), 0.35);
 }
 
 button.combattre:hover:not(:disabled) {
-  background: #5ff0ff;
+  background: var(--accent-clair);
 }
 
 button.combattre:disabled {
@@ -914,7 +927,7 @@ button.combattre:disabled {
 .ctrl-ordre {
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: var(--cyan);
+  color: var(--joueur);
   padding: 0 0.4rem;
 }
 
@@ -950,14 +963,14 @@ button.combattre:disabled {
   color: var(--texte-fort);
 }
 
-.resultat-titre.cyan {
-  color: var(--cyan);
-  text-shadow: 0 0 1.2rem rgba(0, 229, 255, 0.35);
+.resultat-titre.joueur {
+  color: var(--joueur);
+  text-shadow: 0 0 1.2rem rgba(var(--joueur-rgb), 0.35);
 }
 
-.resultat-titre.magenta {
-  color: var(--magenta);
-  text-shadow: 0 0 1.2rem rgba(255, 43, 214, 0.35);
+.resultat-titre.ennemi {
+  color: var(--ennemi);
+  text-shadow: 0 0 1.2rem rgba(var(--ennemi-rgb), 0.35);
 }
 
 .resultat-sous {
@@ -1672,13 +1685,13 @@ body[data-mode='combat'] .astuce {
 }
 
 .noeud.acquis {
-  border-color: var(--cyan);
+  border-color: var(--accent);
   color: var(--texte-fort);
-  background: rgba(0, 229, 255, 0.1);
+  background: rgba(var(--accent-rgb), 0.1);
 }
 
 .noeud.acquis .noeud-cout {
-  color: var(--cyan);
+  color: var(--accent);
 }
 
 .noeud.achetable .noeud-cout {
@@ -1721,7 +1734,7 @@ body[data-mode='combat'] .astuce {
 }
 
 button.renforts {
-  color: var(--cyan);
+  color: var(--accent);
 }
 
 /* ------------------------------------------------------------------ améliorations (le recrutement est dans la barre du bas) */
@@ -1766,16 +1779,16 @@ button.renforts {
 }
 
 .noeud.acquis .noeud-cout {
-  border-color: var(--cyan);
+  border-color: var(--accent);
 }
 
-/* Chemin parcouru : trait vers chaque nœud acquis en cyan. */
+/* Chemin parcouru : trait vers chaque nœud acquis en couleur d’accent. */
 .arbre li.acquis::after {
-  border-top-color: var(--cyan);
+  border-top-color: var(--accent);
 }
 
 .arbre li.acquis:first-child::before {
-  border-left-color: var(--cyan);
+  border-left-color: var(--accent);
 }
 
 /* ------------------------------------------------------------------ menu principal et modes (étape 6) */
@@ -1838,7 +1851,7 @@ body:not([data-jeu='campagne']) .seul-campagne {
 }
 
 .menu-mode.actif .menu-mode-nom {
-  color: var(--cyan);
+  color: var(--accent);
 }
 
 .menu-note {
@@ -1853,7 +1866,7 @@ body:not([data-jeu='campagne']) .seul-campagne {
 }
 
 .mode-reussi.obtenu {
-  color: var(--cyan);
+  color: var(--accent);
   font-weight: 700;
 }
 
@@ -2016,11 +2029,11 @@ body[data-jeu='bacasable'] #btn-tout-placer {
 .ed-forme .icone-forme {
   width: 1.1rem;
   height: 1.1rem;
-  fill: var(--magenta);
+  fill: var(--ennemi);
 }
 
 .ed-forme.actif {
-  border-color: var(--magenta);
+  border-color: var(--ennemi);
   color: var(--texte-fort);
 }
 
@@ -2195,11 +2208,11 @@ body[data-jeu='bacasable'] .message {
 .opt-ligne input[type='range'] {
   flex: 1 1 auto;
   min-width: 6rem;
-  accent-color: var(--cyan);
+  accent-color: var(--accent);
 }
 
 .opt-ligne input[type='checkbox'] {
-  accent-color: var(--cyan);
+  accent-color: var(--accent);
   width: 1.1rem;
   height: 1.1rem;
   vertical-align: -0.2rem;
@@ -2285,7 +2298,7 @@ body[data-jeu='bacasable'] .message {
 .succes-barre > span {
   display: block;
   height: 100%;
-  background: var(--cyan);
+  background: var(--accent);
 }
 
 .annonce-succes {

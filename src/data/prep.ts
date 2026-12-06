@@ -37,7 +37,7 @@ export const PREP = {
   doubleClicPx: 14,
   /** Champ de bataille de l'écran de préparation, centré sur l'origine. [Choix] */
   champ: { minX: -50, minY: -38, maxX: 50, maxY: 38 } satisfies Zone,
-  /** Zones de déploiement (cyan à gauche, magenta à droite). [Choix] */
+  /** Zones de déploiement (magenta à gauche, cyan à droite). [Choix] */
   zoneJoueur: { minX: -44, minY: -32, maxX: -12, maxY: 32 } satisfies Zone,
   zoneEnnemie: { minX: 12, minY: -32, maxX: 44, maxY: 32 } satisfies Zone,
   /** Durée maximale d'une bataille d'essai avant égalité (s). */

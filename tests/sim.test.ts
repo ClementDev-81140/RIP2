@@ -145,7 +145,7 @@ describe('Bataille de démonstration', () => {
     for (let k = 0; k < KIND_COUNT; k++) expect(c[k]!).toBeGreaterThan(0);
   });
 
-  it('place cyan à gauche, magenta à droite, sans unité hors du champ', () => {
+  it('place magenta à gauche, cyan à droite, sans unité hors du champ', () => {
     const e = run(4000, SIM.defaultSeed, 0);
     const w = e.world;
     expect(w.count).toBe(4000);
@@ -169,7 +169,7 @@ describe('Bataille de démonstration', () => {
   });
 
   it('la cavalerie (vitesse 5) est plus rapide que l’infanterie (vitesse 3)', () => {
-    // Deux unités cyan marchent vers un Cercle magenta lointain (pas encore à portée).
+    // Deux unités magenta marchent vers un Cercle cyan lointain (pas encore à portée).
     const e = customEngine(
       [
         ['cercle', TEAM_PLAYER, -100, -20],

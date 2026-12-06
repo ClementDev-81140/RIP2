@@ -306,7 +306,7 @@ const SPECS: Record<number, Spec> = {
   },
   24: {
     nom: 'Tenir la colline', k: 1.2, ordre: 'marche', duree: 150, objectif: 'survivre', joueur: [40, 40],
-    desc: 'Objectif : tenir 2 minutes 30. Les vagues se succèdent sans répit ; il suffit qu’un soldat cyan soit encore debout au bout du compte.',
+    desc: 'Objectif : tenir 2 minutes 30. Les vagues se succèdent sans répit ; il suffit qu’un soldat magenta soit encore debout au bout du compte.',
     rangs: [[{ f: K, v: 0.12, l: 60 }], [{ f: T, v: 0.1, l: 50 }]],
     vagues: [
       { t: 8, ou: 'arriere', rangs: [[{ f: C, v: 0.1, l: 70 }], [{ f: T, v: 0.1, l: 50 }]] },

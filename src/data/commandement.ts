@@ -20,7 +20,7 @@ export const COMMANDEMENT = {
   /** Ressource « Bataille » : points au départ, plafond, gain par seconde de combat. */
   bataille: { depart: 40, max: 100, parSeconde: 2.5 },
   pouvoirs: {
-    /** Ralliement : les unités cyan de la zone vont plus vite pendant `duree` secondes. */
+    /** Ralliement : les unités magenta de la zone vont plus vite pendant `duree` secondes. */
     ralliement: {
       nom: 'Ralliement',
       effet: 'vitesse ×1,6 pendant 8 s',
@@ -40,10 +40,10 @@ export const COMMANDEMENT = {
       rayon: 6,
       fleches: 70,
       degats: 8,
-      /** Distance (vers la gauche, côté cyan) d'où partent les flèches. */
+      /** Distance (vers la gauche, côté magenta) d'où partent les flèches. */
       recul: 18,
     },
-    /** Rempart : les unités cyan de la zone subissent moins de dégâts pendant `duree` secondes. */
+    /** Rempart : les unités magenta de la zone subissent moins de dégâts pendant `duree` secondes. */
     rempart: {
       nom: 'Rempart',
       effet: 'dégâts subis ×0,5 pendant 10 s',
@@ -58,7 +58,7 @@ export const COMMANDEMENT = {
 } as const;
 
 // Cibles des ordres en temps réel : toute l'armée, un groupe de la préparation, ou une forme.
-/** Toute l'armée cyan. */
+/** Toute l'armée magenta. */
 export const CIBLE_ARMEE = -1;
 /** Groupe g : g (0 à ORDRES_GROUPE.groupesMax - 1). Forme k : CIBLE_FORME + k. */
 export const CIBLE_FORME = 100;

@@ -32,8 +32,8 @@ export const CAMERA = {
   survolReprise: 4,
   /**
    * Orientation de la vue (radians) : cap de la caméra 3D au cadrage et sens « haut » de la vue 2D.
-   * -π/2 : l'armée cyan (x < 0) en bas de l'écran, l'armée magenta en haut, fronts étalés en largeur
-   * (disposition des captures de référence, docs/OBSERVATIONS.md). 0 : cyan à gauche.
+   * -π/2 : l'armée magenta (x < 0) en bas de l'écran, l'armée cyan en haut, fronts étalés en largeur
+   * (disposition des captures de référence, docs/OBSERVATIONS.md). 0 : magenta à gauche.
    */
   capVue: -Math.PI / 2,
 } as const;

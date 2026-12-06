@@ -32,7 +32,7 @@ export type SolutionLayout = 'tout' | AutoVariant;
 
 /**
  * Une solution vérifiée par les tests (tests/modes.test.ts) : l'ordre de l'armée, et soit des blocs
- * d'unités cyan (mêmes champs que les blocs ennemis : centre, profondeur, largeur, ordre, attente,
+ * d'unités magenta (mêmes champs que les blocs ennemis : centre, profondeur, largeur, ordre, attente,
  * trajet), soit une armée posée par une disposition automatique (ce que fait le joueur qui achète puis
  * appuie sur « Tout placer » ou une disposition).
  */

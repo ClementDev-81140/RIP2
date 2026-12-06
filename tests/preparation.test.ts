@@ -262,7 +262,7 @@ describe('flèche courbe', () => {
     // Une marche droite resterait sur y = 0 ; la flèche l'emmène jusqu'à la poignée (y = 30).
     expect(maxY).toBeGreaterThan(25);
     expect(nearHandle).toBeLessThan(4);
-    expect(w.phase).toBe(1); // victoire cyan
+    expect(w.phase).toBe(1); // victoire magenta
   });
 
   it('flèche d’un groupe de la préparation transmise à la simulation (toPlacements)', () => {

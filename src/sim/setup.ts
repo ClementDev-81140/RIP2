@@ -78,7 +78,7 @@ export interface BattleSetup {
   /** Objectif « tenir » : à maxTime, le joueur gagne s'il lui reste des unités. */
   readonly survive?: boolean;
   /**
-   * Mode Commandement : ressource de bataille, ordres en temps réel et pouvoirs pour l'armée cyan
+   * Mode Commandement : ressource de bataille, ordres en temps réel et pouvoirs pour l'armée magenta
    * (SimEngine.command). Sans ce drapeau, les commandes sont refusées.
    */
   readonly commandement?: boolean;

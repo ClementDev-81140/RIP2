@@ -56,7 +56,7 @@ export function outcomeFromResult(result: BattleResult): BattleOutcome {
   const pertes: number[] = [];
   for (let k = 0; k < KIND_COUNT; k++) pertes.push(result.losses[TEAM_ENEMY * KIND_COUNT + k] ?? 0);
   return {
-    victoire: result.winner === 'cyan',
+    victoire: result.winner === 'joueur',
     temps: result.time,
     valeurDepart: result.startValue[TEAM_PLAYER],
     valeurFin: result.value[TEAM_PLAYER],

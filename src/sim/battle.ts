@@ -2,9 +2,9 @@ import { SIM } from '../data/battle.ts';
 import { COMBAT } from '../data/combat.ts';
 import { SimEngine } from './engine.ts';
 import type { BattleSetup } from './setup.ts';
-import { PHASE_EGALITE, PHASE_EN_COURS, PHASE_VICTOIRE_CYAN, PHASE_VICTOIRE_MAGENTA } from './world.ts';
+import { PHASE_EGALITE, PHASE_EN_COURS, PHASE_VICTOIRE_JOUEUR, PHASE_VICTOIRE_ENNEMI } from './world.ts';
 
-export type Winner = 'cyan' | 'magenta' | 'egalite';
+export type Winner = 'joueur' | 'ennemi' | 'egalite';
 
 export interface BattleResult {
   readonly winner: Winner;
@@ -20,8 +20,8 @@ export interface BattleResult {
 }
 
 export function winnerOf(phase: number): Winner {
-  if (phase === PHASE_VICTOIRE_CYAN) return 'cyan';
-  if (phase === PHASE_VICTOIRE_MAGENTA) return 'magenta';
+  if (phase === PHASE_VICTOIRE_JOUEUR) return 'joueur';
+  if (phase === PHASE_VICTOIRE_ENNEMI) return 'ennemi';
   return 'egalite';
 }
 

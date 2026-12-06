@@ -13,8 +13,10 @@ rapportent de l'or même en cas de défaite ; les soldats tombés reviennent à 
 
 ## 2. Direction visuelle
 - Minimaliste, formes géométriques, fond sombre, front de contact lumineux [Fans/Choix].
-- Joueur **cyan `#00E5FF`**, ennemi **magenta `#FF2BD6`** ; projectiles, particules, mini-barres,
-  zones de déploiement et interface d'équipe suivent la même règle.
+- Joueur **magenta `#FF2BD6`**, ennemi **cyan `#00E5FF`** (inversion demandée dans
+  `docs/RETOURS_COULEURS.md`) ; unités, projectiles, particules, mini-barres, zones de déploiement,
+  liseré des murs et portes, aperçus de pose, flèches d'ordres, jauges, tuiles et pouvoirs suivent
+  la même règle. Interface (boutons actifs, sélection, curseurs, COMBATTRE) : **cyan**.
 - Neutres (terrain, murs, eau) : gris et tons sombres désaturés, bien distincts des deux équipes [Choix].
 - Pas de chiffres de dégâts ni de barres de vie sur chaque soldat [Fans].
 - La forme doit rester reconnaissable en dézoomant (contour, taille).
@@ -222,15 +224,15 @@ les effectifs (`*cap*`) fixent la capacité affichée sur chaque tuile [Choix, r
 
 [Choix, étape 7] Bac à sable :
 - Éditeur en panneau latéral (le champ reste visible) : mur, porte, bâtiment, roc, rivière, pont
-  (glisser un rectangle, grille de 2), gomme du terrain, zones cyan et magenta (sans chevauchement),
-  pinceau et gomme de l'armée magenta (1 à 1 000 unités par coup), ordre et Roi magenta, taille du
-  champ (40 × 30 à 280 × 240, centré), chronomètre et objectif, Annuler. L'armée cyan se peint avec
+  (glisser un rectangle, grille de 2), gomme du terrain, zones magenta et cyan (sans chevauchement),
+  pinceau et gomme de l'armée cyan (1 à 1 000 unités par coup), ordre et Roi cyan, taille du
+  champ (40 × 30 à 280 × 240, centré), chronomètre et objectif, Annuler. L'armée magenta se peint avec
   les outils habituels de la préparation, sans limite pour les formes débloquées.
 - Écran ATOUTS : les améliorations à effet de bataille, par branche, à cocher pour chaque armée, ni
-  or ni prérequis ; celles qui n'ont pas de sens pour l'ennemi sont grisées côté magenta (comme dans
-  les niveaux de campagne) ; le Roi cyan demande « Général ».
+  or ni prérequis ; celles qui n'ont pas de sens pour l'ennemi sont grisées côté cyan (comme dans
+  les niveaux de campagne) ; le Roi magenta demande « Général ».
 - Fichier `rip2-niveau` version 1 (détails dans `docs/NIVEAUX.md`) : le format des niveaux de
-  campagne, plus `joueur` (armée cyan, atouts, Roi). Un fichier est vérifié en entier avant de
+  campagne, plus `joueur` (armée magenta, atouts, Roi). Un fichier est vérifié en entier avant de
   remplacer le niveau en cours ; un fichier de niveau de campagne s'importe aussi. 40 niveaux
   enregistrés au plus, 30 000 unités par armée, 400 rectangles de terrain.
 - Déblocage : une forme est débloquée dès qu'elle apparaît dans une bataille d'un autre mode (dans

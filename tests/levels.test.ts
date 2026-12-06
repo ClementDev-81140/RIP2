@@ -15,19 +15,19 @@ import { runBattle } from '../src/sim/battle.ts';
 import { SimEngine } from '../src/sim/engine.ts';
 import { type BattleSetup, armyFromPlacements, setupCapacity } from '../src/sim/setup.ts';
 import { WALL_EAU, WALL_PONT, wallCells } from '../src/sim/walls.ts';
-import { PHASE_EN_COURS, PHASE_VICTOIRE_CYAN } from '../src/sim/world.ts';
+import { PHASE_EN_COURS, PHASE_VICTOIRE_JOUEUR } from '../src/sim/world.ts';
 
 const k = kindIndex;
 const FIELD = { minX: -40, minY: -30, maxX: 40, maxY: 30 };
 const typeName = (code: number) => WALL_TYPES[code - 1]!;
 
-function setup(cyan: number[], magenta: number[], orders: [number, number], rects: readonly WallRect[] = [], extra: Partial<BattleSetup> = {}): BattleSetup {
+function setup(magenta: number[], cyan: number[], orders: [number, number], rects: readonly WallRect[] = [], extra: Partial<BattleSetup> = {}): BattleSetup {
   return {
     seed: 7,
     maxTime: 0,
     field: FIELD,
     ...(rects.length > 0 ? { walls: { rects, owner: 1 } } : {}),
-    armies: [armyFromPlacements(cyan, orders[0], -1), armyFromPlacements(magenta, orders[1], -1)],
+    armies: [armyFromPlacements(magenta, orders[0], -1), armyFromPlacements(cyan, orders[1], -1)],
     ...extra,
   };
 }
@@ -269,16 +269,16 @@ describe('Vagues et objectif « tenir »', () => {
     for (let t = 0; t < 2 * 30; t++) e.step();
     expect(e.wavesLeft()).toBe(0);
     expect(e.waveUnits).toBe(2);
-    expect(w.alive[1]! + (w.phase === PHASE_VICTOIRE_CYAN ? 2 : 0)).toBeGreaterThan(0);
+    expect(w.alive[1]! + (w.phase === PHASE_VICTOIRE_JOUEUR ? 2 : 0)).toBeGreaterThan(0);
     for (let t = 0; t < 40 * 30 && w.phase === PHASE_EN_COURS; t++) e.step();
-    expect(w.phase).toBe(PHASE_VICTOIRE_CYAN);
+    expect(w.phase).toBe(PHASE_VICTOIRE_JOUEUR);
     expect(w.startValue[1]).toBe(3); // la valeur des vagues entrées compte
   });
 
   it('objectif « tenir » : le chronomètre écoulé donne la victoire si le joueur a encore des unités', () => {
     const s = setup([k('hexagone'), -30, 0], [k('cercle'), 30, 20], [ORDER_TENIR, ORDER_TENIR], [], { maxTime: 8, survive: true });
     const r = runBattle(s);
-    expect(r.winner).toBe('cyan');
+    expect(r.winner).toBe('joueur');
     expect(r.time).toBeGreaterThanOrEqual(8);
     const same = runBattle({ ...s, survive: false });
     expect(same.winner).toBe('egalite');

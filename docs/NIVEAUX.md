@@ -13,8 +13,8 @@ Ajouter un niveau : créer `nXX.json`, puis l'ajouter à la liste entre `// <imp
 
 ## Repère
 
-Unités de monde : 1 = côté d'une case de peinture (un Cercle). Le joueur (cyan) est à gauche
-(x < 0), l'ennemi (magenta) à droite (x > 0) ; à l'écran la caméra tourne le champ (cyan en bas).
+Unités de monde : 1 = côté d'une case de peinture (un Cercle). Le joueur (magenta) est à gauche
+(x < 0), l'ennemi (cyan) à droite (x > 0) ; à l'écran la caméra tourne le champ (magenta en bas).
 Le terrain est découpé en blocs de 2 × 2 (`TERRAIN.case`) alignés sur le coin du champ : des
 coordonnées paires tombent juste.
 
@@ -144,15 +144,15 @@ différences :
 | `numero`, `id`, `description`, `prime`, `partOr`, `plafondHeroique` | non | ignorés (sans objet hors campagne) |
 | `dureeMax` | non | 10 à 3 600 s (défaut : 180) |
 | `champ` | non | centré ou non, 40 × 30 à 280 × 240 |
-| `blocs` | non | armée magenta (peut être vide) |
-| `ameliorations` | non | atouts de l'armée magenta (mêmes règles que les niveaux de campagne) |
-| `joueur` | non | `{ "ordre": "marche", "blocs": [...], "roi": [x, y], "ameliorations": [...] }` : armée cyan (mêmes blocs que l'armée magenta), Cercle à la position `roi` couronné, atouts cyan (améliorations à effet de bataille ; le Roi cyan demande `c_general`) |
+| `blocs` | non | armée cyan (peut être vide) |
+| `ameliorations` | non | atouts de l'armée cyan (mêmes règles que les niveaux de campagne) |
+| `joueur` | non | `{ "ordre": "marche", "blocs": [...], "roi": [x, y], "ameliorations": [...] }` : armée magenta (mêmes blocs que l'armée cyan), Cercle à la position `roi` couronné, atouts magenta (améliorations à effet de bataille ; le Roi magenta demande `c_general`) |
 
 Contrôles à l'import (tout est vérifié avant de remplacer le niveau en cours ; le message nomme
 l'armée, le bloc et le champ fautifs) : JSON valide, 2 Mo au plus, types de chaque champ, formes
 connues, zones dans le champ, sans chevauchement et d'au moins 4 de côté, terrain dans le champ
 (400 rectangles au plus), 30 000 unités au plus par armée et par vague, identifiants d'améliorations
-connus. Au chargement, les unités cyan sans place dans leur zone sont comptées dans le message, et les
+connus. Au chargement, les unités magenta sans place dans leur zone sont comptées dans le message, et les
 formes encore verrouillées sont gardées mais signalées (non peignables).
 
 Exemple minimal :

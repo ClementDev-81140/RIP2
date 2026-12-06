@@ -28,6 +28,8 @@
     "parcours:modes": "node scripts/parcours-modes.ts",
     "parcours:bacasable": "node scripts/parcours-bacasable.ts",
     "parcours:finitions": "node scripts/parcours-etape8.ts",
+    "parcours:couleurs": "node scripts/parcours-couleurs.ts verifier",
+    "captures:couleurs": "node scripts/captures-couleurs.ts",
     "modes": "node scripts/modes.ts"
   },
   "devDependencies": {

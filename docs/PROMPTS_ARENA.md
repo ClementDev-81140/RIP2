@@ -3,10 +3,35 @@
 ## Comment faire
 1. Dans Arena (Agent Mode), connecte GitHub et donne accès au dépôt `RIP2`.
 2. **Une étape = une nouvelle conversation** (Arena n'autorise qu'une Pull Request par conversation).
-3. Colle le prompt. Joins tes captures d'écran de la démo quand l'étape touche au visuel
-   (joins-les à la conversation, ne les mets pas dans le dépôt).
+3. Envoie le message de lancement ci-dessous, en remplaçant N, ou colle le prompt de l'étape.
+   Joins tes captures d'écran à la conversation quand l'étape touche au visuel (pas dans le dépôt).
 4. Teste l'aperçu, puis **fusionne la Pull Request** avant de passer à l'étape suivante.
 5. Sur le Raspberry Pi : `sudo rip2-update` (voir `RASPBERRY_PI.md`).
+
+Message de lancement :
+```
+Récupère les derniers commits. Lis AGENTS.md, docs/PROMPTS_ARENA.md (section « Étape N »),
+docs/JOURNAL.md et les documents que cette section cite. Réalise uniquement l'étape N.
+Annonce ton plan, respecte la « définition de terminé », puis commite et envoie tout sur GitHub
+et confirme le numéro du dernier commit.
+```
+
+## État et ordre (6 décembre 2026)
+| Ordre | Étape ou demande | Document | État |
+|---|---|---|---|
+| 1 à 7 | Fondations, combat, préparation, progression, 50 niveaux, modes, bac à sable | sections ci-dessous | Faites, dans la Pull Request #2 (pas encore fusionnée) |
+| | Retours : recrutement, ordres par groupe, chevauchements | `RETOURS_ETAPE4.md` | Faits |
+| | Retours : équilibrage (place, or) | `RETOURS_EQUILIBRAGE.md` | Faits |
+| | Retours : pinceau, gomme, ordres, aperçu, HÉROÏQUE | `RETOURS_PREPARATION.md` | Faits |
+| a | Inversion des couleurs : joueur magenta, reste cyan | `RETOURS_COULEURS.md` | À faire |
+| b | Étape 9 : logo, favicon, icônes | section « Étape 9 » | À faire |
+| c | Étape 10 : fondations du multijoueur, 8 couleurs, défi par code | section « Étape 10 » | À faire |
+| d | Étape 11 : duel en ligne via le relais du Pi | section « Étape 11 » | À faire |
+| e | Étape 12 : 2 contre 2 et spectateurs | section « Étape 12 » | À faire |
+| f | Étape 8 : finitions (sons, optimisation, vérification finale) | section « Étape 8 » | À faire, en dernier pour couvrir aussi le multijoueur |
+| plus tard | Mêlée 3 à 8, chasse au Roi, siège, tournoi, bannissement, tactique à deux | `MULTIJOUEUR.md` | Prompts à rédiger |
+
+La conception du multijoueur (décisions, règles, tunnel Cloudflare) est dans `docs/MULTIJOUEUR.md`.
 
 ---
 
@@ -115,6 +140,7 @@ Lis AGENTS.md, les docs/ et docs/JOURNAL.md.
 - Vérifie que dist/ fonctionne servi en HTTP simple depuis un autre appareil
   (aucune requête externe, aucune API réservée au HTTPS).
 - Compare point par point avec le cahier des charges et OBSERVATIONS.md : liste des écarts.
+- Si les étapes 10 à 12 sont faites, couvre aussi les modes en ligne (relais, duel, 2 contre 2).
 ```
 
 ---
@@ -133,7 +159,7 @@ reconstruis dist/ et ouvre une Pull Request. Ne change rien d'autre.
 Lis AGENTS.md et les docs/. Les captures jointes viennent du jeu qui m'inspire.
 Compare-les à RIP2 (lance-le et prends les mêmes vues). Liste les écarts de disposition,
 d'échelle, de rythme et de lisibilité, classés par importance. Attends mon choix avant de coder.
-Garde l'habillage, les textes et les assets propres à RIP2, en cyan et magenta.
+Garde l'habillage, les textes et les assets propres à RIP2, avec les couleurs de RIP2 (magenta et cyan).
 ```
 
 ---
